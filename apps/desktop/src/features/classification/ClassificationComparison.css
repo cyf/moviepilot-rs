@@ -1,0 +1,24 @@
+.classification-comparison[data-screen-classification-comparison] {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 20px;
+  margin-top: 16px;
+}
+.classification-comparison > div[data-screen-classification-comparison] {
+  min-width: 0;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 14px;
+}
+h4[data-screen-classification-comparison] {
+  margin: 0;
+  font-size: 13px;
+}
+.helper[data-screen-classification-comparison] {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 650px) {
+.classification-comparison[data-screen-classification-comparison] {
+    grid-template-columns: 1fr;
+}
+}

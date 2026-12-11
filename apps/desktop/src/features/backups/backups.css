@@ -1,0 +1,181 @@
+.backup-panel,
+.backup-view,
+.backup-policy,
+.backup-records,
+.backup-recovery-steps,
+.profile-transfer-content,
+.profile-transfer-group {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: 14px;
+}
+
+.backup-panel {
+  gap: 18px;
+}
+
+.backup-heading,
+.backup-record > div:first-child {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.backup-heading h2 {
+  font-size: 20px;
+}
+
+.backup-policy,
+.backup-records {
+  border-top: 1px solid var(--colorNeutralStroke2);
+  padding-block-start: 16px;
+}
+
+.backup-policy {
+  max-width: 760px;
+}
+
+.backup-secondary {
+  font-size: 13px;
+  color: var(--colorNeutralForeground2);
+  text-wrap: pretty;
+}
+
+.backup-policy-switches,
+.backup-two-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 16px;
+}
+
+.backup-policy-switches .fui-Checkbox {
+  min-width: 0;
+}
+
+.backup-actions,
+.backup-records-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.backup-records-heading,
+.backup-record {
+  justify-content: space-between;
+}
+
+.backup-record {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding-block: 12px 2px;
+  border-top: 1px solid var(--colorNeutralStroke2);
+  overflow-wrap: anywhere;
+}
+
+.backup-location {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  margin: 0;
+}
+
+.backup-location dt {
+  font-weight: 600;
+}
+
+.backup-location dd {
+  overflow-wrap: anywhere;
+  margin: 0;
+}
+
+.backup-recovery,
+.profile-transfer {
+  border-block-start: 1px solid var(--colorNeutralStroke2);
+}
+
+.backup-recovery-steps,
+.profile-transfer-content {
+  padding-block: 4px 14px;
+}
+
+.backup-recovery-steps pre {
+  padding: 10px 12px;
+  margin: 0;
+  background: var(--colorNeutralBackground2);
+  border-radius: var(--borderRadiusMedium);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.profile-transfer-group h4 {
+  margin: 0;
+}
+
+.profile-transfer-group {
+  border-top: 1px solid var(--colorNeutralStroke2);
+  padding-top: 12px;
+}
+
+.profile-transfer-group > .fui-Button,
+.profile-transfer-content .fui-Spinner {
+  justify-self: start;
+}
+
+.profile-transfer .fui-Textarea__textarea {
+  font-family: var(--fontFamilyMonospace);
+  font-size: 12px;
+}
+
+.profile-counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 24px;
+  margin: 0;
+}
+
+.profile-counts > div {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.profile-counts dd {
+  margin: 0;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.profile-entry-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: 240px;
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+}
+
+.profile-entry-list > li {
+  padding: 8px 0;
+  border-top: 1px solid var(--colorNeutralStroke2);
+}
+
+.backup-delete-dialog.fui-DialogSurface {
+  width: min(520px, calc(100% - 32px));
+  overflow-wrap: anywhere;
+}
+
+:is(.backup-panel, .backup-delete-dialog) .fui-Button:disabled {
+  opacity: 1;
+  cursor: default;
+}
+
+@media (max-width: 600px) {
+  .backup-policy-switches,
+  .backup-two-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

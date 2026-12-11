@@ -1,0 +1,149 @@
+.postprocess-panel {
+  display: grid;
+  gap: 12px;
+  min-inline-size: 0;
+  margin-block: 24px;
+}
+
+.postprocess-heading,
+.postprocess-settings,
+.postprocess-task-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+
+.postprocess-heading h2 {
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.postprocess-settings {
+  justify-content: flex-start;
+  border-block-start: 1px solid var(--border);
+  padding-block: 8px;
+}
+
+.postprocess-settings p,
+.postprocess-empty,
+.postprocess-summary p,
+.postprocess-task-phase,
+.postprocess-confirmation-text {
+  color: var(--colorNeutralForeground2);
+  text-wrap: pretty;
+}
+
+.postprocess-filter {
+  inline-size: min(100%, 280px);
+}
+
+.postprocess-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-block-end: 1px solid var(--border);
+}
+
+.postprocess-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 8px 16px;
+  padding-block: 14px;
+  border-block-start: 1px solid var(--border);
+}
+
+.postprocess-summary {
+  display: grid;
+  gap: 4px;
+  overflow-wrap: anywhere;
+}
+
+.postprocess-summary time,
+.postprocess-pagination {
+  font-variant-numeric: tabular-nums;
+}
+
+.postprocess-row-actions,
+.postprocess-pagination {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.postprocess-pagination {
+  justify-content: flex-end;
+}
+
+.postprocess-dialog.fui-DialogSurface {
+  width: min(720px, calc(100% - 32px));
+  max-width: none;
+  z-index: 51;
+}
+
+.postprocess-backdrop {
+  z-index: 50;
+}
+
+.postprocess-task-title h3 {
+  font-size: 16px;
+  overflow-wrap: anywhere;
+}
+
+.postprocess-task-phase {
+  margin-block: 2px 12px;
+}
+
+.postprocess-dialog .organization-files {
+  max-height: none;
+}
+
+.postprocess-scrapes,
+.postprocess-versions {
+  margin-block: 12px;
+}
+
+.postprocess-scrapes ul {
+  margin-block: 4px 0;
+  padding-inline-start: 20px;
+  overflow-wrap: anywhere;
+}
+
+.postprocess-versions ul {
+  list-style: none;
+  margin: 4px 0 0;
+  padding: 0;
+}
+
+.postprocess-versions li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 12px;
+  padding-block: 4px;
+  overflow-wrap: anywhere;
+}
+
+.postprocess-dialog .fui-DialogActions {
+  grid-column: 1 / -1;
+  justify-self: stretch;
+  justify-content: flex-end;
+  border-block-start: 1px solid var(--colorNeutralStroke2);
+  flex-wrap: wrap;
+  padding-block-start: 12px;
+}
+
+.postprocess-confirmation-text {
+  flex-basis: 100%;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 720px) {
+  .postprocess-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

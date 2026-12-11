@@ -1,0 +1,173 @@
+.music-acquire-search {
+  display: grid;
+  gap: 10px;
+  margin-block: 18px;
+}
+
+.music-acquire-search-row,
+.music-acquire-result-heading,
+.music-acquire-result-status,
+.music-acquire-review-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.music-acquire-query {
+  flex: 1 1 15rem;
+  min-width: 0;
+}
+
+.music-acquire-query .fui-Input {
+  min-width: 0;
+}
+
+.music-acquire-result-heading,
+.music-acquire-review-actions {
+  justify-content: space-between;
+}
+
+.music-acquire-result-heading > div {
+  flex: 1 1 13rem;
+  min-width: 0;
+}
+
+.music-acquire-results,
+.music-acquire-section {
+  border-block-start: 1px solid var(--border);
+}
+
+.music-acquire-result,
+.music-acquire-section,
+.music-acquire-history-row {
+  min-width: 0;
+  padding-block: 12px;
+  border-block-end: 1px solid var(--border);
+}
+
+.music-acquire-result {
+  display: grid;
+  gap: 8px;
+}
+
+.music-acquire-result-heading h4 {
+  margin: 0 0 2px;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
+.music-acquire-meta,
+.music-acquire-result-status,
+.music-acquire-reasons,
+.music-acquire-audio-facts {
+  color: var(--colorNeutralForeground3);
+  font-size: 12px;
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.music-acquire-audio-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 7.5rem), 1fr));
+  gap: 6px 12px;
+  margin: 0;
+}
+
+.music-acquire-audio-facts dd {
+  margin: 2px 0 0;
+  color: var(--colorNeutralForeground1);
+}
+
+.music-acquire-reasons {
+  margin: 0;
+  padding-inline-start: 18px;
+}
+
+.music-acquire-review-actions > .fui-Button {
+  margin-inline-start: auto;
+}
+
+.acquisition-history,
+.recording-acquisition-history {
+  display: grid;
+  gap: 10px;
+  margin-block-start: 20px;
+  padding-block-start: 14px;
+  border-block-start: 1px solid var(--border);
+}
+
+.music-acquire-history-heading,
+.music-acquire-history-heading > div,
+.music-acquire-history-progress {
+  display: flex;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.music-acquire-history-heading,
+.music-acquire-history-heading > div {
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+
+.music-acquire-history-heading h3,
+.music-acquire-history-heading h4 {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.music-acquire-history-row {
+  display: grid;
+  justify-items: start;
+  gap: 6px;
+  overflow-wrap: anywhere;
+}
+
+.music-acquire-history-row > .music-acquire-history-heading,
+.music-acquire-history-progress,
+.music-acquire-history-snapshot {
+  width: 100%;
+}
+
+.music-acquire-target-link.fui-Button {
+  justify-content: flex-start;
+  min-width: 0;
+  max-width: 100%;
+  padding-inline: 0;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+
+.music-acquire-history-progress .fui-ProgressBar {
+  flex: 1 1 0;
+  min-width: 24px;
+}
+
+.music-acquire-history-progress > .music-acquire-meta {
+  flex: 0 0 auto;
+}
+
+.music-acquire-history-snapshot {
+  font-size: 13px;
+}
+
+.music-acquire-history-snapshot summary {
+  width: fit-content;
+  padding-block: 4px;
+  color: var(--colorBrandForeground1);
+  cursor: pointer;
+}
+
+.music-acquire-history-snapshot > div {
+  display: grid;
+  gap: 6px;
+  margin-block: 4px;
+  padding-inline-start: 12px;
+  border-inline-start: 2px solid var(--colorNeutralStroke2);
+}
+
+.music-acquire-error {
+  color: var(--error-text);
+}

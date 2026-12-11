@@ -1,0 +1,209 @@
+.card-base {
+  border-radius: var(--radius-large);
+  overflow: hidden;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  transition: background-color 0.15s, border-color 0.15s, color 0.15s;
+}
+.card-shadow {
+  box-shadow: var(--shadow);
+}
+.card-hover {
+  transition: background-color 0.15s, border-color 0.15s, transform 0.15s;
+}
+.card-hover:hover {
+  border-color: var(--hero-border);
+}
+
+/*
+ * Expand animation: the hover/active wash grows from 85% to full size behind the
+ * content. Fuwari uses this for plain buttons, links and segmented controls.
+ */
+.expand-animation {
+  position: relative;
+  z-index: 0;
+}
+.expand-animation::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  transform: scale(0.85);
+  transition: transform 0.15s ease-out, background-color 0.15s ease-out;
+  z-index: -1;
+}
+.expand-animation:hover::before { transform: scale(1); background: var(--btn-plain-bg-hover); }
+.expand-animation:active::before { background: var(--btn-plain-bg-active); }
+
+.link { transition: color 0.15s; border-radius: var(--radius-medium); padding: 0.25rem; margin: -0.25rem; }
+.link-lg { transition: color 0.15s; border-radius: var(--radius-medium); padding: 0.375rem; margin: -0.375rem; }
+
+.float-panel {
+  border-radius: var(--radius-large);
+  overflow: hidden;
+  background: var(--float-panel-bg);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-large);
+  transition: opacity 0.15s, transform 0.15s;
+}
+.float-panel-closed {
+  opacity: 0;
+  transform: translateY(-0.25rem);
+  pointer-events: none;
+}
+
+.btn-card {
+  transition: background-color 0.15s;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--surface);
+}
+.btn-card:hover { background: var(--btn-card-bg-hover); }
+.btn-card:active { background: var(--btn-card-bg-active); }
+.btn-card.disabled { pointer-events: none; color: var(--muted); opacity: 0.4; }
+
+.btn-plain {
+  transition: background-color 0.15s, color 0.15s;
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: none;
+  color: var(--text);
+}
+.btn-plain:hover { color: var(--green); }
+.btn-plain:not(.scale-animation):hover { background: var(--btn-plain-bg-hover); }
+.btn-plain:not(.scale-animation):active { background: var(--btn-plain-bg-active); }
+.btn-plain.scale-animation { position: relative; z-index: 0; }
+.btn-plain.scale-animation::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  transform: scale(0.85);
+  transition: transform 0.15s ease-out, background-color 0.15s ease-out;
+  z-index: -1;
+}
+.btn-plain.scale-animation:hover::before { transform: scale(1); background: var(--btn-plain-bg-hover); }
+.btn-plain.scale-animation:active { transform: scale(0.95); }
+.btn-plain.current-theme-btn { color: var(--green); background: var(--btn-plain-bg-hover); }
+
+.btn-regular {
+  transition: background-color 0.15s, color 0.15s;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--btn-regular-bg);
+  color: var(--btn-content);
+}
+.btn-regular:hover { background: var(--btn-regular-bg-hover); }
+.btn-regular:active { background: var(--btn-regular-bg-active); }
+
+.link-underline {
+  transition: text-decoration-color 0.15s;
+  text-decoration: underline;
+  text-decoration-style: dashed;
+  text-decoration-thickness: 2px;
+  text-decoration-color: var(--link-underline);
+  text-underline-offset: 0.25rem;
+}
+.link-underline:hover { text-decoration-color: var(--link-hover); }
+.link-underline:active { text-decoration-color: var(--link-active); }
+
+.text-90 { color: color-mix(in oklab, var(--text) 90%, transparent); }
+.text-75 { color: color-mix(in oklab, var(--text) 75%, transparent); }
+.text-50 { color: var(--muted); }
+.text-30 { color: color-mix(in oklab, var(--text) 30%, transparent); }
+.text-25 { color: color-mix(in oklab, var(--text) 25%, transparent); }
+
+.meta-icon {
+  width: 2rem;
+  height: 2rem;
+  transition: background-color 0.15s;
+  border-radius: var(--radius-medium);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--btn-regular-bg);
+  color: var(--btn-content);
+  margin-inline-end: 0.5rem;
+}
+
+.with-divider::before {
+  content: '/';
+  margin-inline: 0.375rem;
+  color: var(--muted);
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+.with-divider:first-child::before { display: none; }
+
+/* Fuwari rounds controls generously and derives their wash from the hue. */
+input,
+select,
+textarea {
+  border-radius: var(--radius-medium);
+}
+input:focus,
+select:focus {
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--green) 14%, transparent);
+}
+
+/* Custom scrollbars follow the resolved scheme. */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--scrollbar-bg) transparent;
+}
+::-webkit-scrollbar { width: 0.75rem; height: 0.75rem; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb {
+  background: var(--scrollbar-bg);
+  border-radius: 999px;
+  border: 0.25rem solid transparent;
+  background-clip: padding-box;
+}
+::-webkit-scrollbar-thumb:hover { background: var(--scrollbar-bg-hover); background-clip: padding-box; }
+::-webkit-scrollbar-thumb:active { background: var(--scrollbar-bg-active); background-clip: padding-box; }
+.hide-scrollbar { scrollbar-width: none; -ms-overflow-style: none; }
+.hide-scrollbar::-webkit-scrollbar { display: none; }
+
+/* Keep focus inside both scrolling navigation regions in every scheme. */
+.section-tab:focus-visible,
+.nav-item:focus-visible {
+  outline-offset: -2px;
+}
+
+/* System contrast themes replace the selected navigation's color wash. Keep
+   its location visible with a marker inside the control, separate from the
+   keyboard-focus outline identifying a different control. */
+@media (forced-colors: active) {
+  .section-tab.active::after {
+    content: '';
+    position: absolute;
+    inset-inline: 12px;
+    inset-block-end: 3px;
+    border-block-end: 3px solid Highlight;
+  }
+  .nav-item.active::after {
+    content: '';
+    position: absolute;
+    inset-inline-start: 3px;
+    inset-block: 10px;
+    border-inline-start: 3px solid Highlight;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .expand-animation::before { transition: none; }
+}
+
+/* Hue changes glide only when the user permits motion. */
+@media (prefers-reduced-motion: no-preference) {
+  html.theme-transition,
+  html.theme-transition *,
+  html.theme-transition *::before,
+  html.theme-transition *::after {
+    transition: background-color 0.2s, border-color 0.2s, color 0.2s, fill 0.2s, stroke 0.2s !important;
+  }
+}

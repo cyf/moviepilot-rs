@@ -1,0 +1,109 @@
+name: Build unsigned desktop packages
+on: workflow_dispatch
+jobs:
+  package:
+    env:
+      CARGO_BUILD_JOBS: "2"
+      LINUX_PACKAGES: >-
+        build-essential
+        pkg-config
+        libgtk-4-dev
+        libssl-dev
+        libayatana-appindicator3-dev
+        librsvg2-dev
+        libdbus-1-dev
+        libnss3
+        libnspr4
+        libatk1.0-0t64
+        libatk-bridge2.0-0t64
+        libatspi2.0-0t64
+        libcups2t64
+        libdrm2
+        libgbm1
+        libasound2t64
+        libxkbcommon0
+        libxcomposite1
+        libxdamage1
+        libxfixes3
+        libxrandr2
+        libxss1
+        libxtst6
+        libx11-xcb1
+        libxext6
+        libxi6
+        libxrender1
+        libxcb1
+        libxcb-dri3-0
+        libxcb-glx0
+        libxcb-present0
+        libxcb-randr0
+        libxcb-render0
+        libxcb-shm0
+        libxcb-sync1
+        libxcb-xfixes0
+        libxshmfence1
+        libpango-1.0-0
+        libcairo2
+        libexpat1
+        libuuid1
+        fonts-liberation
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest, ubuntu-26.04]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: package.yaml
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - name: Linux CEF and desktop dependencies
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y $LINUX_PACKAGES
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm tauri build
+      - name: CEF smoke test of the Windows installer payload
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $installer = @(Get-ChildItem target/release/bundle/nsis -Filter '*-setup.exe' -File)
+          if ($installer.Count -ne 1) { throw 'Expected one NSIS installer.' }
+          $payload = Join-Path $env:RUNNER_TEMP 'moviepilot-nsis'
+          & "$env:ProgramFiles\7-Zip\7z.exe" x $installer[0].FullName "-o$payload" -y
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          node apps/desktop/tests/native/startup.ts target/release $payload
+      - name: CEF smoke test of the macOS application bundle
+        if: runner.os == 'macOS'
+        run: node apps/desktop/tests/native/startup.ts target/release target/release/bundle/macos/MoviePilot.app/Contents/MacOS
+      - name: CEF smoke test of the Linux Debian package payload
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get install -y xvfb xauth dbus-x11
+          packages=(target/release/bundle/deb/*.deb)
+          test "${#packages[@]}" -eq 1
+          payload="$RUNNER_TEMP/moviepilot-deb"
+          dpkg-deb -x "${packages[0]}" "$payload"
+          dbus-run-session -- xvfb-run -a node apps/desktop/tests/native/startup.ts target/release "$payload/usr/bin"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: moviepilot-${{ matrix.os }}-unsigned
+          path: |
+            target/release/bundle/**/*.msi
+            target/release/bundle/**/*.exe
+            target/release/bundle/**/*.dmg
+            target/release/bundle/**/*.app/**
+            target/release/bundle/**/*.deb
+            target/release/bundle/**/*.rpm
+            target/release/bundle/**/*.AppImage
+            target/release/mpc
+            target/release/mpc.exe
+            target/release/mpd
+            target/release/mpd.exe
+            target/release/mpg
+            target/release/mpg.exe

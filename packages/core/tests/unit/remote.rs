@@ -1,0 +1,276 @@
+use super::normalize_endpoint;
+use crate::{
+    control::events::EventHub,
+    mcp::{McpConfig, Stored, PROTOCOL_VERSIONS},
+    remote::transport::router,
+    vault::Vault,
+    Engine, Result,
+};
+use axum::{extract::Request, middleware, serve::ListenerExt};
+use reqwest::{StatusCode, Version};
+use serde_json::{json, Value};
+use std::{
+    sync::{
+        atomic::{AtomicBool, AtomicUsize, Ordering},
+        Arc,
+    },
+    time::Duration,
+};
+use tokio::{net::TcpListener, sync::Notify};
+
+#[test]
+fn remote_endpoints_accept_typed_paths_and_reject_embedded_secrets() {
+    for value in [
+        "http://127.0.0.1:33261",
+        "http://127.0.0.1:33261/",
+        "http://127.0.0.1:33261/api",
+        "https://moviepilot.example/mcp",
+    ] {
+        assert!(normalize_endpoint(value).is_ok(), "{value}");
+    }
+    assert_eq!(
+        normalize_endpoint("https://moviepilot.example/mcp").unwrap(),
+        "https://moviepilot.example"
+    );
+    for value in [
+        "",
+        "ftp://moviepilot.example",
+        "https://user:secret@moviepilot.example",
+        "https://moviepilot.example/custom",
+        "https://moviepilot.example/api?token=secret",
+        "https://moviepilot.example/api#fragment",
+    ] {
+        assert!(normalize_endpoint(value).is_err(), "{value}");
+    }
+}
+
+struct TokenVault(String);
+
+impl Vault for TokenVault {
+    fn get(&self, _: &str) -> Result<String> {
+        Ok(self.0.clone())
+    }
+
+    fn set(&self, _: &str, _: &str) -> Result<()> {
+        Ok(())
+    }
+}
+
+#[tokio::test]
+async fn torrent_file_rest_endpoints_check_authentication_and_apply_a_reviewed_selection() {
+    use wiremock::{
+        matchers::{method, path},
+        Mock, MockServer, ResponseTemplate,
+    };
+
+    let downloader = MockServer::start().await;
+    let enabled = Arc::new(AtomicBool::new(false));
+    Mock::given(path("/api/v2/auth/login"))
+        .respond_with(ResponseTemplate::new(200).set_body_string("Ok."))
+        .mount(&downloader)
+        .await;
+    let observed = enabled.clone();
+    Mock::given(path("/api/v2/torrents/files"))
+        .respond_with(move |_: &wiremock::Request| {
+            ResponseTemplate::new(200).set_body_json(json!([
+                {"index":0,"name":"Keep.mkv","size":3,"priority":6},
+                {"index":1,"name":"Bonus.mkv","size":5,"priority":u32::from(observed.load(Ordering::Relaxed))}
+            ]))
+        })
+        .mount(&downloader)
+        .await;
+    Mock::given(method("POST"))
+        .and(path("/api/v2/torrents/filePrio"))
+        .respond_with(move |request: &wiremock::Request| {
+            let fields: std::collections::HashMap<_, _> =
+                url::form_urlencoded::parse(&request.body).collect();
+            assert_eq!(fields["id"], "1");
+            assert_eq!(fields["priority"], "1");
+            enabled.store(true, Ordering::Relaxed);
+            ResponseTemplate::new(200)
+        })
+        .expect(1)
+        .mount(&downloader)
+        .await;
+    let root = tempfile::tempdir().unwrap();
+    let token = "d".repeat(64);
+    let engine = Engine::with_vault(root.path(), Arc::new(TokenVault(token.clone()))).unwrap();
+    let mut settings = engine.settings().unwrap();
+    settings.qbittorrent_url = downloader.uri();
+    engine.save_settings(settings).unwrap();
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let address = listener.local_addr().unwrap();
+    let port = address.port();
+    let stored = Stored {
+        config: McpConfig {
+            enabled: true,
+            port,
+            ..Default::default()
+        },
+        token_revision: Some("test-token".into()),
+    };
+    engine.db.put("mcp", "server", &stored).unwrap();
+    engine.mcp_runtime.lock().unwrap().port = Some(port);
+    let events = EventHub::new("file-fixture".into(), Arc::new(AtomicBool::new(true)));
+    let app = router(Arc::downgrade(&engine), port, events);
+    let server = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+    let client = reqwest::Client::builder()
+        .no_proxy()
+        .http2_prior_knowledge()
+        .build()
+        .unwrap();
+    let base = format!("http://{address}");
+    let files = format!("{base}/api/v1/download/{}/files", "a".repeat(40));
+    let response = client.get(&files).send().await.unwrap();
+    assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
+    let listed: Value = client
+        .get(&files)
+        .bearer_auth(&token)
+        .send()
+        .await
+        .unwrap()
+        .error_for_status()
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    let change = json!({"revision":listed["data"]["revision"],"wanted":[0,1],"confirmed":true});
+    let updated: Value = client
+        .put(&files)
+        .bearer_auth(&token)
+        .json(&change)
+        .send()
+        .await
+        .unwrap()
+        .error_for_status()
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(updated["data"]["files"][0]["priority"], 6);
+    assert_eq!(updated["data"]["files"][1]["priority"], 1);
+    assert_ne!(updated["data"]["revision"], listed["data"]["revision"]);
+    let stale = client
+        .put(&files)
+        .bearer_auth(&token)
+        .json(&change)
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(stale.status(), StatusCode::CONFLICT);
+    downloader.verify().await;
+    server.abort();
+}
+
+#[tokio::test]
+async fn http2_multiplexes_rest_and_mcp_while_an_event_poll_waits() {
+    let root = tempfile::tempdir().unwrap();
+    let token = "a".repeat(64);
+    let engine = Engine::with_vault(root.path(), Arc::new(TokenVault(token.clone()))).unwrap();
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let address = listener.local_addr().unwrap();
+    let port = address.port();
+    let stored = Stored {
+        config: McpConfig {
+            enabled: true,
+            port,
+            ..Default::default()
+        },
+        token_revision: Some("test-token".into()),
+    };
+    engine.db.put("mcp", "server", &stored).unwrap();
+    engine.mcp_runtime.lock().unwrap().port = Some(port);
+    let events = EventHub::new("http2-fixture".into(), Arc::new(AtomicBool::new(true)));
+    let event_worker = tokio::spawn(events.clone().capture(engine.events()));
+    let polling = Arc::new(Notify::new());
+    let router = router(Arc::downgrade(&engine), port, events).layer(middleware::from_fn({
+        let polling = polling.clone();
+        move |request: Request, next: middleware::Next| {
+            let polling = polling.clone();
+            async move {
+                if request.headers().contains_key("x-test-event-poll") {
+                    polling.notify_one();
+                }
+                next.run(request).await
+            }
+        }
+    }));
+    let connections = Arc::new(AtomicUsize::new(0));
+    let listener = listener.tap_io({
+        let connections = connections.clone();
+        move |_| {
+            connections.fetch_add(1, Ordering::Relaxed);
+        }
+    });
+    let server = tokio::spawn(async move { axum::serve(listener, router).await.unwrap() });
+    let client = reqwest::Client::builder()
+        .no_proxy()
+        .http2_prior_knowledge()
+        .timeout(Duration::from_secs(8))
+        .build()
+        .unwrap();
+    let base = format!("http://{address}");
+    let events_url = format!("{base}/api/v1/events");
+    let initial = client
+        .post(&events_url)
+        .bearer_auth(&token)
+        .json(&json!({}))
+        .send()
+        .await
+        .unwrap()
+        .error_for_status()
+        .unwrap();
+    assert_eq!(initial.version(), Version::HTTP_2);
+    let initial: Value = initial.json().await.unwrap();
+    let poll = client
+        .post(&events_url)
+        .bearer_auth(&token)
+        .header("x-test-event-poll", "1")
+        .json(&json!({"cursor":initial["data"]["cursor"],"wait_seconds":25}));
+    let pending = tokio::spawn(async move { poll.send().await.unwrap() });
+    tokio::time::timeout(Duration::from_secs(5), polling.notified())
+        .await
+        .unwrap();
+
+    let api = client
+        .get(format!("{base}/api/v1/status"))
+        .bearer_auth(&token)
+        .send();
+    let mcp = client
+        .post(format!("{base}/mcp"))
+        .bearer_auth(&token)
+        .header("accept", "application/json, text/event-stream")
+        .json(&json!({
+            "jsonrpc":"2.0", "id":1, "method":"initialize",
+            "params":{
+                "protocolVersion":PROTOCOL_VERSIONS[0],
+                "capabilities":{},
+                "clientInfo":{"name":"HTTP/2 fixture","version":"1"}
+            }
+        }))
+        .send();
+    let (api, mcp) = tokio::try_join!(api, mcp).unwrap();
+    assert_eq!(api.version(), Version::HTTP_2);
+    assert_eq!(mcp.version(), Version::HTTP_2);
+    let api: Value = api.error_for_status().unwrap().json().await.unwrap();
+    let mcp: Value = mcp.error_for_status().unwrap().json().await.unwrap();
+    assert_eq!(api["data"]["state"], "running");
+    assert_eq!(mcp["result"]["protocolVersion"], PROTOCOL_VERSIONS[0]);
+    assert!(!pending.is_finished());
+    assert_eq!(connections.load(Ordering::Relaxed), 1);
+
+    let unauthorized = client
+        .get(format!("{base}/api/v1/status"))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(unauthorized.status(), StatusCode::UNAUTHORIZED);
+    engine.emit("fixture", "HTTP/2 event");
+    let response = pending.await.unwrap().error_for_status().unwrap();
+    assert_eq!(response.version(), Version::HTTP_2);
+    let page: Value = response.json().await.unwrap();
+    assert_eq!(page["data"]["events"][0]["message"], "HTTP/2 event");
+    assert_eq!(connections.load(Ordering::Relaxed), 1);
+    server.abort();
+    event_worker.abort();
+}

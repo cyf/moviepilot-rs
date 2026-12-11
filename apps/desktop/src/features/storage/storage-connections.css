@@ -1,0 +1,67 @@
+.storage-remote-config {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  padding-block: 0 14px;
+  margin-block-end: 16px;
+  border-bottom: 1px solid var(--colorNeutralStroke2);
+}
+
+.storage-remote-heading,
+.storage-remote-card {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+}
+
+.storage-remote-heading h2 {
+  font-size: 18px;
+  text-wrap: balance;
+}
+
+.storage-remote-card,
+.storage-remote-form,
+.storage-qr-authorization {
+  border-top: 1px solid var(--colorNeutralStroke2);
+  padding-block: 12px;
+}
+
+.storage-remote-card p,
+.storage-qr-status p {
+  color: var(--colorNeutralForeground2);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.storage-remote-form {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: end;
+  gap: 12px 16px;
+}
+
+.storage-qr-authorization {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 14px;
+}
+
+.storage-qr-authorization img {
+  border-radius: var(--borderRadiusMedium);
+  background: white;
+  object-fit: contain;
+}
+
+.storage-qr-status {
+  display: grid;
+  gap: 8px;
+}
+
+@media (max-width: 580px) {
+  .storage-remote-form {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

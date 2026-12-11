@@ -1,0 +1,47 @@
+.watching {
+  margin-block: 18px;
+  padding-block-start: 12px;
+  border-block-start: 1px solid var(--colorNeutralStroke2);
+}
+
+.watching .section-heading {
+  margin-block-end: 8px;
+}
+
+.watching-status {
+  color: var(--colorNeutralForeground2);
+}
+
+.watching-group > h3 {
+  padding-block: 8px;
+}
+
+.watching-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding-block: 8px;
+  border-block-end: 1px solid var(--colorNeutralStroke2);
+}
+
+.watching-item a,
+.watching-progress {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.watching-item a {
+  color: var(--colorBrandForeground1);
+}
+
+.watching-progress meter {
+  width: clamp(60px, 16vw, 154px);
+  accent-color: var(--colorBrandBackground);
+}
+
+.watching-item small {
+  color: var(--colorNeutralForeground2);
+}

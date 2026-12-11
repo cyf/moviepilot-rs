@@ -1,0 +1,132 @@
+.music-view-tabs.fui-TabList {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+  margin-block-end: 12px;
+  border-block-end: 1px solid var(--colorNeutralStroke2);
+}
+
+.music-catalog-controls,
+.music-search-actions,
+.music-search-actions > form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.music-catalog-controls {
+  margin-block-end: 20px;
+}
+
+.music-catalog-mode {
+  flex: 0 0 auto;
+}
+
+.music-search-actions {
+  flex: 1 1 32rem;
+  min-width: 0;
+}
+
+.music-search-actions > form {
+  flex: 1 1 14rem;
+  flex-wrap: nowrap;
+}
+
+.music-search-actions > form > .fui-Input {
+  flex: 1;
+  min-width: 0;
+}
+
+.music-search-actions .fui-Button:disabled {
+  opacity: 1;
+  cursor: default;
+}
+
+.music-explore-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 8px 12px;
+  padding-block-end: 14px;
+  border-block-end: 1px solid var(--colorNeutralStroke2);
+}
+
+.music-filter {
+  flex: 0 1 auto;
+  min-inline-size: 0;
+}
+
+.music-filter > .fui-Select,
+.music-filter > .fui-Input {
+  min-inline-size: 7rem;
+  max-inline-size: 100%;
+}
+
+.music-filter-days > .fui-Input {
+  inline-size: 6rem;
+  min-inline-size: 0;
+}
+
+.music-explore-filters > .fui-Checkbox {
+  min-block-size: 32px;
+}
+
+.music-library-controls {
+  margin-block-end: 16px;
+}
+
+.music-library-toolbar,
+.music-library-directory-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.music-library-toolbar {
+  margin-block-end: 14px;
+}
+
+.music-library-toolbar > .fui-Button {
+  scroll-margin-block-start: 72px;
+}
+
+.music-library-directory-row {
+  align-items: flex-end;
+}
+
+.music-library-path {
+  flex: 1 1 19rem;
+  max-inline-size: 36rem;
+  min-inline-size: 0;
+}
+
+.music-library-path > .fui-Input {
+  min-inline-size: 0;
+}
+
+.music-library-path-note {
+  margin-block-start: 5px;
+  color: var(--colorNeutralForeground3);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.music-library-watch {
+  margin-block-start: 12px;
+  padding-block: 9px;
+  border-block: 1px solid var(--colorNeutralStroke2);
+}
+
+.music-library-watch-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  padding-inline-start: 24px;
+}
+
+@media (max-width: 480px) {
+  .music-library-toolbar > .fui-Button {
+    scroll-margin-block-start: 112px;
+  }
+}

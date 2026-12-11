@@ -1,0 +1,8 @@
+.fluent-storage-usage meter { width: 100%; accent-color: var(--colorBrandBackground); }
+.fluent-storage-usage p { color: var(--colorNeutralForeground2); }
+.system-counters { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 140px), 1fr)); margin: 0; gap: 12px; }
+.system-counters dt { color: var(--colorNeutralForeground2); font-size: 12px; }
+.system-counters dd { margin: 2px 0 0; overflow-wrap: anywhere; font-weight: 600; }
+.dashboard-system details { border-block-start: 1px solid var(--colorNeutralStroke2); padding-top: 8px; overflow-x: auto; }
+.dashboard-system summary { cursor: pointer; }
+.dashboard-system details table { min-width: 520px; }

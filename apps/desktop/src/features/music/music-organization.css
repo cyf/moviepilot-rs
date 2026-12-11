@@ -1,0 +1,88 @@
+.organization-form {
+  display: grid;
+  align-items: start;
+  gap: 10px;
+  margin-block: 14px;
+}
+
+.organization-form > .fui-Button {
+  justify-self: start;
+}
+
+.organization-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
+  gap: 8px 14px;
+}
+
+.organization-fields .fui-Input {
+  min-width: 0;
+}
+
+.organization-history {
+  display: grid;
+  gap: 10px;
+  margin-block-start: 24px;
+  padding-block-start: 14px;
+  border-block-start: 1px solid var(--border);
+}
+
+.organization-history-heading,
+.organization-run-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.organization-history-heading {
+  justify-content: space-between;
+}
+
+.organization-history-heading h3 {
+  margin: 0;
+  font-size: 16px;
+}
+
+.organization-history-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-block-start: 1px solid var(--colorNeutralStroke2);
+}
+
+.organization-history-list > li {
+  border-block-end: 1px solid var(--colorNeutralStroke2);
+}
+
+.organization-history-item.fui-Button {
+  width: 100%;
+  min-width: 0;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  text-align: start;
+}
+
+.organization-history-item strong {
+  margin-inline-end: 8px;
+}
+
+.organization-history-item time,
+.organization-history-item small {
+  color: var(--colorNeutralForeground3);
+  font-size: 12px;
+  font-weight: 400;
+  overflow-wrap: anywhere;
+}
+
+.organization-history-item small {
+  display: block;
+}
+
+.organization-run,
+.organization-run-progress {
+  display: grid;
+  gap: 8px;
+  font-size: 13px;
+}

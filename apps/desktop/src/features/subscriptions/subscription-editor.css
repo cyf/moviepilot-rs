@@ -1,0 +1,87 @@
+.subscription-editor-dialog.fui-DialogSurface {
+  width: min(740px, calc(100% - 32px));
+  max-width: none;
+  z-index: 51;
+}
+
+.subscription-editor-backdrop {
+  z-index: 50;
+}
+
+.subscription-editor-dialog .fui-DialogBody {
+  max-height: calc(100dvh - 88px);
+}
+
+.subscription-editor-content.fui-DialogContent {
+  min-inline-size: 0;
+  padding-inline: 4px;
+  margin-inline: -4px;
+  scrollbar-gutter: stable;
+}
+
+.subscription-editor-sections,
+.subscription-editor-section,
+.subscription-release-options {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.subscription-editor-section + .subscription-editor-section {
+  padding-block-start: 16px;
+  border-block-start: 1px solid var(--colorNeutralStroke2);
+}
+
+.subscription-editor-section > h3 {
+  font-size: 16px;
+}
+
+.subscription-editor-columns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.subscription-editor-section :is(.fui-Input, .fui-Select, .fui-Textarea) {
+  width: 100%;
+}
+
+.subscription-release-options {
+  gap: 4px;
+}
+
+.subscription-release-options legend {
+  padding: 0;
+  font-weight: 600;
+}
+
+.subscription-release-options > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+
+.subscription-editor-hint {
+  color: var(--colorNeutralForeground2);
+  font-size: 13px;
+}
+
+.subscription-editor-actions.fui-DialogActions {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.subscription-editor-actions .fui-MessageBar {
+  flex-basis: 100%;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 520px) {
+  .subscription-editor-columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

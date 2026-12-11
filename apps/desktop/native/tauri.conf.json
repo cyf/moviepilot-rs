@@ -1,0 +1,42 @@
+{
+  "$schema": "https://schema.tauri.app/config/3",
+  "productName": "MoviePilot",
+  "mainBinaryName": "mpg",
+  "version": "0.1.0",
+  "identifier": "org.moviepilot.desktop",
+  "build": {
+    "beforeDevCommand": "pnpm --dir .. dev",
+    "devUrl": "http://127.0.0.1:1420",
+    "beforeBuildCommand": "pnpm --dir .. build",
+    "frontendDist": "../dist"
+  },
+  "app": {
+    "windows": [
+      {
+        "label": "main",
+        "title": "MoviePilot Desktop",
+        "decorations": false,
+        "resizable": true,
+        "shadow": true,
+        "width": 1440,
+        "height": 940,
+        "minWidth": 900,
+        "minHeight": 650
+      }
+    ],
+    "security": {
+      "csp": "default-src 'self'; img-src 'self' asset: http://asset.localhost https://image.tmdb.org https://lain.bgm.tv https://s4.anilist.co https://img.anili.st https://*.doubanio.com https://artworks.thetvdb.com https://thetvdb.com https://www.thetvdb.com https://coverartarchive.org https://archive.org https://*.archive.org data:; font-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src ipc: http://ipc.localhost; script-src 'self'; media-src 'self' blob:",
+      "capabilities": ["main"]
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": "all",
+    "category": "Entertainment",
+    "shortDescription": "A standalone desktop media automation workspace",
+    "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.icns", "icons/icon.ico"],
+    "resources": {
+      "../../../packages/compat/": "compat/"
+    }
+  }
+}

@@ -1,0 +1,49 @@
+.fluent-recognition-words {
+  display: grid;
+  gap: 16px;
+  min-inline-size: 0;
+  margin: 0;
+  border: 0;
+  padding: 12px 0 0;
+}
+
+.fluent-recognition-words legend {
+  padding: 0;
+  font-weight: 600;
+}
+
+.fluent-recognition-words textarea {
+  font-family: var(--font-mono);
+}
+
+.recognition-details {
+  padding-block-start: 12px;
+  border-block-start: 1px solid var(--colorNeutralStroke2);
+}
+
+.recognition-details summary {
+  cursor: pointer;
+  color: var(--colorBrandForegroundLink);
+}
+
+.recognition-preview-fields {
+  display: grid;
+  gap: 12px;
+  padding-block-start: 12px;
+}
+
+.recognition-hint {
+  color: var(--colorNeutralForeground2);
+  text-wrap: pretty;
+}
+
+.recognition-syntax,
+.recognition-result code {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.recognition-result {
+  display: grid;
+  gap: 8px;
+}

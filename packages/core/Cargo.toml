@@ -1,0 +1,73 @@
+[package]
+name = "moviepilot-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
+tokio-tungstenite = { version = "0.30", features = ["rustls-tls-webpki-roots"] }
+thiserror.workspace = true
+futures-util = { version = "0.3", features = ["sink"] }
+tarpc = { version = "0.38", features = ["serde-transport-json"] }
+interprocess = { version = "2.4.10", features = ["tokio"] }
+tracing.workspace = true
+uuid.workspace = true
+moka.workspace = true
+notify.workspace = true
+reqwest = { version = "0.13", default-features = false, features = ["rustls", "http2", "json", "cookies", "multipart", "stream", "socks", "query", "form"] }
+keyring = { version = "4", features = ["apple-native-keyring-store", "windows-native-keyring-store", "zbus-secret-service-keyring-store"] }
+async-trait = "0.1"
+regex = "1"
+fancy-regex = "0.20"
+chrono = { version = "0.4", features = ["serde"] }
+cron = "0.17"
+ts-rs = { version = "12", features = ["serde-compat", "no-serde-warnings"] }
+quick-xml = { version = "0.42", features = ["serialize"] }
+url = "2"
+sha2 = "0.11"
+hex = "0.4"
+hmac = "0.13"
+aes = "0.9"
+aes-gcm = "0.11"
+rand = "0.10"
+rsa = { version = "0.10", features = ["pkcs1v15"] }
+cbc = "0.2"
+md5 = { package = "md-5", version = "0.11" }
+psl = "2"
+tempfile = "3"
+image = { version = "0.25.10", default-features = false, features = ["jpeg", "png"] }
+minijinja = { version = "3.1", default-features = false, features = ["builtins", "serde", "fuel"] }
+base64 = "0.23"
+web-push-native = "0.5"
+reflink-copy = "0.1.33"
+percent-encoding = "2"
+sha1 = "0.11"
+scraper = "0.29"
+encoding_rs = "0.8"
+axum = { version = "0.8", default-features = false, features = ["http1", "http2", "json", "multipart", "query", "tokio"] }
+lofty = { version = "0.24.0", default-features = false }
+id3 = { version = "1", default-features = false }
+rusty-chromaprint = "0.3"
+symphonia = { version = "0.6.1", default-features = false, features = ["aac", "aiff", "alac", "flac", "id3v2", "isomp4", "mp3", "ogg", "pcm", "vorbis", "wav"] }
+unicode-normalization = "0.1"
+unicode-casefold = "0.2"
+zhconv = { version = "0.4", default-features = false, features = ["mediawiki-hans"] }
+zip = { version = "9", default-features = false, features = ["deflate"] }
+rar-reader = "0.1"
+flate2 = "1"
+fjall = "3.1.13"
+smb2 = "0.43.1"
+qrcode = { version = "0.15", default-features = false }
+sysinfo = { version = "0.40.4", default-features = false, features = ["system", "network"] }
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.101", features = ["Win32_Foundation", "Win32_Security", "Win32_Security_Authorization", "Win32_Storage_FileSystem", "Win32_System_Memory"] }
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
+[dev-dependencies]
+wiremock = "0.6"

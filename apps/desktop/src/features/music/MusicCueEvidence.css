@@ -1,0 +1,80 @@
+.cue-evidence[data-screen-music-cue-evidence] {
+  display: grid;
+  gap: 12px;
+  margin-top: 6px;
+}
+.cue-heading[data-screen-music-cue-evidence] {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.cue-heading > span[data-screen-music-cue-evidence] {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  color: var(--primary);
+  background: var(--primary-soft);
+}
+.cue-heading h3[data-screen-music-cue-evidence],
+.cue-heading p[data-screen-music-cue-evidence] {
+  margin: 0;
+}
+.cue-heading p[data-screen-music-cue-evidence] {
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.cue-album[data-screen-music-cue-evidence] {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin: 0;
+}
+.cue-album dt[data-screen-music-cue-evidence] {
+  color: var(--muted);
+  font-size: 12px;
+}
+.cue-album dd[data-screen-music-cue-evidence] {
+  margin: 2px 0 0;
+  overflow-wrap: anywhere;
+}
+.cue-track-scroll[data-screen-music-cue-evidence] {
+  overflow-x: auto;
+}
+.cue-track-table[data-screen-music-cue-evidence] {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.cue-track-table th[data-screen-music-cue-evidence],
+.cue-track-table td[data-screen-music-cue-evidence] {
+  padding: 9px 10px;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+}
+.cue-track-table th[data-screen-music-cue-evidence] {
+  color: var(--muted);
+  font-size: 10px;
+}
+.cue-track-table td[data-screen-music-cue-evidence] {
+  white-space: nowrap;
+}
+.cue-track-table td[data-screen-music-cue-evidence]:nth-child(2),
+.cue-track-table td[data-screen-music-cue-evidence]:nth-child(3) {
+  white-space: normal;
+}
+.cue-track-table tr.selected[data-screen-music-cue-evidence] {
+  background: var(--green-soft);
+}
+.cue-track-table tr.selected td[data-screen-music-cue-evidence] {
+  color: var(--text);
+  border-bottom-color: var(--hero-border);
+}
+@media (max-width: 700px) {
+.cue-album[data-screen-music-cue-evidence] {
+    grid-template-columns: 1fr;
+}
+}

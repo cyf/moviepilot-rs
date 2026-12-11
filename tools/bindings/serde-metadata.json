@@ -1,0 +1,951 @@
+{
+  "AgentMessage": {
+    "optional": ["incomplete"]
+  },
+  "AgentToolCall": {
+    "optional": ["source_label"]
+  },
+  "AudioEvidence": {
+    "optional": ["cue"]
+  },
+  "BackupPolicy": {
+    "optional": ["cron", "directory", "enabled", "max_count", "on_upgrade", "retention_days"]
+  },
+  "BrowseFilters": {
+    "optional": [
+      "genre_match",
+      "keyword_ids",
+      "keyword_match",
+      "min_rating",
+      "min_votes",
+      "origin_country",
+      "original_language",
+      "release_from",
+      "release_to",
+      "watch_provider_ids",
+      "watch_provider_match",
+      "watch_region"
+    ]
+  },
+  "BrowseRequest": {
+    "optional": [
+      "bangumi_category",
+      "douban_sort",
+      "douban_tags",
+      "filters",
+      "genre_ids",
+      "kind",
+      "page",
+      "provider",
+      "query",
+      "reference_id",
+      "sort",
+      "source",
+      "year"
+    ]
+  },
+  "CallbackConfig": {
+    "optional": ["bind_address", "body_dedup", "enabled", "port", "revision"]
+  },
+  "CastMember": {
+    "optional": ["id"]
+  },
+  "ClassificationCategory": {
+    "optional": ["labels"]
+  },
+  "ClassificationCondition": {
+    "content": null,
+    "tag": "kind",
+    "variants": {
+      "compare": {
+        "optional": ["value"]
+      }
+    }
+  },
+  "ClassificationFacts": {
+    "optional": ["entity_id"]
+  },
+  "ClassificationPolicy": {
+    "optional": ["enrich_missing"]
+  },
+  "ClassificationPreviewRequest": {
+    "optional": ["fetch_metadata", "media", "music"]
+  },
+  "ClassificationRule": {
+    "optional": ["labels", "sources"]
+  },
+  "CommandRequest": {
+    "content": "args",
+    "tag": "type",
+    "variants": {
+      "community_subscriptions": {
+        "optional": ["filters"]
+      },
+      "discover": {
+        "optional": ["provider"]
+      },
+      "media_details": {
+        "optional": ["provider"]
+      },
+      "media_episode_group": {
+        "optional": ["provider"]
+      },
+      "media_episode_groups": {
+        "optional": ["provider"]
+      },
+      "media_season": {
+        "optional": ["provider"]
+      },
+      "person_details": {
+        "optional": ["provider"]
+      },
+      "plugin_ui": {
+        "optional": ["key"]
+      },
+      "preview_download_removal_batch": {
+        "optional": ["downloader_id"]
+      },
+      "preview_music_tagging": {
+        "optional": ["cover_policy", "cover_source", "text_policy"]
+      },
+      "refresh_server_library_on": {
+        "optional": ["library_id"]
+      },
+      "save_rss_feed": {
+        "optional": ["auth"]
+      },
+      "search_resources_with_query": {
+        "optional": ["include_prowlarr", "page", "site_ids"]
+      },
+      "set_music_library_watching": {
+        "optional": ["organize", "recognize"]
+      },
+      "set_torrent_content": {
+        "optional": ["downloader_id"]
+      },
+      "submit": {
+        "optional": ["category_id"]
+      },
+      "torrent_content": {
+        "optional": ["downloader_id"]
+      }
+    }
+  },
+  "CommunitySubscription": {
+    "optional": ["author_id", "following", "owned"]
+  },
+  "CommunitySubscriptionFilters": {
+    "optional": ["genre_id", "max_rating", "min_rating", "sort_type"]
+  },
+  "CommunityWorkflow": {
+    "optional": ["owned"]
+  },
+  "CookieCloudConfig": {
+    "optional": ["enabled", "excluded_domains", "interval_minutes", "revision", "site_ids", "timeout_seconds", "url"]
+  },
+  "CookieCloudResult": {
+    "optional": ["rss_candidate_site_ids"]
+  },
+  "Download": {
+    "optional": ["tags"]
+  },
+  "DownloadRemoval": {
+    "optional": ["downloader_id"]
+  },
+  "DownloadRemovalBatchPreview": {
+    "optional": ["downloader_id", "local_source_paths"]
+  },
+  "DownloadRemovalPreview": {
+    "optional": ["downloader_id", "local_source_path"]
+  },
+  "DownloadTask": {
+    "optional": [
+      "alternate_info_hash",
+      "classification",
+      "classification_policy_revision",
+      "downloader_id",
+      "library_item_ids",
+      "organized_at",
+      "recognition_rules",
+      "requested_directory"
+    ]
+  },
+  "IntakePageRequest": {
+    "optional": ["page", "page_size", "source_id", "state"]
+  },
+  "IntakeScanRequest": {
+    "optional": ["import_existing"]
+  },
+  "IntakeSource": {
+    "optional": [
+      "artwork",
+      "auto_organize",
+      "destination_path",
+      "id",
+      "import_existing",
+      "kind",
+      "monitoring_enabled",
+      "name",
+      "refresh_media_servers",
+      "revision",
+      "scrape",
+      "settle_seconds",
+      "source_path"
+    ]
+  },
+  "Job": {
+    "optional": ["localized_detail", "subscription_search"]
+  },
+  "LibraryItem": {
+    "optional": ["availability", "checked_at", "classification", "location", "recognition"]
+  },
+  "McpConfig": {
+    "optional": ["bind_address", "enabled", "port", "revision", "tools"]
+  },
+  "Media": {
+    "optional": [
+      "aliases",
+      "episode_group",
+      "episode_order_revision",
+      "facts",
+      "imdb_id",
+      "original_language",
+      "provider"
+    ]
+  },
+  "MediaFacts": {
+    "optional": [
+      "adult",
+      "companies",
+      "content_rating",
+      "countries",
+      "genre_keys",
+      "genre_names",
+      "networks",
+      "runtime",
+      "tvdb_id"
+    ]
+  },
+  "MediaMetadata": {
+    "optional": [
+      "anilist_id",
+      "bangumi_id",
+      "collection",
+      "douban_id",
+      "english_title",
+      "episode_count",
+      "next_episode",
+      "seasons",
+      "status"
+    ]
+  },
+  "MediaServerCallback": {
+    "optional": [
+      "channel",
+      "client",
+      "device_name",
+      "episode_id",
+      "event",
+      "image_url",
+      "ip",
+      "item_favorite",
+      "item_id",
+      "item_isvirtual",
+      "item_name",
+      "item_path",
+      "item_type",
+      "json_object",
+      "media_id",
+      "media_source",
+      "media_type",
+      "overview",
+      "percentage",
+      "save_reason",
+      "season_id",
+      "server_name",
+      "user_name"
+    ]
+  },
+  "MediaServerConfig": {
+    "optional": ["scan_paths"]
+  },
+  "ModelConfig": {
+    "optional": ["stream"]
+  },
+  "MusicAlbum": {
+    "optional": ["source"]
+  },
+  "MusicArtist": {
+    "optional": ["source"]
+  },
+  "MusicAudioPolicy": {
+    "optional": ["format_pattern", "min_bit_depth", "min_bitrate_bps", "min_sample_rate_hz", "qualities"]
+  },
+  "MusicClassificationSubject": {
+    "optional": [
+      "album_type",
+      "artist_country",
+      "artists",
+      "entity_type",
+      "genres",
+      "id",
+      "release_status",
+      "secondary_types",
+      "source",
+      "tags",
+      "title"
+    ]
+  },
+  "MusicExplorePage": {
+    "optional": ["items", "recordings", "total"]
+  },
+  "MusicExploreRequest": {
+    "optional": [
+      "count",
+      "days",
+      "douban_sort",
+      "entity",
+      "future",
+      "min_listen_count",
+      "mode",
+      "page",
+      "past",
+      "range_name",
+      "sort",
+      "sort_by",
+      "tags",
+      "with_cover"
+    ]
+  },
+  "MusicFileBinding": {
+    "optional": ["cue_track_number"]
+  },
+  "MusicLibraryPage": {
+    "optional": ["organize_watched", "recognize_watched"]
+  },
+  "MusicLyrics": {
+    "optional": ["lyricsfile"]
+  },
+  "MusicLyricsQuery": {
+    "optional": ["album", "duration_seconds", "isrc", "version"]
+  },
+  "MusicLyricsScrapeRequest": {
+    "optional": ["policy"]
+  },
+  "MusicProcessingPolicy": {
+    "optional": [
+      "destination_root",
+      "enabled",
+      "include_companions",
+      "refresh_media_servers",
+      "source_roots",
+      "tag_policy",
+      "template"
+    ]
+  },
+  "MusicRecognitionCandidates": {
+    "optional": ["fingerprint_recording_id"]
+  },
+  "MusicRecognitionReview": {
+    "optional": ["cue_track_number"]
+  },
+  "MusicRecognitionState": {
+    "optional": ["cue_bindings"]
+  },
+  "MusicRecordingSubscriptionConfig": {
+    "optional": [
+      "allow_upgrades",
+      "audio_policy",
+      "download_directory",
+      "downloader_id",
+      "enabled",
+      "excluded",
+      "interval_minutes",
+      "min_seeders",
+      "query",
+      "required",
+      "source",
+      "source_policy",
+      "text_match_mode",
+      "upgrade_until_score"
+    ]
+  },
+  "MusicRelease": {
+    "optional": ["artist_credits", "artist_name", "artist_names", "disc_count", "script"]
+  },
+  "MusicResourceAudioFacts": {
+    "optional": [
+      "bit_depth",
+      "bitrate_bps",
+      "codecs",
+      "conflicts",
+      "lossless",
+      "quality",
+      "quality_score",
+      "sample_rate_hz"
+    ]
+  },
+  "MusicSubscriptionConfig": {
+    "optional": [
+      "allow_upgrades",
+      "audio_policy",
+      "download_directory",
+      "downloader_id",
+      "enabled",
+      "excluded",
+      "interval_minutes",
+      "min_seeders",
+      "query",
+      "required",
+      "server_policy",
+      "source",
+      "source_policy",
+      "text_match_mode",
+      "upgrade_until_score"
+    ]
+  },
+  "MusicSubscriptionProgress": {
+    "optional": ["server_presence"]
+  },
+  "MusicTaggingPlan": {
+    "optional": ["cover_source"]
+  },
+  "MusicTrack": {
+    "optional": ["artist_names", "metadata"]
+  },
+  "MusicTrackMetadata": {
+    "optional": ["artist_credits", "contributors", "isrcs"]
+  },
+  "NamingRules": {
+    "optional": ["movie", "tv", "unrecognized_tv"]
+  },
+  "Notification": {
+    "optional": ["artwork", "localized_message"]
+  },
+  "NotificationChannelConfig": {
+    "optional": ["feishu_recipient_type"]
+  },
+  "NotificationCredential": {
+    "optional": [
+      "app_id",
+      "app_secret",
+      "clawbot_receive",
+      "discord_receive",
+      "signing_secret",
+      "slack_app_token",
+      "wechat_callback"
+    ]
+  },
+  "NotificationDelivery": {
+    "optional": ["language"]
+  },
+  "OrganizationEntry": {
+    "optional": ["kind", "video_source"]
+  },
+  "OrganizationPlan": {
+    "optional": ["classification", "localized_warnings"]
+  },
+  "PersonSummary": {
+    "optional": ["provider"]
+  },
+  "PluginApiInvoke": {
+    "optional": ["params"]
+  },
+  "PluginConfigField": {
+    "optional": ["default", "description", "kind", "label", "max", "min", "options", "required"]
+  },
+  "PluginContributions": {
+    "optional": [
+      "actions",
+      "commands",
+      "dashboard",
+      "dashboard_meta",
+      "form",
+      "module",
+      "page",
+      "render_mode",
+      "routes",
+      "services",
+      "sidebar_nav"
+    ]
+  },
+  "PluginManifest": {
+    "optional": [
+      "capabilities",
+      "configuration",
+      "contributions",
+      "events",
+      "executable",
+      "limits",
+      "menu",
+      "metadata",
+      "order",
+      "permissions",
+      "plugin_config_prefix",
+      "runtime",
+      "sdk_version",
+      "session_protocol"
+    ]
+  },
+  "PluginMenuEntry": {
+    "optional": ["description", "icon", "order", "permission", "section"]
+  },
+  "PluginMetadata": {
+    "optional": ["author", "author_url", "description", "homepage", "icon", "labels", "license"]
+  },
+  "PluginPermissions": {
+    "optional": ["filesystem", "network", "operations"]
+  },
+  "PluginRuntime": {
+    "optional": ["class", "entry", "python"]
+  },
+  "PluginText": {
+    "optional": ["zh-Hans"]
+  },
+  "PluginUiSnapshot": {
+    "optional": ["cols"]
+  },
+  "PostprocessDetail": {
+    "optional": ["older_versions"]
+  },
+  "PostprocessPolicy": {
+    "optional": ["artwork", "enabled", "scrape", "site_subtitles", "site_tv_subtitles", "tv_series_directory"]
+  },
+  "PostprocessTask": {
+    "optional": ["automatic_retries"]
+  },
+  "QualityPolicy": {
+    "optional": [
+      "allow_upgrades",
+      "full_season_upgrades",
+      "max_resolution",
+      "min_resolution",
+      "rule_groups",
+      "sources",
+      "upgrade_until"
+    ]
+  },
+  "RecognitionPreviewRequest": {
+    "optional": ["description", "inherit", "release_groups", "title", "words"]
+  },
+  "RecognitionSnapshot": {
+    "optional": ["release_groups"]
+  },
+  "Release": {
+    "optional": ["attributes", "description", "info_hash", "labels"]
+  },
+  "ReleaseAttributes": {
+    "optional": [
+      "download_volume_factor",
+      "imdb_id",
+      "media_category",
+      "promotion_expires_at",
+      "published_at",
+      "tracker_subtitles",
+      "upload_volume_factor"
+    ]
+  },
+  "ReleaseFilterPreviewRequest": {
+    "optional": ["description", "labels", "text_match_mode"]
+  },
+  "ReleaseRecognition": {
+    "optional": [
+      "audio_codec",
+      "effect",
+      "fps",
+      "imdb_id",
+      "part",
+      "release_group",
+      "rule_facts",
+      "rule_priority",
+      "season_conflict",
+      "tmdb_ids",
+      "tmdb_tv",
+      "video_codec",
+      "web_source"
+    ]
+  },
+  "ReleaseRule": {
+    "optional": [
+      "download_volume_factor",
+      "excluded",
+      "fields",
+      "id",
+      "max_age_minutes",
+      "max_size_mib",
+      "min_age_minutes",
+      "min_seeders",
+      "min_size_mib",
+      "name",
+      "origin_countries",
+      "original_languages",
+      "required"
+    ]
+  },
+  "ReleaseRuleCatalog": {
+    "optional": ["groups", "revision", "rules"]
+  },
+  "ReleaseRuleFacts": {
+    "optional": [
+      "attributes",
+      "category_id",
+      "description",
+      "evaluated_at",
+      "labels",
+      "origin_countries",
+      "original_language",
+      "seeders",
+      "size",
+      "title"
+    ]
+  },
+  "ReleaseRuleGroup": {
+    "optional": ["category_id", "expression", "id", "media_kind", "name"]
+  },
+  "RemoteLibraryFile": {
+    "optional": ["manually_identified", "media", "nfo_path", "nfo_revision", "organized", "show_nfo"]
+  },
+  "RemoteLibraryInventory": {
+    "optional": ["next_match"]
+  },
+  "ResourceQuery": {
+    "content": null,
+    "tag": "type",
+    "variants": {
+      "tv_season": {
+        "optional": ["media"]
+      }
+    }
+  },
+  "ResourceSearchResult": {
+    "optional": ["deferred", "next_site_ids", "tags"]
+  },
+  "ResourceSearchTags": {
+    "optional": ["title"]
+  },
+  "RssFeed": {
+    "optional": ["auth_saved", "revision"]
+  },
+  "RssFeedAuth": {
+    "optional": ["authorization", "cookie"]
+  },
+  "ScrapeBatchRequest": {
+    "optional": ["all_season_artwork", "replace_existing"]
+  },
+  "ScrapeEntry": {
+    "optional": ["backup_path"]
+  },
+  "ScrapeOptions": {
+    "optional": ["all_season_artwork", "replace_existing"]
+  },
+  "ScrapeResult": {
+    "optional": ["replaced"]
+  },
+  "ServerBrowseRequest": {
+    "optional": ["album_id", "library_id", "page", "query", "series_id", "server_id"]
+  },
+  "ServerLibraryStatus": {
+    "optional": ["albums", "tracks"]
+  },
+  "ServerMedia": {
+    "optional": ["episode_tmdb_id", "imdb_id", "music"]
+  },
+  "ServerMediaAvailabilityRequest": {
+    "optional": ["season"]
+  },
+  "ServiceToolCall": {
+    "optional": ["source_label"]
+  },
+  "Settings": {
+    "optional": [
+      "amll_url",
+      "anilist_url",
+      "bangumi_url",
+      "coverart_url",
+      "custom_release_groups",
+      "douban_music_url",
+      "douban_url",
+      "download_directory",
+      "downloader_kind",
+      "fanart_enable",
+      "fanart_lang",
+      "fanart_url",
+      "http_proxy_url",
+      "http_proxy_username",
+      "hue",
+      "imdb_graphql_url",
+      "imdb_suggestion_url",
+      "library_auto_import_nfo",
+      "library_auto_match_movies",
+      "library_auto_match_tv",
+      "library_watch_enabled",
+      "listenbrainz_url",
+      "lrclib_url",
+      "media_server_scan_paths",
+      "media_server_sync_enabled",
+      "memory_cache",
+      "metadata_provider",
+      "music_catalog_sources",
+      "music_cue_enable",
+      "music_lyrics_policy",
+      "music_lyrics_to_simplified",
+      "music_metadata_to_simplified",
+      "music_release_regions",
+      "music_release_scripts",
+      "musicbrainz_url",
+      "naming",
+      "plugin_python_path",
+      "postprocessing",
+      "recognition_words",
+      "rtorrent_url",
+      "rtorrent_username",
+      "subscription_search_interval_hours",
+      "subtitle_default_language",
+      "theaudiodb_url",
+      "tmdb_original_artwork",
+      "transmission_url",
+      "transmission_username",
+      "tvdb_url"
+    ]
+  },
+  "SharedSubscription": {
+    "optional": ["follow_new_seasons"]
+  },
+  "SharedWorkflow": {
+    "optional": ["max_workers"]
+  },
+  "SiteAccount": {
+    "optional": [
+      "messages",
+      "messages_ack_error",
+      "messages_complete",
+      "messages_error",
+      "seeding_summary",
+      "unread_messages"
+    ]
+  },
+  "SiteConfig": {
+    "optional": [
+      "account_template",
+      "collect_messages",
+      "downloader_id",
+      "enabled",
+      "id",
+      "imdb_search_area",
+      "kind",
+      "max_pages",
+      "name",
+      "priority",
+      "timeout_seconds",
+      "url",
+      "user_agent",
+      "warn_low_ratio"
+    ]
+  },
+  "SiteStatisticsPolicy": {
+    "optional": ["enabled", "interval_minutes", "revision", "site_ids"]
+  },
+  "StorageCreateDirectoryRequest": {
+    "optional": ["path"]
+  },
+  "StorageExportManifest": {
+    "optional": ["source"]
+  },
+  "StorageListRequest": {
+    "optional": ["path", "show_hidden"]
+  },
+  "StorageRemoteListRequest": {
+    "optional": ["path"]
+  },
+  "StorageRoot": {
+    "optional": ["read_only"]
+  },
+  "StorageTransferReview": {
+    "optional": ["organization_parent"]
+  },
+  "Subscription": {
+    "optional": [
+      "category_id",
+      "completion_policy",
+      "custom_words",
+      "download_directory",
+      "downloader_id",
+      "end_episode",
+      "episode_policy",
+      "follow_new_seasons",
+      "interval_minutes",
+      "quality",
+      "revision",
+      "search_imdb",
+      "season",
+      "source",
+      "source_policy",
+      "start_episode",
+      "text_match_mode"
+    ]
+  },
+  "SubscriptionAcquisition": {
+    "optional": ["download_task_id", "episode_group", "media_id", "media_kind"]
+  },
+  "SubscriptionActivityPage": {
+    "optional": ["changes"]
+  },
+  "SubscriptionMetadata": {
+    "optional": ["season_air_year"]
+  },
+  "SubscriptionSearch": {
+    "optional": ["batch_id", "deferred_until", "pending_site_ids", "position", "sources"]
+  },
+  "SubscriptionSearchBatch": {
+    "optional": ["resume_cursor"]
+  },
+  "SubscriptionSourcePolicy": {
+    "optional": ["allow_partial", "include_prowlarr", "rss_feed_ids", "site_ids"]
+  },
+  "TelegramConfig": {
+    "optional": ["allowed_pairs", "channel_id", "enabled", "revision"]
+  },
+  "TorrentContentFile": {
+    "optional": ["progress_percent"]
+  },
+  "TorrentSettings": {
+    "optional": ["directory_location", "explicit_limits", "warnings"]
+  },
+  "TorrentSettingsPatch": {
+    "optional": ["remove_tags", "tags", "trackers"]
+  },
+  "Workflow": {
+    "optional": ["edges", "max_workers", "nodes", "revision", "steps", "trigger"]
+  },
+  "WorkflowAction": {
+    "content": null,
+    "tag": "kind",
+    "variants": {
+      "await_downloads": {
+        "optional": ["wait_seconds"]
+      },
+      "download_resources": {
+        "optional": ["policy"]
+      },
+      "fetch_downloads": {
+        "optional": ["wait_seconds"]
+      },
+      "fetch_rss": {
+        "optional": ["match_media", "request"]
+      },
+      "organize_storage": {
+        "optional": ["files"]
+      },
+      "preview_storage_organization": {
+        "optional": ["files"]
+      },
+      "recognize_storage": {
+        "optional": ["files"]
+      },
+      "scrape_webdav": {
+        "optional": ["artwork", "files"]
+      },
+      "transfer_storage": {
+        "optional": ["reviews"]
+      }
+    }
+  },
+  "WorkflowActionTiming": {
+    "optional": ["poll_interval_seconds"]
+  },
+  "WorkflowDownloadPolicy": {
+    "optional": [
+      "allow_upgrades",
+      "category_id",
+      "download_directory",
+      "downloader_id",
+      "end_episode",
+      "labels",
+      "only_missing",
+      "rule_groups",
+      "season",
+      "start_episode",
+      "upgrade_until"
+    ]
+  },
+  "WorkflowMediaFilter": {
+    "optional": ["kind", "min_rating", "year"]
+  },
+  "WorkflowNode": {
+    "optional": ["concurrency_key", "fail_policy", "inputs", "timing", "when"]
+  },
+  "WorkflowNodeRun": {
+    "optional": ["history", "output"]
+  },
+  "WorkflowResourceFilter": {
+    "optional": [
+      "effect_pattern",
+      "excluded",
+      "limit",
+      "max_resolution",
+      "max_size_gib",
+      "min_resolution",
+      "min_seeders",
+      "min_size_gib",
+      "order",
+      "per_media",
+      "quality_pattern",
+      "required",
+      "resolution_pattern",
+      "rule_groups",
+      "sources",
+      "text_match_mode"
+    ]
+  },
+  "WorkflowResourceSearch": {
+    "optional": [
+      "allow_partial",
+      "include_prowlarr",
+      "kind",
+      "match_keyword_media",
+      "match_media",
+      "max_items",
+      "medias",
+      "query",
+      "search_imdb",
+      "season",
+      "site_ids",
+      "year"
+    ]
+  },
+  "WorkflowRssRequest": {
+    "optional": ["content_type", "direct", "referer", "timeout_seconds", "use_proxy", "user_agent"]
+  },
+  "WorkflowRun": {
+    "optional": ["reviews", "webhook_payload"]
+  },
+  "WorkflowRuntime": {
+    "optional": ["active_state"]
+  },
+  "WorkflowSubscriptionPolicy": {
+    "optional": [
+      "category_id",
+      "completion_policy",
+      "custom_words",
+      "download_directory",
+      "downloader_id",
+      "enabled",
+      "end_episode",
+      "episode_policy",
+      "excluded",
+      "interval_minutes",
+      "min_seeders",
+      "quality",
+      "required",
+      "search_imdb",
+      "season",
+      "source",
+      "source_policy",
+      "start_episode",
+      "text_match_mode"
+    ]
+  },
+  "WorkflowSubscriptionResult": {
+    "optional": ["unresolved"]
+  }
+}

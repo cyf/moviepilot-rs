@@ -1,0 +1,12 @@
+.torrent-file-dialog.fui-DialogSurface { width: min(620px, calc(100% - 32px)); max-width: none; z-index: 51; }
+.torrent-file-backdrop { z-index: 50; }
+.torrent-file-content.fui-DialogContent { display: grid; align-content: start; gap: 12px; }
+.torrent-file-name { margin: 0; font-size: 16px; font-weight: 600; overflow-wrap: anywhere; }
+.torrent-file-content .helper { margin: 0; color: var(--colorNeutralForeground2); }
+.torrent-file-loading.fui-Spinner { justify-content: flex-start; }
+.torrent-files { max-height: 320px; margin: 0; padding: 0; overflow: auto; list-style: none; }
+.torrent-files li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-block: 4px; }
+.torrent-files li + li { border-block-start: 1px solid var(--border); }
+.torrent-files .fui-Checkbox { min-width: 0; }
+.torrent-files .fui-Checkbox__label { display: block; overflow-wrap: anywhere; }
+.torrent-files .file-progress { flex: none; font-variant-numeric: tabular-nums; }

@@ -1,0 +1,91 @@
+.recording-acquisition-dialog[data-screen-recording-acquisition] {
+  width: min(960px, 96vw);
+  border: 1px solid var(--border);
+  color: var(--text);
+}
+.recording-acquisition-dialog[data-screen-recording-acquisition]::backdrop {
+  background: color-mix(in oklab, var(--text) 45%, transparent);
+  backdrop-filter: blur(5px);
+}
+.recording-acquisition-dialog h3[data-screen-recording-acquisition] {
+  font-size: 15px;
+  margin: 0 0 12px;
+}
+.recording-acquisition-dialog h4[data-screen-recording-acquisition] {
+  font-size: 13px;
+  margin: 0 0 8px;
+  overflow-wrap: anywhere;
+}
+.recording-acquisition-target[data-screen-recording-acquisition] {
+  display: flex;
+  gap: 16px;
+  margin: 12px 0 18px;
+}
+.recording-acquisition-target > svg[data-screen-recording-acquisition] {
+  color: var(--accent);
+  flex-shrink: 0;
+}
+.recording-acquisition-target > div[data-screen-recording-acquisition] {
+  min-width: 0;
+}
+.recording-acquisition-target p[data-screen-recording-acquisition] {
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.recording-identity[data-screen-recording-acquisition] {
+  overflow-wrap: anywhere;
+  white-space: normal;
+  text-align: start;
+}
+.recording-diagnostics[data-screen-recording-acquisition] {
+  font-size: 12px;
+  padding-inline-start: 18px;
+  line-height: 1.7;
+}
+.recording-download-review fieldset[data-screen-recording-acquisition] {
+  border: 0;
+  padding: 0;
+  margin: 18px 0 0;
+  min-width: 0;
+  display: grid;
+  gap: 16px;
+}
+.recording-download-review .checkbox-label[data-screen-recording-acquisition] {
+  margin: 0;
+}
+.recording-download-review .info-note[data-screen-recording-acquisition] {
+  margin: 12px 0;
+}
+.recording-route[data-screen-recording-acquisition] {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  margin: 14px 0;
+}
+.recording-route dt[data-screen-recording-acquisition] {
+  font-size: 11px;
+  color: var(--muted);
+  margin-bottom: 5px;
+}
+.recording-route dd[data-screen-recording-acquisition] {
+  font-size: 12px;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.recording-acquisition-dialog .error-banner[data-screen-recording-acquisition] {
+  justify-content: space-between;
+  margin: 16px 0;
+}
+.recording-acquisition-dialog .section-heading[data-screen-recording-acquisition],
+.recording-acquisition-dialog .library-pagination[data-screen-recording-acquisition] {
+  flex-wrap: wrap;
+  gap: 12px;
+}
+@media (max-width: 600px) {
+.recording-route[data-screen-recording-acquisition] {
+    grid-template-columns: 1fr;
+}
+.recording-acquisition-dialog .error-banner[data-screen-recording-acquisition] {
+    align-items: flex-start;
+}
+}

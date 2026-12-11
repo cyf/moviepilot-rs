@@ -1,0 +1,16 @@
+.theme-color-picker { min-width: 0; }
+.hue-label { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
+.hue-label label { font-size: inherit; font-weight: 600; }
+.hue-label output { margin-inline-start: auto; color: var(--colorNeutralForeground2); font-variant-numeric: tabular-nums; }
+.theme-color-track { position: relative; }
+.theme-color-track .fui-Slider { width: 100%; }
+.theme-color-track .fui-Slider__rail { opacity: 0; }
+.theme-color-track .fui-Slider__thumb { box-shadow: 0 0 0 2px var(--colorNeutralStrokeAccessible); }
+.theme-color-track .theme-color-slider { margin: 0; padding: 0; }
+.hue-colors { position: absolute; inset: calc(50% - 3px) 10px auto; display: flex; height: 6px; overflow: hidden; border-radius: 3px; pointer-events: none; }
+.hue-colors span { flex: 1; }
+
+@media (forced-colors: active) {
+  .hue-colors { display: none; }
+  .theme-color-track .fui-Slider__rail { opacity: 1; }
+}

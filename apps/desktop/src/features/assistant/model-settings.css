@@ -1,0 +1,82 @@
+.model-settings {
+  padding-block: 16px;
+  border-top: 1px solid var(--colorNeutralStroke2);
+}
+
+.model-settings summary {
+  width: fit-content;
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.model-settings > details > summary {
+  font-size: 18px;
+}
+
+.model-settings-body,
+.model-card,
+.model-editor,
+.model-editor fieldset {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  gap: 12px;
+}
+
+.model-settings-body {
+  padding-block-start: 12px;
+}
+
+.model-card,
+.model-editor {
+  padding-block: 12px 0;
+  border-top: 1px solid var(--colorNeutralStroke2);
+}
+
+.model-card {
+  gap: 6px;
+  overflow-wrap: anywhere;
+}
+
+.model-card ul {
+  margin-block: 8px 0;
+  padding-inline-start: 24px;
+  max-height: 220px;
+  overflow: auto;
+}
+
+.model-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.model-settings p {
+  color: var(--colorNeutralForeground2);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.model-editor fieldset {
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+
+.model-editor-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.model-editor-options {
+  display: grid;
+  justify-items: start;
+}
+
+@media (max-width: 620px) {
+  .model-editor-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

@@ -1,0 +1,61 @@
+.music-server-presence[data-screen-music-server-presence] {
+  margin: 20px 0;
+  padding: 20px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-medium);
+  background: var(--surface-soft);
+  min-width: 0;
+}
+.music-server-presence > .section-heading[data-screen-music-server-presence] {
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.music-server-presence h3[data-screen-music-server-presence] {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 15px;
+  margin: 0;
+}
+.music-server-presence .helper[data-screen-music-server-presence],
+.music-server-source p[data-screen-music-server-presence] {
+  font-size: 12px;
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+}
+.music-server-source[data-screen-music-server-presence] {
+  margin: 16px 0;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+}
+.music-server-source h4[data-screen-music-server-presence] {
+  font-size: 13px;
+  margin: 0 0 8px;
+  overflow-wrap: anywhere;
+}
+.music-server-source ul[data-screen-music-server-presence] {
+  display: grid;
+  gap: 12px;
+  list-style: none;
+  padding: 0;
+  margin: 12px 0;
+}
+.music-server-source li[data-screen-music-server-presence] {
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-medium);
+  background: var(--surface);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.music-server-source li p[data-screen-music-server-presence] {
+  margin: 6px 0;
+}
+.music-server-error[data-screen-music-server-presence] {
+  color: var(--error-text);
+}
+@media (max-width: 600px) {
+.music-server-presence[data-screen-music-server-presence] {
+    padding: 12px;
+}
+}

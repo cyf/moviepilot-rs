@@ -1,0 +1,92 @@
+.naming-settings {
+  display: grid;
+  gap: 12px;
+}
+
+.naming-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.naming-hint {
+  color: var(--colorNeutralForeground2);
+  text-wrap: pretty;
+}
+
+.naming-fields,
+.naming-preview {
+  display: grid;
+  gap: 12px;
+}
+
+.naming-fields textarea {
+  font-family: var(--font-mono);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.naming-variables,
+.naming-preview {
+  margin-block-start: 8px;
+  padding-block-start: 12px;
+  border-block-start: 1px solid var(--colorNeutralStroke2);
+}
+
+.naming-variables {
+  overflow-wrap: anywhere;
+}
+
+.naming-variables summary {
+  cursor: pointer;
+  color: var(--colorBrandForegroundLink);
+}
+
+.naming-variables > :is(p, code, table) {
+  margin-block-start: 10px;
+}
+
+.naming-variables > code {
+  display: block;
+}
+
+.naming-variables th,
+.naming-variables td {
+  border-block-end: 1px solid var(--colorNeutralStroke2);
+  padding: 8px;
+  background: transparent;
+  font-size: 13px;
+  text-align: start;
+}
+
+.naming-variables th {
+  inline-size: 40%;
+  vertical-align: top;
+}
+
+.naming-example-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.naming-output {
+  display: grid;
+  gap: 6px;
+  border-block-start: 1px solid var(--colorNeutralStroke2);
+  padding-block: 10px;
+  overflow-wrap: anywhere;
+  scroll-margin-bottom: 110px;
+}
+
+.naming-output code {
+  white-space: pre-wrap;
+}
+
+@media (max-width: 720px) {
+  .naming-example-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

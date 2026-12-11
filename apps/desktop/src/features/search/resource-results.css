@@ -1,0 +1,24 @@
+.resource-layout { display: flex; flex-wrap: wrap; gap: 5px; margin: 14px 0; border: 0; padding: 0; min-width: 0; }
+.resource-layout [aria-pressed='true'] { color: var(--colorBrandForeground2); background: var(--colorBrandBackground2); }
+.resource-empty { display: grid; gap: 5px; padding: 22px; margin-block: 14px; }
+.resource-empty p { color: var(--colorNeutralForeground2); }
+.fluent-resource-table { overflow-x: auto; }
+.fluent-resource-table table { min-width: 600px; }
+.fluent-resource-table th { background: var(--colorNeutralBackground2); color: var(--colorNeutralForeground1); }
+.fluent-resource-table td { color: var(--colorNeutralForeground1); }
+.fluent-resource-table th, .fluent-resource-table td { padding: 9px 12px; }
+.fluent-resource-table .release-title { overflow-wrap: anywhere; }
+.fluent-resource-table td:last-child { text-align: end; }
+.fluent-resource-cards .resource-card { min-width: 0; }
+.fluent-resource-cards h3 { overflow-wrap: anywhere; }
+.fluent-resource-cards .resource-card-source { gap: 10px; }
+.fluent-resource-query { display: grid; gap: 12px; padding: 16px; margin-bottom: 14px; }
+.fluent-resource-query .fui-Field { max-width: 370px; }
+.fluent-resource-query .fui-Select { width: 100%; }
+.fluent-resource-query .resource-search { margin: 0; gap: 8px; }
+.resource-query-input { flex: 1; min-width: 0; }
+.resource-selected { display: flex; align-items: center; gap: 8px; }
+.resource-selected > button { margin-inline-start: auto; }
+.resource-source-options { display: grid; }
+.fluent-resource-query .resource-search-report { margin: 0; }
+.resource-load-more { justify-self: start; }

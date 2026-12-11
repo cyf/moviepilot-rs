@@ -1,0 +1,26 @@
+.artist-collection[data-screen-artist-collection-download] {
+  margin-block: 16px 0;
+}
+summary[data-screen-artist-collection-download] {
+  cursor: pointer;
+  width: fit-content;
+  padding-block: 4px;
+  font-size: 14px;
+  font-weight: 600;
+}
+form[data-screen-artist-collection-download],
+fieldset[data-screen-artist-collection-download] {
+  display: grid;
+  gap: 12px;
+}
+form[data-screen-artist-collection-download] {
+  margin-top: 12px;
+}
+fieldset[data-screen-artist-collection-download] {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+button[data-screen-artist-collection-download] {
+  justify-self: start;
+}

@@ -1,0 +1,22 @@
+.recording-requirements p[data-screen-recording-subscription-requirements],
+.recording-requirements dl[data-screen-recording-subscription-requirements] {
+  font-size: 12px;
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+}
+.recording-requirements dl[data-screen-recording-subscription-requirements] {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.recording-requirements dd[data-screen-recording-subscription-requirements] {
+  margin: 4px 0 0;
+}
+.recording-requirements dt[data-screen-recording-subscription-requirements] {
+  color: var(--muted);
+}
+@media (max-width: 600px) {
+.recording-requirements dl[data-screen-recording-subscription-requirements] {
+    grid-template-columns: 1fr;
+}
+}

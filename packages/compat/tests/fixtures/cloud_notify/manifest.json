@@ -1,0 +1,48 @@
+{
+  "id": "cloud_notify",
+  "name": "Cloud Notify",
+  "version": "1.2.0",
+  "session_protocol": 1,
+  "runtime": {
+    "kind": "python",
+    "entry": "__init__.py",
+    "class": "CloudNotify",
+    "python": ">=3.10,<3.15"
+  },
+  "metadata": {
+    "description": "Pushes download notifications to the cloud endpoint.",
+    "author": "example",
+    "icon": "mdi-cloud",
+    "labels": ["通知"]
+  },
+  "plugin_config_prefix": "cloudnotify_",
+  "order": 500,
+  "auth_level": 1,
+  "contributions": {
+    "form": true,
+    "page": true,
+    "commands": true,
+    "services": true,
+    "routes": true
+  },
+  "permissions": {
+    "operations": [
+      "plugin_data_get",
+      "plugin_data_save",
+      "plugin_data_del",
+      "plugin_configuration",
+      "save_plugin_configuration",
+      "search_resources"
+    ],
+    "network": false,
+    "filesystem": "data_dir"
+  },
+  "limits": {
+    "call_seconds": 30,
+    "concurrent_calls": 2
+  },
+  "configuration": [
+    { "key": "ENABLED", "kind": "boolean", "default": false },
+    { "key": "TOKEN", "kind": "string", "default": "" }
+  ]
+}

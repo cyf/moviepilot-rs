@@ -1,0 +1,297 @@
+.music-identification-surface.fui-DialogSurface {
+  z-index: 51;
+  width: min(52rem, calc(100vw - 32px));
+  max-width: none;
+  max-height: calc(100dvh - 48px);
+  border-radius: var(--borderRadiusXLarge);
+  padding: 0;
+  overflow: hidden;
+  background: var(--surface);
+  color: var(--text);
+}
+
+.music-identification-backdrop {
+  z-index: 50;
+}
+
+:root:has(.native-window) .music-identification-surface.fui-DialogSurface {
+  inset-block-start: var(--titlebar-height);
+  max-height: calc(100dvh - var(--titlebar-height) - 48px);
+}
+
+.music-identification-surface > .fui-DialogBody {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 0;
+  max-height: inherit;
+  overflow: hidden;
+}
+
+.music-identification-surface .fui-DialogTitle {
+  grid-area: 1 / 1;
+  margin: 0;
+  padding: 16px 56px 16px 24px;
+  border-bottom: 1px solid var(--colorNeutralStroke2);
+  font-size: 20px;
+  line-height: 1.3;
+  text-wrap: balance;
+}
+
+.music-identification-surface .fui-DialogTitle__action {
+  grid-area: 1 / 1;
+  align-self: center;
+  margin-inline-end: 16px;
+}
+
+.music-identification-content.fui-DialogContent {
+  grid-area: 2 / 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: 16px;
+  color: var(--colorNeutralForeground1);
+  font-size: 13px;
+  line-height: 1.5;
+  min-height: 0;
+  padding: 16px 24px 24px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+}
+
+.music-identification-content :is(h3, h4, p, dl, dd) {
+  margin: 0;
+}
+
+.music-identification-content h3 {
+  font-size: 15px;
+  line-height: 1.4;
+  text-wrap: balance;
+}
+
+.music-identification-content h4 {
+  font-size: 13px;
+}
+
+.music-identification-content :is(p, dd) {
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
+}
+
+.music-identification-content .recognition-muted {
+  color: var(--colorNeutralForeground2);
+  font-size: 12px;
+}
+
+.recognition-section {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  border-top: 1px solid var(--colorNeutralStroke2);
+  padding-top: 16px;
+}
+
+.recognition-heading,
+.recognition-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.recognition-heading {
+  justify-content: space-between;
+}
+
+.recognition-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.recognition-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px 16px;
+  padding-block: 10px;
+  border-bottom: 1px solid var(--colorNeutralStroke2);
+  overflow-wrap: anywhere;
+}
+
+.recognition-row > div {
+  min-width: 0;
+}
+
+.recognition-row > :is(details, .fui-MessageBar) {
+  grid-column: 1 / -1;
+}
+
+.recognition-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr));
+  gap: 10px 16px;
+  font-variant-numeric: tabular-nums;
+}
+
+.recognition-facts dt {
+  color: var(--colorNeutralForeground2);
+  font-size: 12px;
+}
+
+.recognition-facts dd {
+  margin-top: 2px;
+}
+
+.recognition-cover {
+  display: grid;
+  place-items: center;
+  inline-size: 44px;
+  block-size: 44px;
+  border-radius: var(--borderRadiusMedium);
+  background: var(--colorNeutralBackground3);
+  color: var(--colorNeutralForeground3);
+  overflow: hidden;
+}
+
+.recognition-cover img {
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: cover;
+}
+
+.recognition-cache-row {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+}
+
+.recognition-cache-key {
+  font-family: var(--fontFamilyMonospace);
+}
+
+.recognition-file-path {
+  flex: 1 1 220px;
+}
+
+.recognition-search {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: end;
+}
+
+.recognition-fieldset {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.recognition-cue-select {
+  max-width: 24rem;
+}
+
+.recognition-catalog-choice.fui-Button {
+  width: 100%;
+  justify-content: space-between;
+  text-align: start;
+  padding-block: 8px;
+  border-bottom: 1px solid var(--colorNeutralStroke2);
+  border-radius: 0;
+}
+
+.recognition-catalog-choice .recognition-catalog-label {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.recognition-catalog-label p {
+  font-weight: 400;
+}
+
+.music-identification-content .fui-RadioGroup {
+  align-items: stretch;
+}
+
+.recognition-track-option.fui-Radio {
+  display: flex;
+  width: 100%;
+  padding-block: 4px;
+  border-bottom: 1px solid var(--colorNeutralStroke2);
+}
+
+.recognition-track-option :is(strong, .recognition-muted) {
+  display: block;
+}
+
+.recognition-track-option .fui-Radio__label {
+  flex: 1;
+  min-width: 0;
+}
+
+.recognition-identity .recognition-facts {
+  margin-top: 10px;
+}
+
+.recognition-approval {
+  display: grid;
+  justify-items: start;
+  gap: 4px;
+}
+
+.recognition-approval > .fui-Button {
+  margin-top: 8px;
+}
+
+.recognition-run-link.fui-Button {
+  justify-content: start;
+  min-width: 0;
+  padding-inline: 0;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+
+.recognition-row summary {
+  color: var(--colorBrandForeground1);
+  cursor: pointer;
+  inline-size: fit-content;
+}
+
+.recognition-row details[open] summary {
+  margin-bottom: 8px;
+}
+
+.recognition-empty {
+  padding: 8px 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .music-identification-surface.fui-DialogSurface {
+    animation: music-identification-enter 160ms ease-out both;
+  }
+}
+
+@keyframes music-identification-enter {
+  from {
+    opacity: 0;
+    translate: 0 8px;
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
+
+@media (max-width: 540px) {
+  .music-identification-surface .fui-DialogTitle {
+    padding-inline-start: 16px;
+  }
+
+  .music-identification-content.fui-DialogContent {
+    padding-inline: 16px;
+  }
+
+  .recognition-row > .fui-Button:not(.fui-Button--iconOnly) {
+    grid-column: 1 / -1;
+    justify-self: start;
+  }
+}

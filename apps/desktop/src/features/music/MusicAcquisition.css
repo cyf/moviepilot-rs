@@ -1,0 +1,130 @@
+.acquisition-dialog[data-screen-music-acquisition] {
+  width: min(960px, 96vw);
+  border: 1px solid var(--border);
+  color: var(--text);
+}
+.acquisition-dialog[data-screen-music-acquisition]::backdrop {
+  background: color-mix(in oklab, var(--text) 45%, transparent);
+  backdrop-filter: blur(5px);
+}
+.acquisition-dialog h3[data-screen-music-acquisition] {
+  font-size: 15px;
+  margin: 0 0 12px;
+}
+.acquisition-dialog h4[data-screen-music-acquisition] {
+  font-size: 13px;
+  margin: 0 0 8px;
+  overflow-wrap: anywhere;
+}
+.acquisition-target[data-screen-music-acquisition] {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 16px;
+  margin: 12px 0 18px;
+}
+.acquisition-target > svg[data-screen-music-acquisition] {
+  color: var(--accent);
+}
+.acquisition-target p[data-screen-music-acquisition] {
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.acquisition-facts[data-screen-music-acquisition] {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  margin: 14px 0;
+}
+.acquisition-target > .acquisition-facts[data-screen-music-acquisition],
+.acquisition-target > details[data-screen-music-acquisition] {
+  grid-column: 1 / -1;
+}
+.acquisition-target summary[data-screen-music-acquisition] {
+  font-size: 12px;
+  color: var(--accent);
+  cursor: pointer;
+}
+.acquisition-facts dt[data-screen-music-acquisition] {
+  font-size: 11px;
+  color: var(--muted);
+  margin-bottom: 5px;
+}
+.acquisition-facts dd[data-screen-music-acquisition] {
+  font-size: 12px;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.acquisition-edition-warning[data-screen-music-acquisition],
+.acquisition-warnings[data-screen-music-acquisition] {
+  font-size: 12px;
+  color: var(--warning-text);
+  line-height: 1.7;
+}
+.acquisition-diagnostics[data-screen-music-acquisition] {
+  font-size: 12px;
+  padding-left: 18px;
+  line-height: 1.7;
+}
+.acquisition-download fieldset[data-screen-music-acquisition] {
+  border: 0;
+  padding: 0;
+  margin: 18px 0 0;
+  min-width: 0;
+  display: grid;
+  gap: 16px;
+}
+.acquisition-download .checkbox-label[data-screen-music-acquisition] {
+  margin: 0;
+}
+.acquisition-download .info-note[data-screen-music-acquisition] {
+  margin: 12px 0;
+}
+.acquisition-coverage[data-screen-music-acquisition] {
+  border-top: 1px solid var(--border);
+  padding-top: 24px;
+  margin-top: 28px;
+}
+.acquisition-coverage > p[data-screen-music-acquisition],
+.acquisition-tracks p[data-screen-music-acquisition] {
+  font-size: 12px;
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+}
+.acquisition-tracks[data-screen-music-acquisition] {
+  list-style: none;
+  margin: 16px 0;
+  padding: 0;
+  max-height: 450px;
+  overflow: auto;
+}
+.acquisition-tracks li[data-screen-music-acquisition] {
+  padding: 12px 0;
+  border-bottom: 1px solid var(--border);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.acquisition-tracks small[data-screen-music-acquisition] {
+  display: block;
+  color: var(--muted);
+  font-size: 11px;
+  margin-top: 5px;
+}
+.acquisition-dialog .error-banner[data-screen-music-acquisition] {
+  justify-content: space-between;
+  margin: 16px 0;
+}
+.acquisition-dialog .section-heading[data-screen-music-acquisition] {
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.acquisition-dialog .library-pagination[data-screen-music-acquisition] {
+  flex-wrap: wrap;
+}
+@media (max-width: 600px) {
+.acquisition-facts[data-screen-music-acquisition] {
+    grid-template-columns: 1fr;
+}
+.acquisition-dialog .error-banner[data-screen-music-acquisition] {
+    align-items: flex-start;
+}
+}

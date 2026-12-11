@@ -1,0 +1,40 @@
+.downloader-target {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+
+.downloader-target .fui-Select,
+.download-directory .fui-Input {
+  width: 100%;
+}
+
+.downloader-target .fui-Field__hint,
+.download-directory .fui-Field__hint {
+  overflow-wrap: anywhere;
+}
+
+.download-directory .fui-Field__hint > span {
+  display: block;
+}
+
+.download-directory .fui-Field__hint > span + span {
+  margin-block-start: 4px;
+}
+
+.downloader-settings {
+  display: grid;
+  gap: 12px;
+  margin: 16px 0;
+  padding: 16px 0 0;
+  min-width: 0;
+  border: 0;
+  border-block-start: 1px solid var(--border);
+}
+
+.downloader-settings .service-form-heading { margin: 0; }
+.downloader-settings .fui-Select, .downloader-settings .fui-Input { width: 100%; }
+.downloader-settings .fui-Input { background: var(--surface); border-color: var(--control-border); }
+.downloader-settings .fui-Select select { border-color: var(--colorNeutralStrokeAccessible); }
+.downloader-test { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 8px; }
+.downloader-test > p { margin-inline-end: auto; }

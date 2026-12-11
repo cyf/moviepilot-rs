@@ -1,0 +1,62 @@
+.workflow-webhooks {
+  margin-block: 18px;
+  padding-block: 12px;
+  border-block-start: 1px solid var(--colorNeutralStroke2, var(--border));
+}
+
+.workflow-webhooks summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.workflow-webhook-content {
+  max-width: 720px;
+  margin-block-start: 12px;
+}
+
+.workflow-webhook-content,
+.workflow-webhook-form,
+.workflow-webhook-receipts {
+  display: grid;
+  gap: 12px;
+}
+
+.workflow-webhook-content > .fui-Field,
+.workflow-webhook-form > .fui-Field:first-child {
+  max-width: 360px;
+}
+
+.workflow-webhook-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.workflow-webhook-form > div > .workflow-webhook-actions {
+  margin-block-start: 4px;
+}
+
+.workflow-webhook-receipts {
+  padding-block-start: 14px;
+  border-block-start: 1px solid var(--colorNeutralStroke2);
+}
+
+.webhook-muted {
+  color: var(--colorNeutralForeground2);
+}
+
+.webhook-receipt {
+  padding-block-end: 10px;
+  border-block-end: 1px solid var(--colorNeutralStroke2);
+  overflow-wrap: anywhere;
+}
+
+.webhook-receipt pre {
+  padding: 10px 12px;
+  max-height: 280px;
+  overflow: auto;
+  background: var(--colorNeutralBackground3);
+  border-radius: 4px;
+  white-space: pre-wrap;
+}

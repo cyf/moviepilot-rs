@@ -1,0 +1,55 @@
+.organization-review {
+  display: grid;
+  gap: 8px;
+  margin-block-start: 16px;
+}
+
+.organization-counts {
+  font-weight: 600;
+}
+
+.organization-files {
+  max-height: 350px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.organization-file {
+  display: grid;
+  gap: 8px;
+  padding-block: 12px;
+  border-block-start: 1px solid var(--colorNeutralStroke2);
+}
+
+.organization-file header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.organization-file dl {
+  display: grid;
+  grid-template-columns: minmax(90px, max-content) minmax(0, 1fr);
+  align-items: baseline;
+  gap: 6px 12px;
+  margin: 0;
+}
+
+.organization-file dt {
+  color: var(--colorNeutralForeground2);
+  font-size: 12px;
+}
+
+.organization-file dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.organization-review .fui-MessageBar ul {
+  margin: 0;
+  padding-inline-start: 16px;
+}

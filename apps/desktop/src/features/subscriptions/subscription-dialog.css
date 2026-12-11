@@ -1,0 +1,42 @@
+.subscription-dialog h2 { overflow-wrap: anywhere; }
+.subscription-dialog-content { display: grid; gap: 14px; margin-block-start: 16px; }
+.subscription-dialog-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.subscription-dialog-loading .fui-Spinner { justify-content: flex-start; }
+
+.episode-files { display: grid; gap: 12px; min-width: 0; }
+.episode-files + .episode-files { border-block-start: 1px solid var(--border); padding-block-start: 14px; }
+.episode-files h4 { margin: 0 0 4px; font-size: 13px; }
+.episode-files ul { margin: 0; padding: 0; list-style: none; }
+.episode-files li { display: grid; gap: 4px; padding-block: 6px; overflow-wrap: anywhere; }
+.episode-files li + li { border-block-start: 1px solid var(--border); }
+.subscription-file-path { font-size: 13px; }
+.subscription-file-source { color: var(--colorNeutralForeground2); font-size: 12px; }
+
+.subscription-dialog .activity-list { margin: 0; padding: 0; list-style: none; }
+.subscription-dialog .activity-list li {
+  display: grid;
+  gap: 6px;
+  padding-block: 12px;
+  border-block-start: 1px solid var(--border);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.subscription-dialog .activity-list time { color: var(--colorNeutralForeground2); font-variant-numeric: tabular-nums; }
+.subscription-dialog .activity-heading { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 10px; }
+.subscription-dialog .source-details summary,
+.subscription-dialog .subscription-log summary { width: fit-content; cursor: pointer; }
+.subscription-dialog .subscription-log { font-size: 13px; }
+.subscription-dialog .subscription-log-text {
+  max-block-size: 220px;
+  overflow: auto;
+  padding: 12px;
+  margin-block-start: 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--borderRadiusMedium);
+  background: var(--colorNeutralBackground2);
+}
+
+.subscription-dialog .subscription-log-text pre { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.subscription-dialog .source-details ul { margin: 8px 0 0; padding-inline-start: 12px; list-style: none; }
+.subscription-dialog .source-details li { padding-block: 8px; }

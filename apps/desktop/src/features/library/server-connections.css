@@ -1,0 +1,125 @@
+.server-connections,
+.server-connection-editor,
+.server-connection-editor fieldset,
+.server-library-selection {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  min-width: 0;
+}
+
+.server-connections {
+  padding-block: 16px;
+}
+
+.server-connections-heading,
+.server-connection-row,
+.server-connection-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.server-connections-heading,
+.server-connection-row {
+  justify-content: space-between;
+}
+
+.server-connections-heading h2 {
+  font-size: 18px;
+  text-wrap: balance;
+}
+
+.server-connection-row,
+.server-connection-fields,
+.server-library-selection {
+  border-top: 1px solid var(--colorNeutralStroke2);
+  padding-block: 12px 0;
+}
+
+.server-connections :is(h3, p) {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.server-connections p {
+  font-size: 12px;
+  color: var(--colorNeutralForeground2);
+}
+
+.server-connection-editor fieldset {
+  border: 0;
+  margin: 0;
+  padding: 0;
+}
+
+.server-connection-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.server-connection-fields > div:has(> .fui-Checkbox),
+.server-library-selection {
+  justify-items: start;
+}
+
+.server-connection-fields .fui-Checkbox {
+  width: 100%;
+}
+
+.server-library-selection {
+  gap: 6px;
+}
+
+.callback-options,
+.callback-confirmation,
+.callback-receipts,
+.callback-receipt {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+}
+
+.callback-confirmation,
+.callback-receipts {
+  justify-items: start;
+  border-top: 1px solid var(--colorNeutralStroke2);
+  padding-block-start: 12px;
+}
+
+.callback-confirmation .fui-Field,
+.callback-receipts > div {
+  width: 100%;
+}
+
+.callback-receipt {
+  border-block-end: 1px solid var(--colorNeutralStroke2);
+  padding-block: 10px;
+}
+
+.callback-receipt h4 {
+  margin: 0;
+}
+
+.callback-receipt .callback-receipt-error {
+  color: var(--colorStatusDangerForeground1);
+}
+
+.callback-receipt summary {
+  width: fit-content;
+  color: var(--colorBrandForeground1);
+  cursor: pointer;
+}
+
+.callback-receipt ul {
+  margin-block: 6px 0;
+  padding-inline-start: 20px;
+}
+
+@media (max-width: 620px) {
+  .server-connection-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

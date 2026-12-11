@@ -1,0 +1,35 @@
+.download-link {
+  margin-block: 16px;
+  border-block: 1px solid var(--colorNeutralStroke2);
+}
+
+.download-link :is(.fui-AccordionHeader__button, .fui-AccordionPanel) {
+  margin: 0;
+}
+
+.download-link .fui-AccordionHeader__button {
+  padding-inline: 0;
+  font-weight: 600;
+}
+
+.download-link-form {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 12px;
+  padding-block: 4px 16px;
+}
+
+.download-link-form .fui-Input {
+  width: 100%;
+}
+
+@media (max-width: 720px) {
+  .download-link-form {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .download-link-form .fui-Button {
+    justify-self: start;
+  }
+}

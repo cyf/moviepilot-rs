@@ -1,0 +1,138 @@
+.removal-history {
+  display: grid;
+  gap: 12px;
+  margin-block: 24px;
+}
+
+.removal-heading,
+.removal-record-actions,
+.removal-pages {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.removal-heading {
+  justify-content: space-between;
+}
+
+.removal-heading h2 {
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.removal-records {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-block-end: 1px solid var(--border);
+}
+
+.removal-record {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 8px 16px;
+  border-block-start: 1px solid var(--border);
+  padding-block: 14px;
+}
+
+.removal-record-summary,
+.removal-subject {
+  display: grid;
+  gap: 4px;
+  overflow-wrap: anywhere;
+}
+
+.removal-record-summary :is(p, code),
+.removal-subject code,
+.removal-empty,
+.removal-paths dt {
+  color: var(--colorNeutralForeground2);
+}
+
+.removal-record-summary code,
+.removal-subject code {
+  font-size: 12px;
+}
+
+.removal-pages {
+  justify-content: flex-end;
+  font-variant-numeric: tabular-nums;
+}
+
+.removal-dialog.fui-DialogSurface {
+  width: min(620px, calc(100% - 32px));
+  max-width: none;
+  z-index: 51;
+}
+
+.removal-backdrop {
+  z-index: 50;
+}
+
+.removal-content.fui-DialogContent {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  min-inline-size: 0;
+}
+
+.removal-content .fui-MessageBarBody {
+  min-inline-size: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.removal-subject h3 {
+  font-size: 16px;
+}
+
+.removal-paths {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding-block: 12px;
+  border-block: 1px solid var(--colorNeutralStroke2);
+}
+
+.removal-paths dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.removal-paths dd + dt {
+  margin-block-start: 6px;
+}
+
+.removal-consent {
+  display: grid;
+}
+
+.removal-targets {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding-inline-start: 20px;
+  overflow-wrap: anywhere;
+}
+
+.removal-consent .fui-Checkbox__label {
+  overflow-wrap: anywhere;
+}
+
+.removal-dialog .fui-DialogActions {
+  grid-column: 1 / -1;
+  justify-self: stretch;
+  justify-content: flex-end;
+  padding-block-start: 12px;
+  border-block-start: 1px solid var(--colorNeutralStroke2);
+  flex-wrap: wrap;
+}
+
+@media (max-width: 720px) {
+  .removal-record {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

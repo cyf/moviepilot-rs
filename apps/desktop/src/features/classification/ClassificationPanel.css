@@ -1,0 +1,41 @@
+.classification-draft[data-screen-classification-panel] {
+  border: 0;
+  padding: 0;
+  min-width: 0;
+  display: grid;
+  gap: 16px;
+}
+.classification-card[data-screen-classification-panel],
+.classification-condition[data-screen-classification-panel] {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 16px;
+  margin: 8px 0;
+  min-width: 0;
+}
+.classification-card legend[data-screen-classification-panel] {
+  padding: 0 6px;
+}
+.classification-actions[data-screen-classification-panel] {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+.classification-result[data-screen-classification-panel] {
+  display: grid;
+  gap: 12px;
+  margin-top: 18px;
+  overflow-wrap: anywhere;
+}
+.classification-result code[data-screen-classification-panel] {
+  display: block;
+  white-space: pre-wrap;
+}
+summary[data-screen-classification-panel] {
+  cursor: pointer;
+  padding: 10px 0;
+}
+h3[data-screen-classification-panel] {
+  margin-top: 14px;
+}

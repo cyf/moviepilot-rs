@@ -1,0 +1,97 @@
+# MoviePilot
+
+[简体中文](README.zh-Hans.md)
+
+MoviePilot is a local application for movies, TV, and music. It discovers titles, keeps subscriptions, searches releases, sends downloads, and organizes finished files into a library. One profile has one background daemon. The desktop app, the `mpc` command, and optional remote API or MCP clients all talk to that daemon.
+
+Closing the window leaves MoviePilot in the tray. **Quit desktop** closes the window and leaves automation running. **Stop daemon and quit** stops both. `mpc daemon stop` stops the daemon from the terminal.
+
+## Run
+
+Install Node.js 24, pnpm, and a stable Rust toolchain. The desktop host uses Chromium Embedded Framework (CEF), so no system WebView is required. Windows needs the MSVC C++ build tools. macOS needs Xcode Command Line Tools. Linux needs GTK 4, AppIndicator, librsvg, OpenSSL, D-Bus, and CEF runtime libraries; `.github/workflows/ci.yml` lists the tested apt packages. Saving credentials also needs a Secret Service such as GNOME Keyring.
+
+```sh
+pnpm install
+pnpm desktop
+```
+
+`pnpm dev` opens a browser preview of the interface. Connect services and run automation from `pnpm desktop`. The desktop starts the daemon when it needs one.
+
+In Settings, add the services you use and save them before testing the connection. Metadata can come from TMDB, Bangumi, AniList, Douban, TheTVDB, or IMDb. Downloads go to qBittorrent, Transmission, or rTorrent. Set an absolute library directory. If the downloader is on another machine, mount its download folder locally and map the remote path to that folder.
+
+Finished files are hardlinked when possible and copied when the source and library are on different drives. The download is left in place for seeding. A name that would overwrite an existing file is refused until you choose what to do.
+
+## Docker
+
+The container runs the daemon and `mpc`; it does not include the desktop app. Pushes to the default branch and version tags publish an image to `ghcr.io/<owner>/<repository>`. GHCR packages start private; change the package visibility if the pulling host cannot authenticate.
+
+```sh
+docker run -d --name moviepilot \
+  -p 33261:33261 \
+  -v moviepilot:/data \
+  -e TZ=UTC \
+  -e MOVIEPILOT_KEYRING_PASSWORD=change-this-password \
+  ghcr.io/<owner>/<repository>:latest
+```
+
+The profile lives in `/data`. A named volume inherits the image's `1000:1000` ownership; for a bind mount, make it writable by UID 1000. Mount download and library directories at stable paths inside the container and configure those container paths in Settings. `MOVIEPILOT_KEYRING_PASSWORD` unlocks the container's credential store and must stay the same across restarts; without it, the keyring uses an empty password.
+
+Run `mpc` inside the running container:
+
+```sh
+docker exec moviepilot mpc --profile /data/profile daemon status
+docker exec moviepilot mpc --profile /data/profile operations
+```
+
+The API and MCP listener is disabled by default. Enable it with `mpc describe rotate_mcp_token` and `mpc describe save_mcp_config`, and set its bind address to `0.0.0.0` before publishing port 33261. The daemon writes logs under `/data/profile/logs/`, so `docker logs` only shows startup failures.
+
+To build the image locally:
+
+```sh
+docker build -t moviepilot .
+```
+
+## Command line
+
+`mpc` uses the same profile and daemon as the desktop.
+
+```sh
+cargo install --path apps/cli --locked
+mpc operations
+mpc describe subscriptions
+mpc call dashboard
+mpc daemon status
+```
+
+`mpc daemon start` starts the daemon or attaches to the one already running. `mpc daemon status` only reports status. Pass `--profile` to use a directory other than the default application-data profile. Pass `--server` and a token to talk to a MoviePilot remote API instead of the local daemon.
+
+`pnpm cli:build` writes `mpc` and `mpd` to `target/release/`. `mpd` is the daemon. `mpd mcp` exposes selected operations to a local MCP client. A saved remote API and MCP listener starts with the daemon and stays off until you enable it.
+
+`mpc service install` registers an optional boot service for a machine profile. Normal use does not install one.
+
+## Build
+
+```sh
+pnpm package:minimal
+pnpm package:full
+pnpm package:graphic-only
+```
+
+`minimal` is a zip of `mpc` and `mpd`. `full` is a desktop installer that includes `mpg`, `mpc`, and `mpd`. `graphic-only` is a desktop installer with `mpg` only. The programs inside each package keep those names. Packages are written under `target/release/bundle`.
+
+`pnpm tauri build` packages the desktop app for the current system.
+
+## Development
+
+```sh
+pnpm lint
+pnpm format
+pnpm typecheck
+pnpm test:ui
+pnpm test:desktop
+pnpm bindings
+```
+
+`pnpm bindings` regenerates the desktop TypeScript client and the operation catalog after Rust command or data types change.
+
+This project references the original MoviePilot and complies with its open-source license. It is released under the GNU General Public License version 3 (GPL-3.0). See [LICENSE](LICENSE).

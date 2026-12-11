@@ -1,0 +1,13 @@
+node_modules/
+dist/
+target/
+*.log
+.env
+.DS_Store
+.idea/
+.vscode/
+test-results/
+apps/desktop/native/icons/android/
+apps/desktop/native/icons/ios/
+apps/desktop/native/gen/
+__pycache__/

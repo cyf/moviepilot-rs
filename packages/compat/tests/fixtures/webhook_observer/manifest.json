@@ -1,0 +1,10 @@
+{
+  "id": "webhook_observer",
+  "name": "Webhook observer fixture",
+  "version": "1.0.0",
+  "session_protocol": 1,
+  "runtime": { "kind": "python", "entry": "__init__.py", "class": "WebhookObserver", "python": ">=3.10,<3.15" },
+  "capabilities": ["plugin.init", "plugin.state", "plugin.event"],
+  "events": [{ "event": "media_server_webhook", "method": "plugin.event" }],
+  "permissions": { "operations": ["plugin_data_get", "plugin_data_save"], "network": false }
+}

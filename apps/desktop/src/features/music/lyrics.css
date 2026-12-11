@@ -1,0 +1,136 @@
+.lyrics-lookup {
+  display: grid;
+  gap: 16px;
+  max-width: 64rem;
+}
+
+.lyrics-lookup h2 {
+  font-size: 18px;
+}
+
+.lyrics-lookup h3 {
+  font-size: 16px;
+}
+
+.lyrics-form,
+.lyrics-section,
+.lyrics-batch-content.fui-DialogContent {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+.lyrics-form > .fui-Button {
+  justify-self: start;
+}
+
+.lyrics-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  gap: 12px 16px;
+}
+
+.lyrics-save-fields,
+.lyrics-batch-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 8px 12px;
+}
+
+.lyrics-save-fields > .fui-Field,
+.lyrics-batch-controls > .fui-Field {
+  flex: 1 1 225px;
+}
+
+.lyrics-lookup .fui-Field,
+.lyrics-lookup .fui-Input,
+.lyrics-batch-controls .fui-Select {
+  min-width: 0;
+}
+
+.lyrics-section {
+  border-block-start: 1px solid var(--colorNeutralStroke2);
+  padding-block-start: 14px;
+}
+
+.lyrics-meta,
+.lyrics-batch-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+}
+
+.lyrics-lookup pre {
+  max-height: 22rem;
+  margin: 0;
+  padding: 12px 14px;
+  overflow: auto;
+  border-radius: var(--radius-medium);
+  background: var(--colorNeutralBackground2);
+  color: var(--colorNeutralForeground1);
+  font: inherit;
+  line-height: 1.65;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.lyrics-meta,
+.lyrics-path {
+  color: var(--colorNeutralForeground3);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.lyrics-batch-dialog.fui-DialogSurface {
+  width: min(760px, calc(100vw - 24px));
+  max-width: none;
+  padding: clamp(16px, 4vw, 24px);
+  z-index: 51;
+}
+
+.lyrics-batch-backdrop {
+  z-index: 50;
+}
+
+.lyrics-batch-files {
+  max-height: 8rem;
+  margin: 8px 0 0;
+  padding-inline-start: 20px;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+
+.lyrics-batch-summary {
+  margin: 0;
+}
+
+.lyrics-batch-summary > div {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.lyrics-batch-summary dd {
+  margin: 0;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.lyrics-batch-outcomes {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-block-start: 1px solid var(--colorNeutralStroke2);
+}
+
+.lyrics-batch-outcomes > li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 6px 12px;
+  padding-block: 10px;
+  border-block-end: 1px solid var(--colorNeutralStroke2);
+  overflow-wrap: anywhere;
+}

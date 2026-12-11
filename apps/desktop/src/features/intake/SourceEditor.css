@@ -1,0 +1,60 @@
+.intake-source-editor[data-screen-source-editor] {
+  padding: 22px;
+}
+.intake-source-editor h3[data-screen-source-editor] {
+  font-size: 16px;
+}
+.intake-source-editor fieldset[data-screen-source-editor] {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+.intake-source-editor label[data-screen-source-editor] {
+  margin-top: 16px;
+}
+.intake-source-editor .helper[data-screen-source-editor] {
+  font-size: 12px;
+  line-height: 1.7;
+}
+.intake-grid[data-screen-source-editor] {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+.intake-actions[data-screen-source-editor] {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 22px;
+}
+.intake-consent[data-screen-source-editor] {
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-medium);
+  background: var(--surface);
+}
+.intake-remove[data-screen-source-editor] {
+  border-top: 1px solid var(--border);
+  margin-top: 22px;
+  padding-top: 16px;
+}
+.intake-remove summary[data-screen-source-editor] {
+  cursor: pointer;
+  font-size: 13px;
+}
+.intake-remove button[data-screen-source-editor] {
+  margin-top: 14px;
+}
+.intake-source-editor .error-banner[data-screen-source-editor] {
+  line-height: 1.7;
+}
+@media (max-width: 700px) {
+.intake-grid[data-screen-source-editor] {
+    grid-template-columns: 1fr;
+    gap: 0;
+}
+.intake-source-editor[data-screen-source-editor] {
+    padding: 16px;
+}
+}

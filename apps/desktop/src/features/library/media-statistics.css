@@ -1,0 +1,7 @@
+.media-statistics header { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.media-statistics .fui-Spinner { justify-content: flex-start; }
+.media-statistics .organization-week { padding-block-start: 10px; border-block-start: 1px solid var(--colorNeutralStroke2); }
+.media-statistics ol { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; padding: 0; margin-block: 6px 0; list-style: none; }
+.media-statistics li { display: grid; grid-template-rows: 24px auto auto; align-items: center; text-align: center; gap: 4px; }
+.media-statistics li button { min-width: 0; }
+.media-statistics meter { width: 100%; accent-color: var(--colorBrandBackground); }

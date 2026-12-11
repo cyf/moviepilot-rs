@@ -1,0 +1,197 @@
+.torrent-settings-history {
+  display: grid;
+  gap: 12px;
+  margin-block: 24px;
+}
+
+.torrent-history-heading,
+.torrent-action-group,
+.torrent-record header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.torrent-history-heading,
+.torrent-record header {
+  justify-content: space-between;
+}
+
+.torrent-history-heading h2 {
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.torrent-record {
+  display: grid;
+  gap: 8px;
+  padding-block: 14px;
+  border-block-start: 1px solid var(--border);
+  overflow-wrap: anywhere;
+}
+
+.torrent-record h3,
+.torrent-subject {
+  font-size: 16px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.torrent-settings-surface.fui-DialogSurface {
+  width: min(660px, calc(100% - 32px));
+  max-width: none;
+  z-index: 51;
+}
+
+.torrent-settings-backdrop {
+  z-index: 50;
+}
+
+.torrent-settings-actions.fui-DialogActions {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.torrent-settings-content.fui-DialogContent {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: 14px;
+  min-inline-size: 0;
+}
+
+.torrent-settings-content .fui-MessageBarBody {
+  min-inline-size: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.torrent-secondary,
+.torrent-review-values dt {
+  color: var(--colorNeutralForeground2);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.torrent-fields,
+.torrent-field-group,
+.torrent-review,
+.source-editor {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  min-inline-size: 0;
+}
+
+.torrent-fields,
+.torrent-tag-options {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.torrent-tag-options legend {
+  padding: 0;
+  font-weight: 600;
+}
+
+.torrent-tag-options .fui-Checkbox__label {
+  display: block;
+  overflow-wrap: anywhere;
+}
+
+.torrent-columns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.torrent-fields :is(.fui-Input, .fui-Textarea, .fui-Select) {
+  width: 100%;
+}
+
+.torrent-fields .fui-Textarea textarea {
+  resize: vertical;
+}
+
+.torrent-review,
+.source-directories {
+  border-block-start: 1px solid var(--colorNeutralStroke2);
+}
+
+.torrent-review {
+  padding-block-start: 12px;
+}
+
+.torrent-review-values {
+  display: grid;
+  grid-template-columns: minmax(120px, 1fr) minmax(0, 2fr);
+  gap: 8px 16px;
+  margin: 0;
+}
+
+.torrent-review-values dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.torrent-operation-results,
+.torrent-warnings {
+  margin: 0;
+}
+
+.torrent-warnings {
+  padding-inline-start: 18px;
+}
+
+.torrent-operation-results {
+  display: grid;
+  gap: 8px;
+  padding: 0;
+  list-style: none;
+}
+
+.torrent-operation-results li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px 12px;
+}
+
+.torrent-operation-results p {
+  grid-column: 1 / -1;
+  color: var(--colorPaletteRedForeground1);
+}
+
+.source-directories .fui-AccordionPanel {
+  margin: 0;
+  padding-block-end: 8px;
+}
+
+.source-directory {
+  padding-block: 12px;
+  border-block-start: 1px solid var(--colorNeutralStroke2);
+}
+
+.source-directory:first-of-type {
+  margin-block-start: 8px;
+}
+
+.source-directory > .fui-Button {
+  justify-self: start;
+}
+
+@media (max-width: 540px) {
+  .torrent-columns,
+  .torrent-review-values {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .torrent-review-values {
+    row-gap: 4px;
+  }
+
+  .torrent-review-values dd + dt {
+    margin-block-start: 6px;
+  }
+}

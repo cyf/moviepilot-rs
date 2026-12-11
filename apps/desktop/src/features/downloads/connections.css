@@ -1,0 +1,132 @@
+.downloader-connections {
+  display: grid;
+  gap: 12px;
+  margin-block: 8px 28px;
+}
+
+.downloader-connections-heading,
+.downloader-connection-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.downloader-connections-heading h2 {
+  font-size: 18px;
+  letter-spacing: normal;
+}
+
+.downloader-connection {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  min-block-size: 56px;
+  padding: 12px 0;
+  border-block-start: 1px solid var(--border);
+}
+
+.downloader-connection:last-child {
+  border-block-end: 1px solid var(--border);
+}
+
+.downloader-connection > svg {
+  font-size: 20px;
+  color: var(--colorNeutralForeground2);
+}
+
+.downloader-connection-info {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 8px;
+  overflow-wrap: anywhere;
+}
+
+.downloader-connection-info p {
+  flex-basis: 100%;
+  font-size: 13px;
+  color: var(--colorNeutralForeground2);
+}
+
+.downloader-connection-info .downloader-test-result {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--colorPaletteGreenForeground1);
+}
+
+.downloader-connections > .fui-Button,
+.downloader-connections > .fui-Spinner {
+  justify-self: start;
+}
+
+.downloader-editor.fui-DialogSurface {
+  max-inline-size: min(620px, calc(100% - 24px));
+}
+
+.downloader-editor .fui-DialogContent {
+  padding: 4px 4px 0;
+  margin-inline: -4px;
+}
+
+.downloader-editor-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.downloader-editor-fields .fui-Select,
+.downloader-editor-fields .fui-Input {
+  width: 100%;
+}
+
+.downloader-editor .fui-MessageBar {
+  margin-block-start: 12px;
+  overflow-wrap: anywhere;
+}
+
+.downloader-mappings {
+  display: grid;
+  gap: 8px;
+  padding-block-start: 16px;
+  border-block-start: 1px solid var(--colorNeutralStroke2);
+}
+
+.downloader-mappings > .fui-Button {
+  justify-self: start;
+}
+
+.downloader-mapping {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) auto;
+  align-items: end;
+  gap: 8px;
+}
+
+@media (max-width: 550px) {
+  .downloader-editor-fields,
+  .downloader-mapping {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .downloader-mapping .fui-Button {
+    justify-self: start;
+  }
+
+  .downloader-connection {
+    grid-template-columns: 20px minmax(0, 1fr);
+    gap: 6px 10px;
+  }
+
+  .downloader-connection-actions,
+  .downloader-connection > .fui-Button {
+    grid-column: 2;
+    justify-self: start;
+  }
+}

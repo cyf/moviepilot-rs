@@ -1,0 +1,144 @@
+.plugin-ui-field[data-screen-plugin-element] {
+  margin-block: 0.8rem;
+  min-width: 0;
+}
+.plugin-ui-row[data-screen-plugin-element] {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 1rem;
+  align-items: start;
+}
+.plugin-ui-column[data-screen-plugin-element] {
+  grid-column: span var(--plugin-col-span, 12);
+  min-width: 0;
+}
+@media (min-width: 600px) {
+.plugin-ui-column[data-screen-plugin-element] {
+    grid-column: span var(--plugin-col-span-sm, var(--plugin-col-span, 12));
+}
+}
+@media (min-width: 960px) {
+.plugin-ui-column[data-screen-plugin-element] {
+    grid-column: span var(--plugin-col-span-md, var(--plugin-col-span-sm, var(--plugin-col-span, 12)));
+}
+}
+@media (min-width: 1280px) {
+.plugin-ui-column[data-screen-plugin-element] {
+    grid-column: span
+      var(--plugin-col-span-lg, var(--plugin-col-span-md, var(--plugin-col-span-sm, var(--plugin-col-span, 12))));
+}
+}
+.plugin-ui-card[data-screen-plugin-element] {
+  padding: 1rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  margin-block: 0.5rem;
+}
+.plugin-ui-title[data-screen-plugin-element] {
+  font-size: 1.15rem;
+  font-weight: 600;
+  margin-block: 0.6rem;
+}
+.plugin-ui-action[data-screen-plugin-element] {
+  margin-block: 0.6rem;
+}
+.plugin-ui-slot[data-screen-plugin-element] {
+  min-width: 0;
+}
+.plugin-ui-card-actions[data-screen-plugin-element] {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  margin-block-start: 0.8rem;
+}
+.plugin-ui-node[data-screen-plugin-element] {
+  overflow-wrap: anywhere;
+}
+.plugin-ui-image[data-screen-plugin-element] {
+  display: block;
+  max-width: min(100%, 24rem);
+  height: auto;
+  margin-block: 0.6rem;
+  border-radius: var(--radius-md);
+}
+.plugin-ui-progress[data-screen-plugin-element] {
+  position: relative;
+  height: 0.55rem;
+  margin-block: 0.6rem;
+  overflow: hidden;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--border) 80%, transparent);
+}
+.plugin-ui-progress-circular[data-screen-plugin-element] {
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 50%;
+}
+.plugin-ui-progress-bar[data-screen-plugin-element] {
+  display: block;
+  height: 100%;
+  background: var(--accent, var(--primary, #3b82f6));
+}
+.plugin-token-text-primary[data-screen-plugin-element] {
+  color: var(--accent, var(--primary, #3b82f6));
+}
+.plugin-token-text-error[data-screen-plugin-element] {
+  color: var(--danger, #dc2626);
+}
+.plugin-token-text-success[data-screen-plugin-element] {
+  color: var(--success, #16a34a);
+}
+.plugin-token-text-warning[data-screen-plugin-element] {
+  color: var(--warning, #d97706);
+}
+.plugin-token-text-info[data-screen-plugin-element] {
+  color: var(--info, #0284c7);
+}
+.plugin-token-text-muted[data-screen-plugin-element] {
+  color: var(--muted, #64748b);
+}
+.plugin-token-text-secondary[data-screen-plugin-element] {
+  color: var(--muted, #64748b);
+}
+.plugin-token-bg-surface[data-screen-plugin-element] {
+  background: var(--surface, transparent);
+}
+.plugin-token-bg-primary[data-screen-plugin-element] {
+  background: color-mix(in srgb, var(--accent, #3b82f6) 18%, transparent);
+}
+.plugin-token-text-left[data-screen-plugin-element] {
+  text-align: left;
+}
+.plugin-token-text-center[data-screen-plugin-element] {
+  text-align: center;
+}
+.plugin-token-text-right[data-screen-plugin-element] {
+  text-align: right;
+}
+.plugin-token-d-none[data-screen-plugin-element] {
+  display: none;
+}
+.plugin-token-d-block[data-screen-plugin-element] {
+  display: block;
+}
+.plugin-token-d-flex[data-screen-plugin-element] {
+  display: flex;
+}
+.plugin-token-d-grid[data-screen-plugin-element] {
+  display: grid;
+}
+.plugin-token-ma-1[data-screen-plugin-element] {
+  margin: 0.25rem;
+}
+.plugin-token-ma-2[data-screen-plugin-element] {
+  margin: 0.5rem;
+}
+.plugin-token-pa-2[data-screen-plugin-element] {
+  padding: 0.5rem;
+}
+.plugin-token-mt-2[data-screen-plugin-element] {
+  margin-block-start: 0.5rem;
+}
+.plugin-token-mb-2[data-screen-plugin-element] {
+  margin-block-end: 0.5rem;
+}

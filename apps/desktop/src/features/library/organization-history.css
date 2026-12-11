@@ -1,0 +1,8 @@
+.organization-history .history-search { display: flex; flex-wrap: wrap; align-items: end; gap: 8px; }
+.organization-history .history-search .fui-Field { flex: 1 1 250px; }
+.organization-history .history-search .fui-Input { width: 100%; }
+.organization-history .fui-Spinner { justify-content: flex-start; }
+.organization-history .table-wrap { overflow-x: auto; }
+.organization-history table { min-width: 620px; }
+.organization-history .history-select { width: 40px; }
+.organization-history td { overflow-wrap: anywhere; }

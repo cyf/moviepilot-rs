@@ -1,0 +1,36 @@
+.fluent-media-grid { gap: 20px 16px; }
+.fluent-media-grid .media-card.fui-Button {
+  display: grid;
+  align-content: start;
+  min-width: 0;
+  justify-content: stretch;
+  text-align: start;
+  padding: 0 0 5px;
+  border: 0;
+  gap: 3px;
+  border-radius: var(--borderRadiusLarge);
+}
+.fluent-media-grid .poster {
+  border-radius: var(--borderRadiusLarge);
+  background: var(--colorNeutralBackground3);
+  color: var(--colorNeutralForeground3);
+}
+.fluent-media-grid .poster > svg { width: 36px; height: 36px; }
+.fluent-media-grid .poster > img { transition: none; }
+.fluent-media-grid .media-card:hover .poster > img { transform: none; filter: brightness(1.08); }
+.fluent-media-grid .media-card .media-rating {
+  position: absolute;
+  inset: 8px 8px auto auto;
+  font-variant-numeric: tabular-nums;
+}
+.fluent-media-grid .media-card strong {
+  margin-top: 5px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 14px;
+}
+.fluent-media-grid .media-description { color: var(--colorNeutralForeground2); font-size: 12px; }
+.fluent-recommendations { margin-bottom: 20px; }
+.fluent-recommendations .recommendation-status { display: grid; gap: 8px; padding: 16px 24px; }
+.fluent-recommendations .recommendation-status > button, .fluent-recommendations .recommendation-status > .fui-Spinner { justify-self: start; }

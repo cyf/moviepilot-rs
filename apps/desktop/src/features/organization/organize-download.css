@@ -1,0 +1,100 @@
+.organize-download-dialog.fui-DialogSurface {
+  width: min(740px, calc(100% - 32px));
+  max-width: none;
+  z-index: 51;
+}
+
+.organize-download-backdrop {
+  z-index: 50;
+}
+
+.organize-download-content.fui-DialogContent {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: 14px;
+}
+
+.organize-download-subject {
+  display: grid;
+  gap: 4px;
+  border-block-end: 1px solid var(--colorNeutralStroke2);
+  padding-block-end: 12px;
+  overflow-wrap: anywhere;
+}
+
+.organize-download-subject p,
+.organize-media-match span span {
+  color: var(--colorNeutralForeground2);
+  font-size: 13px;
+}
+
+.organize-media-search {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(130px, 1fr) auto;
+  align-items: end;
+  gap: 10px;
+}
+
+.organize-media-search :is(.fui-Input, .fui-Select) {
+  width: 100%;
+}
+
+.organize-download-content .download-classification {
+  display: grid;
+  gap: 4px;
+  overflow-wrap: anywhere;
+}
+
+.organize-media-matches.fui-RadioGroup {
+  display: grid;
+  gap: 0;
+}
+
+.organize-media-matches .fui-Radio {
+  min-width: 0;
+  border-block-start: 1px solid var(--colorNeutralStroke2);
+}
+
+.organize-media-matches .fui-Radio__label {
+  min-width: 0;
+  padding-block: 8px;
+}
+
+.organize-media-match {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  overflow-wrap: anywhere;
+}
+
+.organize-media-match img {
+  width: 32px;
+  aspect-ratio: 2 / 3;
+  object-fit: cover;
+  border-radius: var(--borderRadiusSmall);
+}
+
+.organize-matched-title {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.organize-download-content .organization-review {
+  margin-block-start: 0;
+}
+
+.organize-download-content .organization-files {
+  max-height: none;
+  overflow: visible;
+}
+
+@media (max-width: 540px) {
+  .organize-media-search {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .organize-media-search .fui-Button {
+    justify-self: start;
+  }
+}

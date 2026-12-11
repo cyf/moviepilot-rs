@@ -1,0 +1,22 @@
+.scan-paths {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+
+.scan-paths > button { justify-self: start; }
+
+.scan-path-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 8px;
+}
+
+.scan-path-row .fui-Input { width: 100%; }
+
+@media (max-width: 540px) {
+  .scan-path-row { grid-template-columns: minmax(0, 1fr) auto; }
+  .scan-path-row .fui-Field { grid-column: 1; }
+  .scan-path-row > button { grid-column: 2; grid-row: 2; }
+}

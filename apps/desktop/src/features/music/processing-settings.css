@@ -1,0 +1,56 @@
+.processing-settings,
+.processing-history {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+  padding-block: 20px;
+}
+
+.processing-task-error {
+  color: var(--colorStatusDangerForeground1);
+}
+
+.processing-settings h2,
+.processing-history h2 {
+  font-size: 18px;
+  text-wrap: balance;
+}
+
+.processing-settings-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  min-width: 0;
+  padding-top: 14px;
+  border-top: 1px solid var(--colorNeutralStroke2, var(--border));
+}
+
+.processing-settings-row .fui-Field {
+  max-width: 42rem;
+}
+
+.processing-settings-row .fui-Select {
+  justify-self: start;
+  max-width: 100%;
+}
+
+.processing-settings-row .fui-Textarea__textarea {
+  width: 100%;
+}
+
+.processing-settings-toggles {
+  display: grid;
+  justify-items: start;
+  gap: 4px;
+}
+
+.processing-settings-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.processing-history {
+  margin-top: 24px;
+  border-top: 1px solid var(--colorNeutralStroke2, var(--border));
+}

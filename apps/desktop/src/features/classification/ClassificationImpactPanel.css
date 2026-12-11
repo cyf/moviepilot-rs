@@ -1,0 +1,46 @@
+.classification-impact[data-screen-classification-impact-panel] {
+  border-top: 1px solid var(--border);
+  padding-top: 14px;
+}
+.impact-actions[data-screen-classification-impact-panel] {
+  display: flex;
+  align-items: end;
+  gap: 16px;
+  flex-wrap: wrap;
+  margin: 14px 0;
+}
+.impact-actions > label[data-screen-classification-impact-panel]:first-child {
+  display: grid;
+  gap: 6px;
+  max-width: 180px;
+}
+.impact-counts[data-screen-classification-impact-panel] {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 18px 0;
+  text-align: left;
+}
+.impact-counts caption[data-screen-classification-impact-panel] {
+  text-align: left;
+  font-weight: 650;
+  margin-bottom: 10px;
+}
+.impact-counts th[data-screen-classification-impact-panel],
+.impact-counts td[data-screen-classification-impact-panel] {
+  border-bottom: 1px solid var(--border);
+  padding: 10px;
+}
+.impact-entry[data-screen-classification-impact-panel] {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 12px;
+  margin: 12px 0;
+  overflow-wrap: anywhere;
+}
+.impact-result[data-screen-classification-impact-panel] {
+  max-height: 70vh;
+  overflow: auto;
+}
+summary[data-screen-classification-impact-panel] {
+  cursor: pointer;
+}

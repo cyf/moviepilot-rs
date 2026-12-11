@@ -1,0 +1,181 @@
+.settings-content .release-rules-panel {
+  padding: 24px 0;
+  margin-block: 0;
+  border-block-start: 1px solid var(--border);
+  scroll-margin-block-start: 88px;
+}
+
+.rule-heading,
+.rule-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.rule-heading {
+  justify-content: space-between;
+}
+
+.rule-heading h2 {
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.rule-heading h3 {
+  font-size: 15px;
+}
+
+.release-rules-panel .fui-Field__label {
+  display: inline;
+}
+
+.rule-catalog,
+.rule-checks {
+  min-inline-size: 0;
+  margin: 0;
+  border: 0;
+  padding: 0;
+}
+
+.rule-section {
+  padding-block: 16px;
+}
+
+.rule-section + .rule-section,
+.rule-preview {
+  border-block-start: 1px solid var(--border);
+}
+
+.rule-section .rule-heading {
+  margin-block-end: 8px;
+}
+
+.rule-hint,
+.rule-summary-detail,
+.rule-order {
+  color: var(--colorNeutralForeground2);
+  text-wrap: pretty;
+}
+
+.rule-hint {
+  font-size: 13px;
+  max-inline-size: 78ch;
+}
+
+.rule-card {
+  border-block-start: 1px solid var(--border);
+}
+
+.rule-hint + .rule-card {
+  margin-block-start: 12px;
+}
+
+.rule-card > summary,
+.rule-builtin-details > summary,
+.rule-preview > summary {
+  padding-block: 12px;
+  cursor: pointer;
+  color: var(--colorBrandForegroundLink);
+}
+
+.rule-card > summary {
+  color: var(--colorNeutralForeground1);
+  overflow-wrap: anywhere;
+}
+
+.rule-card > summary > span:first-child {
+  padding-inline-start: 4px;
+  font-weight: 600;
+}
+
+.rule-card > summary > :is(code, .rule-summary-detail) {
+  margin-inline-start: 12px;
+  color: var(--colorNeutralForeground2);
+}
+
+.rule-summary-detail {
+  font-size: 13px;
+}
+
+.rule-editor,
+.rule-form-grid,
+.rule-decision {
+  display: grid;
+  gap: 12px;
+}
+
+.rule-editor {
+  padding: 4px 0 12px 16px;
+}
+
+.rule-form-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+}
+
+.rule-advanced > summary {
+  padding-block: 6px;
+  cursor: pointer;
+  color: var(--colorBrandForegroundLink);
+}
+
+.rule-advanced .rule-form-grid {
+  margin-block: 8px;
+}
+
+.rule-checks {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+}
+
+.rule-order {
+  flex-basis: 100%;
+}
+
+.rule-builtins {
+  margin: 8px 0 0;
+  overflow-wrap: anywhere;
+}
+
+.rule-builtins > div {
+  display: grid;
+  grid-template-columns: minmax(84px, 1fr) minmax(0, 5fr);
+  gap: 12px;
+  padding-block: 8px;
+  border-block-start: 1px solid var(--border);
+}
+
+.rule-builtins dd {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin: 0;
+}
+
+.rule-decision {
+  gap: 4px;
+  border-block-start: 1px solid var(--border);
+  padding-block: 10px 0;
+}
+
+.rule-decision ul {
+  margin-block: 0;
+}
+
+.rule-feedback {
+  color: var(--colorPaletteGreenForeground1);
+}
+
+@media (max-width: 640px) {
+  .rule-form-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .rule-editor {
+    padding-inline-start: 0;
+  }
+}

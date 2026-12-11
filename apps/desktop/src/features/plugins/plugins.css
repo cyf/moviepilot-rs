@@ -1,0 +1,126 @@
+.fluent-plugin-catalog,
+.fluent-plugin-events,
+.fluent-plugin-dialog-content.fui-DialogContent {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: 16px;
+}
+
+.plugin-import {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 12px;
+  max-width: 820px;
+}
+
+.plugin-import > .fui-Button {
+  margin-top: 24px;
+}
+
+.plugin-list {
+  border-top: 1px solid var(--colorNeutralStroke2);
+}
+
+.fluent-plugin-events {
+  margin-top: 24px;
+}
+
+.plugin-event-payload.fui-AccordionPanel {
+  margin-inline: 0;
+}
+
+.plugin-event-payload > :is(h4, div) {
+  margin: 10px 0;
+}
+
+.fluent-plugin-catalog .plugin-card,
+.fluent-plugin-events .plugin-event-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  padding: 16px 0;
+  border-bottom: 1px solid var(--colorNeutralStroke2);
+  overflow-wrap: anywhere;
+}
+
+.plugin-row-heading,
+.plugin-inline {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  align-items: center;
+}
+
+.plugin-row-heading {
+  justify-content: space-between;
+}
+
+.plugin-secondary {
+  color: var(--colorNeutralForeground2);
+  font-size: 13px;
+}
+
+.plugin-hooks ul {
+  margin: 4px 0 0;
+  padding-inline-start: 22px;
+}
+
+.plugin-code {
+  max-block-size: 260px;
+  overflow: auto;
+  margin: 0;
+  padding: 12px;
+  border: 1px solid var(--colorNeutralStroke2);
+  border-radius: var(--borderRadiusMedium);
+  background: var(--colorNeutralBackground2);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.fluent-plugin-dialog.fui-DialogSurface {
+  z-index: 51;
+  width: min(640px, calc(100% - 32px));
+  max-width: none;
+  overflow-wrap: anywhere;
+}
+
+.fluent-plugin-dialog.plugin-contribution-dialog {
+  width: min(58rem, calc(100vw - 2rem));
+}
+
+@media (min-width: 960px) {
+  .fluent-plugin-dialog.plugin-contribution-dialog {
+    max-width: min(calc(var(--plugin-dashboard-cols-md, 12) / 12 * 58rem), calc(100vw - 2rem));
+  }
+}
+
+.fluent-plugin-dialog-content .fui-Select {
+  width: 100%;
+}
+
+.fluent-plugin-fields {
+  display: grid;
+  min-width: 0;
+  gap: 14px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+:is(.fluent-plugin-catalog, .fluent-plugin-events, .fluent-plugin-dialog) .fui-Button:disabled {
+  opacity: 1;
+  cursor: default;
+}
+
+@media (max-width: 560px) {
+  .plugin-import {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .plugin-import > .fui-Button {
+    justify-self: start;
+    margin-top: 0;
+  }
+}

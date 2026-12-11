@@ -1,0 +1,9 @@
+.subscription-toolbar { display: grid; gap: 12px; margin-bottom: 16px; }
+.subscription-toolbar .fui-TabList, .subscription-commands { display: flex; flex-wrap: wrap; gap: 6px; }
+.subscription-toolbar .fui-Tab .fui-Badge { margin-inline-start: 6px; }
+.subscription-selection { align-items: center; margin-block-end: 8px; }
+.subscription-filters { margin-block-end: 12px; }
+.subscription-toolbar .search-batch { display: flex; align-items: start; gap: 12px; justify-content: space-between; padding: 12px; border-radius: var(--borderRadiusLarge); background: var(--colorNeutralBackground1); border: 1px solid var(--colorNeutralStroke2); }
+.subscription-toolbar .search-batch-copy { flex: 1; display: grid; gap: 6px; }
+.subscription-toolbar .search-batch-heading { display: flex; flex-wrap: wrap; gap: 4px 12px; }
+.subscription-toolbar .search-batch-heading span { color: var(--colorNeutralForeground2); }

@@ -1,0 +1,26 @@
+name: moviepilot-workspace
+version: 0.1.0
+private: true
+type: module
+packageManager: pnpm@12.26.0+sha512.5b4e5e08e703dcbc8bfe091e747d1cf70b3449d96da39137b050cb4904f3eaa4ce3cf9e45fb09a3290a64f03d8e8b370f95b90ef9a937fd00fb39f83348345a9
+scripts:
+  dev: pnpm --filter @moviepilot/desktop dev
+  build: pnpm --filter @moviepilot/desktop build
+  typecheck: pnpm --filter @moviepilot/desktop typecheck
+  tauri: pnpm --filter @moviepilot/desktop tauri
+  desktop: pnpm --filter @moviepilot/desktop desktop
+  "test:ui": pnpm --filter @moviepilot/desktop test:ui
+  "test:desktop": pnpm --filter @moviepilot/desktop test:desktop
+  bindings: cargo run --locked --profile test -p moviepilot-bindings
+  mpc: cargo build -p moviepilot-cli --bins && cargo run -p moviepilot-cli --bin mpc --
+  "cli:build": cargo build -p moviepilot-cli --release
+  "package:minimal": node tools/package/build.mjs minimal
+  "package:full": node tools/package/build.mjs full
+  "package:graphic-only": node tools/package/build.mjs graphic-only
+  lint: biome check --error-on-warnings .
+  format: biome format --write --error-on-warnings .
+  "plugins:build": node tools/plugins/build.mjs
+  "plugin:hello-world": node tools/plugins/build.mjs hello-world
+devDependencies:
+  "@biomejs/biome": ~2.6.10
+  typescript-api: npm:typescript@~6.0.3

@@ -1,0 +1,46 @@
+.evidence-comparison[data-screen-music-evidence-comparison] {
+  max-width: 100%;
+  overflow: auto;
+  margin-top: 18px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-medium);
+}
+table[data-screen-music-evidence-comparison] {
+  border-collapse: collapse;
+  min-width: 600px;
+  width: 100%;
+  font-size: 12px;
+  text-align: left;
+}
+th[data-screen-music-evidence-comparison],
+td[data-screen-music-evidence-comparison] {
+  padding: 11px 12px;
+  border-bottom: 1px solid var(--border);
+  vertical-align: top;
+  max-width: 260px;
+  overflow-wrap: anywhere;
+}
+thead th[data-screen-music-evidence-comparison] {
+  background: var(--surface-soft);
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 500;
+}
+tbody th[data-screen-music-evidence-comparison] {
+  font-weight: 500;
+}
+tbody tr[data-screen-music-evidence-comparison]:last-child > * {
+  border-bottom: 0;
+}
+td > span[data-screen-music-evidence-comparison] {
+  display: block;
+}
+.comparison-status.match[data-screen-music-evidence-comparison] {
+  color: var(--green);
+}
+.comparison-status.conflict[data-screen-music-evidence-comparison] {
+  color: var(--warning-text);
+}
+.comparison-status.unknown[data-screen-music-evidence-comparison] {
+  color: var(--muted);
+}

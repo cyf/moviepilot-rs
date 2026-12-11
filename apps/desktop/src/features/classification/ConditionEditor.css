@@ -1,0 +1,17 @@
+.classification-condition[data-screen-condition-editor] {
+  min-width: 0;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 14px;
+  margin-top: 12px;
+  display: grid;
+  gap: 12px;
+}
+.classification-condition legend[data-screen-condition-editor] {
+  padding: 0 6px;
+}
+.classification-child[data-screen-condition-editor] {
+  min-width: 0;
+  border-left: 2px solid var(--border);
+  padding-left: 12px;
+}

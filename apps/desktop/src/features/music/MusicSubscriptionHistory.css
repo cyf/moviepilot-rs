@@ -1,0 +1,121 @@
+.completion-error[data-screen-music-subscription-history] {
+  color: var(--error-text);
+}
+.completion-cover-placeholder[data-screen-music-subscription-history] {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 64px;
+  height: 64px;
+  border-radius: var(--radius-medium);
+  background: var(--surface-soft);
+  color: var(--accent);
+}
+.music-completion-history[data-screen-music-subscription-history] {
+  margin-top: 28px;
+  padding-top: 24px;
+  border-top: 1px solid var(--border);
+  min-width: 0;
+  color: var(--text);
+}
+.music-completion-history > .section-heading[data-screen-music-subscription-history] {
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.music-completion-history h3[data-screen-music-subscription-history] {
+  font-size: 16px;
+  margin: 0;
+}
+.music-completion-history > .helper[data-screen-music-subscription-history] {
+  font-size: 12px;
+  line-height: 1.7;
+}
+.completion-filters[data-screen-music-subscription-history] {
+  display: flex;
+  align-items: end;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin: 20px 0;
+}
+.completion-filters label[data-screen-music-subscription-history] {
+  flex: 1;
+  min-width: min(100%, 220px);
+  font-size: 12px;
+}
+.completion-grid[data-screen-music-subscription-history] {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+  gap: 16px;
+}
+.completion-card[data-screen-music-subscription-history] {
+  padding: 20px;
+  min-width: 0;
+}
+.completion-title[data-screen-music-subscription-history] {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 16px;
+  min-width: 0;
+}
+.completion-title > div[data-screen-music-subscription-history] {
+  min-width: 0;
+}
+.completion-title img[data-screen-music-subscription-history] {
+  border-radius: var(--radius-medium);
+  object-fit: cover;
+  flex-shrink: 0;
+}
+.completion-title h4[data-screen-music-subscription-history] {
+  font-size: 15px;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.completion-card p[data-screen-music-subscription-history],
+.completion-card dl[data-screen-music-subscription-history] {
+  font-size: 12px;
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+}
+.completion-card details[data-screen-music-subscription-history] {
+  margin: 16px 0;
+}
+.completion-card summary[data-screen-music-subscription-history] {
+  cursor: pointer;
+  color: var(--accent);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.completion-card dl[data-screen-music-subscription-history] {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.completion-card dd[data-screen-music-subscription-history] {
+  margin: 4px 0 0;
+}
+.completion-card dt[data-screen-music-subscription-history] {
+  color: var(--muted);
+}
+.completion-card .card-actions[data-screen-music-subscription-history] {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 18px;
+}
+.library-pagination[data-screen-music-subscription-history] {
+  flex-wrap: wrap;
+  margin-top: 20px;
+}
+@media (max-width: 600px) {
+.completion-card[data-screen-music-subscription-history] {
+    padding: 12px;
+}
+.completion-card dl[data-screen-music-subscription-history] {
+    grid-template-columns: 1fr;
+}
+.completion-filters > button[data-screen-music-subscription-history] {
+    max-width: 100%;
+    white-space: normal;
+}
+}

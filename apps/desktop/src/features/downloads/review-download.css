@@ -1,0 +1,68 @@
+.review-download-dialog.fui-DialogSurface {
+  width: min(600px, calc(100% - 32px));
+  max-width: none;
+  z-index: 51;
+}
+
+.review-download-backdrop {
+  z-index: 50;
+}
+
+.review-download-content.fui-DialogContent {
+  display: grid;
+  align-content: start;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+
+.review-download-release {
+  display: grid;
+  gap: 4px;
+  padding-block-end: 12px;
+  border-block-end: 1px solid var(--colorNeutralStroke2);
+  overflow-wrap: anywhere;
+}
+
+.review-download-release strong {
+  font-size: 16px;
+}
+
+.review-download-release p {
+  color: var(--colorNeutralForeground2);
+  font-size: 13px;
+}
+
+.review-download-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.review-download-fields :is(.fui-Input, .fui-Select) {
+  width: 100%;
+}
+
+.review-download-content .fui-MessageBarBody {
+  overflow-wrap: anywhere;
+}
+
+.review-subtitles {
+  display: grid;
+  gap: 8px;
+}
+
+.review-subtitles > .fui-Button {
+  justify-self: start;
+}
+
+.review-subtitles ul {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}

@@ -1,0 +1,34 @@
+{
+  "key": "test-key",
+  "password": "test-password-中文",
+  "payload": {
+    "cookie_data": {
+      "tracker.example.com": [
+        {
+          "domain": ".example.com",
+          "hostOnly": false,
+          "name": "session",
+          "value": "fixture-session",
+          "path": "/",
+          "secure": true,
+          "session": true
+        },
+        {
+          "domain": "tracker.example.com",
+          "hostOnly": true,
+          "name": "uid",
+          "value": "42",
+          "path": "/",
+          "secure": true,
+          "session": true
+        }
+      ]
+    },
+    "local_storage_data": {
+      "private": "not imported"
+    }
+  },
+  "response": {
+    "encrypted": "U2FsdGVkX18AAQIDBAUGB6sFifBAk6EgEND5wBUuUTOLm15MKa4qhmhGk+1PjPJAi02yeZni78nvsNER3naJc9qHsLczwxzIMrBniOTeNuEjpJmu9X057UMgxIUu37Q9E+jD3HnB8c8AVnPNaQEABQbMasaERZwAxs+9Q/sUL+IjoXQAsXKHoZC50zvPQo68yKdNx+XVzUKwQLWBq9yggzQRqKXjGTlfS1TtYBHQ9d6fgyWU1YjA5cHeJQmYAiqJV25na8lSlwmz4Nu+nW13jbg9x1Jt0K3cG9u3Kyrz2b2kMf2abXPrpagX3Ao93a1Gu4VJKHUGeGtsORs6m1ARXx8HbaeXJrg/uacahwwEZR6tjhT6osFlx+WJ1dDLEXEDCjpB5Iu0876yHOToiaKe9cM9wqGBkockztuJSYSaDbbEtbG5IZoZY+rI+bzg1ETNJiQ42I14AOu/2Egcyxk7Qw=="
+  }
+}

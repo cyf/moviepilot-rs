@@ -1,0 +1,316 @@
+.media-detail-dialog.fui-DialogSurface {
+  box-sizing: border-box;
+  width: min(860px, calc(100% - 48px));
+  max-width: none;
+  max-height: min(850px, calc(100dvh - 48px));
+  padding: 0;
+  overflow: hidden;
+  z-index: 51;
+  background: var(--surface);
+}
+
+.media-detail-backdrop {
+  z-index: 50;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .media-detail-dialog.fui-DialogSurface {
+    animation: media-detail-enter 160ms ease-out both;
+  }
+}
+
+@keyframes media-detail-enter {
+  from {
+    opacity: 0;
+    translate: 0 8px;
+  }
+
+  to {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
+
+:root:has(.native-window) .media-detail-dialog {
+  inset-block-start: var(--titlebar-height);
+  max-height: min(850px, calc(100dvh - var(--titlebar-height) - 44px));
+}
+
+.media-detail-dialog > .fui-DialogBody {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  row-gap: 0;
+  max-height: inherit;
+  overflow: hidden;
+}
+
+.media-detail-dialog .fui-DialogTitle {
+  grid-area: 1 / 1;
+  border-bottom: 1px solid var(--colorNeutralStroke2);
+  padding: 18px 64px 14px 28px;
+  font-size: 24px;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+
+.media-detail-dialog .fui-DialogTitle__action {
+  grid-area: 1 / 1;
+  align-self: center;
+  margin-inline-end: 20px;
+}
+
+.media-detail-scroll.fui-DialogContent {
+  grid-area: 2 / 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: 20px;
+  min-width: 0;
+  min-height: 0;
+  margin: 0;
+  padding: 22px 28px 26px;
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+  overscroll-behavior: contain;
+  line-height: 1.5;
+}
+
+.media-detail-dialog .fui-DialogActions {
+  grid-area: 3 / 1;
+  justify-self: stretch;
+  justify-content: flex-end;
+  flex-direction: row;
+  flex-wrap: wrap;
+  border-top: 1px solid var(--colorNeutralStroke2);
+  padding: 12px 28px;
+}
+
+.media-detail-dialog .fui-Button:disabled {
+  cursor: default;
+  opacity: 1;
+}
+
+.media-detail-intro {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: 24px;
+}
+
+.media-detail-intro:has(.media-detail-poster) {
+  grid-template-columns: clamp(88px, 19%, 128px) minmax(0, 1fr);
+}
+
+.media-detail-poster {
+  aspect-ratio: 2 / 3;
+  overflow: hidden;
+  border-radius: var(--borderRadiusMedium);
+  background: var(--colorNeutralBackground3);
+}
+
+.media-detail-poster img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.media-detail-overview,
+.media-detail-group,
+.media-detail-nested {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: 8px;
+  overflow-wrap: anywhere;
+}
+
+.media-detail-group {
+  gap: 12px;
+  border-top: 1px solid var(--colorNeutralStroke2);
+  padding-top: 16px;
+}
+
+.media-detail-overview h3,
+.media-detail-group h3 {
+  font-size: 16px;
+  line-height: 1.4;
+  text-wrap: balance;
+}
+
+.media-detail-scroll p {
+  text-wrap: pretty;
+}
+
+.media-detail-overview > .fui-Button,
+.media-detail-group > .fui-Button,
+.media-detail-nested > .fui-Button {
+  justify-self: start;
+}
+
+.media-detail-summary,
+.media-detail-row,
+.media-detail-episode-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+
+.media-detail-row,
+.media-detail-episode-summary {
+  justify-content: space-between;
+}
+
+.media-detail-summary,
+.media-detail-secondary,
+.media-detail-tagline,
+.media-detail-facts dt {
+  color: var(--colorNeutralForeground2);
+}
+
+.media-detail-summary {
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.media-detail-summary span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.media-detail-facts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px 22px;
+  margin: 6px 0 0;
+  font-size: 13px;
+}
+
+.media-detail-facts dd {
+  margin: 2px 0 0;
+  color: var(--colorNeutralForeground1);
+  overflow-wrap: anywhere;
+}
+
+.media-detail-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 12px 16px;
+}
+
+.media-detail-fields .episode-order {
+  margin: 0;
+}
+
+.media-detail-fields .fui-Select {
+  width: 100%;
+}
+
+.media-detail-episodes,
+.media-detail-cast,
+.media-detail-servers {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.media-detail-episodes > li,
+.media-detail-servers > li {
+  display: flex;
+  gap: 12px;
+  align-items: start;
+  padding: 10px 0;
+  border-top: 1px solid var(--colorNeutralStroke2);
+}
+
+.media-detail-episodes img {
+  width: clamp(72px, 18%, 130px);
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  border-radius: var(--borderRadiusMedium);
+}
+
+.media-detail-episodes h4 {
+  margin: 0;
+  font-weight: 600;
+}
+
+.media-detail-episodes time,
+.media-detail-servers small {
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.media-detail-cast {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(200px, 100%), 1fr));
+  gap: 4px 12px;
+}
+
+.media-detail-cast li > :is(.fui-Button, div) {
+  display: flex;
+  justify-content: start;
+  align-items: center;
+  width: 100%;
+  padding: 6px 8px;
+  gap: 10px;
+  text-align: start;
+}
+
+.media-detail-cast small,
+.media-detail-cast strong {
+  display: block;
+}
+
+.media-detail-servers > li {
+  flex-wrap: wrap;
+}
+
+.media-detail-servers span {
+  margin-inline-start: auto;
+  color: var(--colorNeutralForeground2);
+}
+
+.media-detail-servers small {
+  flex-basis: 100%;
+}
+
+.media-detail-scroll .fui-Spinner {
+  justify-self: start;
+}
+
+@media (max-width: 560px) {
+  .media-detail-dialog.fui-DialogSurface {
+    width: calc(100% - 24px);
+  }
+
+  .media-detail-dialog .fui-DialogTitle,
+  .media-detail-dialog .fui-DialogActions,
+  .media-detail-scroll.fui-DialogContent {
+    padding-inline: 16px;
+  }
+
+  .media-detail-dialog .fui-DialogTitle__action {
+    margin-inline-end: 10px;
+  }
+
+  .media-detail-dialog .fui-DialogTitle {
+    padding-inline-end: 50px;
+  }
+
+  .media-detail-intro {
+    gap: 14px;
+  }
+
+  .media-detail-facts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .media-detail-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+

@@ -1,0 +1,192 @@
+.storage-browser,
+.storage-job {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+.storage-browser-actions,
+.storage-pathbar,
+.storage-crumb,
+.storage-file-name,
+.storage-pagination {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.storage-browser-actions > .fui-Select {
+  flex: 1 1 220px;
+  max-width: 380px;
+  min-width: 0;
+}
+
+.storage-pathbar {
+  justify-content: space-between;
+}
+
+.storage-pathbar > .storage-browser-actions {
+  gap: 3px;
+}
+
+.storage-crumb {
+  gap: 2px;
+  overflow-wrap: anywhere;
+}
+
+.storage-crumb > svg {
+  color: var(--colorNeutralForeground3);
+  width: 12px;
+}
+
+.storage-current-path {
+  padding-inline: 6px;
+  color: var(--colorNeutralForeground1);
+  font-size: 13px;
+}
+
+.storage-panel {
+  background: var(--surface);
+  border: 1px solid var(--colorNeutralStroke2);
+  border-radius: var(--borderRadiusLarge);
+  overflow: hidden;
+}
+
+.storage-panel > :is(.storage-pathbar, .storage-filter, .storage-pagination) {
+  padding: 10px 14px;
+}
+
+.storage-panel > .storage-pathbar,
+.storage-filter {
+  border-bottom: 1px solid var(--colorNeutralStroke2);
+}
+
+.storage-filter .fui-Input {
+  flex: 1 1 170px;
+  max-width: 320px;
+}
+
+.storage-preview-hint {
+  flex-basis: 100%;
+  color: var(--colorNeutralForeground2);
+  font-size: 12px;
+}
+
+.storage-table-scroll {
+  overflow-x: auto;
+}
+
+.storage-table {
+  font-variant-numeric: tabular-nums;
+}
+
+.storage-table th {
+  color: var(--colorNeutralForeground2);
+  font-weight: 600;
+}
+
+.storage-table :is(th, td) {
+  padding: 7px 12px;
+}
+
+.storage-table th:last-child,
+.storage-table td:last-child {
+  text-align: right;
+}
+
+.storage-table th:last-child > div {
+  justify-content: flex-end;
+}
+
+.storage-actions > div,
+.storage-static-name {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.storage-actions > div {
+  justify-content: flex-end;
+  flex-wrap: wrap;
+}
+
+.storage-file-name {
+  flex-wrap: nowrap;
+}
+
+.storage-file-name .fui-Button,
+.storage-static-name {
+  min-width: 0;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+
+.storage-static-name {
+  font-size: 13px;
+}
+
+.storage-pagination {
+  justify-content: flex-end;
+  border-top: 1px solid var(--colorNeutralStroke2);
+}
+
+.storage-pagination span {
+  margin-inline-end: auto;
+  color: var(--colorNeutralForeground2);
+  font-size: 12px;
+}
+
+.storage-job {
+  padding: 12px 0;
+  border-top: 1px solid var(--colorNeutralStroke2);
+}
+
+.storage-job p {
+  color: var(--colorNeutralForeground2);
+  overflow-wrap: anywhere;
+}
+
+.storage-state {
+  padding: 24px 14px;
+}
+
+.storage-image-dialog.fui-DialogSurface {
+  z-index: 51;
+  width: fit-content;
+  max-width: min(1000px, calc(100vw - 32px));
+  max-height: calc(100dvh - 40px);
+  overflow: auto;
+}
+
+.storage-image-content.fui-DialogContent {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+}
+
+.storage-image-content img {
+  display: block;
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  max-height: min(70dvh, 800px);
+  object-fit: contain;
+}
+
+@media (max-width: 760px) {
+  .storage-table :is(th, td):is(:nth-child(2), :nth-child(4)) {
+    display: none;
+  }
+}
+
+@media (max-width: 460px) {
+  .storage-table :is(th, td):nth-child(3) {
+    display: none;
+  }
+
+  .storage-table :is(th, td) {
+    padding-inline: 7px;
+  }
+}

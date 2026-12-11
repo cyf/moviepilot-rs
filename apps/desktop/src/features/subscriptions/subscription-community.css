@@ -1,0 +1,10 @@
+.community { border-block: 1px solid var(--border); padding-block: 16px; margin-block-end: 18px; }
+.community summary { cursor: pointer; font-weight: 600; }
+.community-form { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; margin-block: 16px; }
+.community-form .fui-Field { flex: 1; min-width: min(100%, 135px); }
+.community-form .fui-Field__label { display: block; }
+.community-form .fui-Field:first-child { flex-grow: 2; }
+.community > p { color: var(--colorNeutralForeground2); font-size: 13px; margin-block: 10px; }
+.community-paging { display: flex; gap: 8px; margin-block: 12px; }
+.community-publish { margin-block-start: 16px; }
+.community-publish-note { flex-basis: 100%; font-size: 13px; color: var(--colorNeutralForeground2); }

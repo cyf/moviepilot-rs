@@ -1,0 +1,10 @@
+.classification-summary[data-screen-classification-summary] {
+  display: grid;
+  gap: 5px;
+  margin: 10px 0;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.classification-summary small[data-screen-classification-summary] {
+  color: var(--muted);
+}

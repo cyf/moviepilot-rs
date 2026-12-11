@@ -1,0 +1,106 @@
+name: Checks
+on: [push, pull_request, workflow_dispatch]
+jobs:
+  checks:
+    env:
+      CARGO_BUILD_JOBS: "2"
+      LINUX_PACKAGES: >-
+        build-essential
+        pkg-config
+        libgtk-4-dev
+        libssl-dev
+        libayatana-appindicator3-dev
+        librsvg2-dev
+        libdbus-1-dev
+        libnss3
+        libnspr4
+        libatk1.0-0t64
+        libatk-bridge2.0-0t64
+        libatspi2.0-0t64
+        libcups2t64
+        libdrm2
+        libgbm1
+        libasound2t64
+        libxkbcommon0
+        libxcomposite1
+        libxdamage1
+        libxfixes3
+        libxrandr2
+        libxss1
+        libxtst6
+        libx11-xcb1
+        libxext6
+        libxi6
+        libxrender1
+        libxcb1
+        libxcb-dri3-0
+        libxcb-glx0
+        libxcb-present0
+        libxcb-randr0
+        libxcb-render0
+        libxcb-shm0
+        libxcb-sync1
+        libxcb-xfixes0
+        libxshmfence1
+        libpango-1.0-0
+        libcairo2
+        libexpat1
+        libuuid1
+        fonts-liberation
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest, ubuntu-26.04]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+      # No version pin: the action reads packageManager from package.yaml so CI
+      # and local installs resolve the same pnpm.
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: package.yaml
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - name: Linux CEF and desktop dependencies
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y $LINUX_PACKAGES
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
+      - run: cargo fmt --all -- --check
+      - run: pnpm bindings
+      - name: Verify generated bindings
+        run: git diff --exit-code -- apps/desktop/src/shared/api/generated.ts packages/core/src/operations/catalog.json tools/bindings/serde-metadata.json
+      - run: node tools/bindings/operations.ts --check
+      - run: pnpm build
+      - name: Build native Tauri host without bundling
+        run: pnpm tauri build --debug --no-bundle
+      - name: CEF macOS startup smoke test
+        if: runner.os == 'macOS'
+        run: node apps/desktop/tests/native/startup.ts
+      - name: CEF Linux startup smoke test
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get install -y xvfb xauth dbus-x11
+          dbus-run-session -- xvfb-run -a node apps/desktop/tests/native/startup.ts
+      - run: cargo clippy --workspace --all-targets -- -D warnings
+      - run: cargo test --workspace
+      - run: pnpm plugins:build
+      - run: pnpm --filter @moviepilot/desktop exec playwright install --with-deps chromium
+      - run: pnpm test:ui
+      - name: CEF Windows desktop smoke test
+        if: runner.os == 'Windows'
+        run: pnpm test:desktop
+      - name: CEF Windows memory cache smoke test
+        if: runner.os == 'Windows'
+        run: pnpm --filter @moviepilot/desktop exec node tests/native/memory-cache.mjs
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: test-results-${{ matrix.os }}
+          path: apps/desktop/test-results/

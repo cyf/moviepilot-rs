@@ -1,0 +1,84 @@
+.workflow-transfer {
+  margin-block: 18px;
+  padding-block-start: 12px;
+  border-block-start: 1px solid var(--colorNeutralStroke2);
+}
+
+.workflow-transfer summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.workflow-sharing-body,
+.workflow-share-section,
+.workflow-share-publish {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+
+.workflow-sharing-body {
+  max-width: 720px;
+  margin-block-start: 12px;
+}
+
+.workflow-share-section,
+.workflow-community {
+  padding-block: 10px;
+}
+
+.workflow-share-section + .workflow-share-section,
+.workflow-community {
+  border-block-start: 1px solid var(--colorNeutralStroke2);
+}
+
+.workflow-transfer textarea {
+  font-family: var(--font-mono, monospace);
+}
+
+.workflow-share-entries {
+  max-height: 340px;
+  overflow: auto;
+}
+
+.workflow-share-entry {
+  padding-block: 10px;
+  border-block-end: 1px solid var(--colorNeutralStroke2);
+  overflow-wrap: anywhere;
+}
+
+.workflow-share-entry .fui-Badge {
+  margin-inline-start: 8px;
+}
+
+.workflow-share-entry dl {
+  display: grid;
+  grid-template-columns: minmax(100px, max-content) minmax(0, 1fr);
+  gap: 6px 12px;
+  margin-block: 8px 0;
+  font-size: 12px;
+}
+
+.workflow-share-entry dd {
+  margin: 0;
+}
+
+.workflow-share-search,
+.workflow-share-publish {
+  margin-block-start: 10px;
+}
+
+.workflow-share-search .fui-Input {
+  flex: 1 1 190px;
+  max-width: 360px;
+}
+
+.workflow-community-result {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px;
+  padding-block: 10px;
+  border-block-end: 1px solid var(--colorNeutralStroke2);
+  overflow-wrap: anywhere;
+}

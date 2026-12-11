@@ -1,0 +1,28 @@
+[package]
+name = "moviepilot-runtime"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Persistent MoviePilot daemon hosting and local client startup"
+
+[dependencies]
+moviepilot-core = { path = "../core" }
+tokio.workspace = true
+tracing.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+dirs = "7"
+chrono = { version = "0.4", default-features = false, features = ["clock"] }
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+tracing-appender = "0.2"
+notify-rust = "4"
+uuid.workspace = true
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.101", features = ["Win32_Foundation", "Win32_Security", "Win32_Security_Authorization", "Win32_Storage_FileSystem", "Win32_System_Services", "Win32_System_Threading"] }
+
+[dev-dependencies]
+tempfile = "3"

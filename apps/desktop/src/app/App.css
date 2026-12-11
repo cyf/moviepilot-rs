@@ -1,0 +1,6 @@
+.subscription-tabs[data-screen-app] {
+  min-inline-size: 0;
+  margin: 0;
+  border: 0;
+  padding: 0;
+}

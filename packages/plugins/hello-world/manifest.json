@@ -1,0 +1,37 @@
+{
+  "id": "hello-world",
+  "name": "Hello World",
+  "version": "1.0.0",
+  "sdk_version": 1,
+  "executable": "hello-world",
+  "capabilities": ["hello.echo", "hello.configuration", "hello.event"],
+  "events": [
+    { "event": "download_completed", "method": "hello.event" },
+    { "event": "files_organized", "method": "hello.event" },
+    { "event": "subscription_completed", "method": "hello.event" },
+    { "event": "site_refreshed", "method": "hello.event" }
+  ],
+  "configuration": [
+    { "key": "greeting", "kind": "string", "label": { "en": "Greeting", "zh-Hans": "问候语" }, "default": "Hello" },
+    {
+      "key": "repetitions",
+      "kind": "integer",
+      "label": { "en": "Repetitions", "zh-Hans": "重复次数" },
+      "min": 1,
+      "max": 10,
+      "default": 1
+    },
+    { "key": "enabled", "kind": "boolean", "label": { "en": "Enabled", "zh-Hans": "启用" }, "default": true },
+    {
+      "key": "mode",
+      "kind": "select",
+      "label": { "en": "Response mode", "zh-Hans": "响应模式" },
+      "options": [
+        { "value": "brief", "label": { "en": "Brief", "zh-Hans": "简洁" } },
+        { "value": "detailed", "label": { "en": "Detailed", "zh-Hans": "详细" } }
+      ],
+      "default": "brief"
+    },
+    { "key": "apiToken", "kind": "secret", "label": { "en": "API token", "zh-Hans": "API 令牌" } }
+  ]
+}

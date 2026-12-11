@@ -1,0 +1,238 @@
+.connection-section {
+  border: 1px solid var(--colorNeutralStroke2);
+  border-radius: var(--borderRadiusMedium);
+  background: var(--colorNeutralBackground1);
+}
+
+.connection-section .fui-AccordionHeader__button {
+  min-height: 48px;
+  padding-inline: 16px;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.connection-section .fui-Button:disabled {
+  cursor: default;
+  opacity: 1;
+}
+
+.connection-content,
+.connection-form,
+.connection-group,
+.connection-tools,
+.connection-state {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  min-width: 0;
+}
+
+.connection-content {
+  padding: 0 4px 16px;
+}
+
+.connection-content > .fui-Spinner {
+  justify-self: start;
+}
+
+.connection-state {
+  gap: 4px;
+  overflow-wrap: anywhere;
+}
+
+.connection-form,
+.connection-tools {
+  border: 0;
+  margin: 0;
+  padding: 0;
+}
+
+.connection-form > :is(.fui-Button, .fui-Checkbox) {
+  justify-self: start;
+}
+
+.connection-network,
+.connection-filters,
+.connection-token {
+  display: grid;
+  align-items: start;
+  grid-template-columns: minmax(0, 1fr) minmax(120px, 0.38fr);
+  gap: 12px;
+}
+
+.connection-token {
+  align-items: end;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+}
+
+.connection-filters {
+  align-items: end;
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.connection-heading,
+.connection-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.connection-heading {
+  justify-content: space-between;
+}
+
+.connection-group,
+.connection-tools {
+  padding-top: 14px;
+  border-top: 1px solid var(--colorNeutralStroke2);
+}
+
+.connection-tools legend {
+  padding: 0 8px 0 0;
+}
+
+.connection-group h3,
+.connection-tools legend {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.connection-addresses {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 6px 16px;
+  margin: 0;
+}
+
+.connection-addresses dt,
+.connection-secondary {
+  color: var(--colorNeutralForeground2);
+}
+
+.connection-addresses dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.connection-tool-list,
+.connection-group .mcp-history {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.connection-tool-list {
+  max-height: min(360px, 46dvh);
+  overflow: auto;
+  border-block: 1px solid var(--colorNeutralStroke2);
+  scrollbar-gutter: stable;
+}
+
+.connection-tool-list > li,
+.connection-group .mcp-history > li {
+  padding: 8px 0;
+  overflow-wrap: anywhere;
+}
+
+.connection-tool-list > li + li,
+.connection-group .mcp-history > li + li {
+  border-top: 1px solid var(--colorNeutralStroke2);
+}
+
+.connection-tool-list small {
+  display: block;
+  padding-inline-start: 36px;
+}
+
+.connection-filters .fui-Checkbox {
+  margin-block-end: 2px;
+}
+
+.mcp-client-remove-dialog.fui-DialogSurface {
+  z-index: 51;
+}
+
+.mcp-client-remove-backdrop {
+  z-index: 50;
+}
+
+@media (max-width: 600px) {
+  .connection-network,
+  .connection-filters,
+  .connection-token,
+  .connection-addresses {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .connection-token > .fui-Button {
+    justify-self: start;
+  }
+}
+
+.connection-client {
+  align-items: start;
+  gap: 8px;
+  overflow-wrap: anywhere;
+}
+
+.connection-client-fields,
+.connection-client-secret {
+  display: grid;
+  align-items: end;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.connection-client-fields .fui-Select {
+  width: 100%;
+}
+
+.connection-client-secret {
+  grid-template-columns: repeat(2, minmax(0, 1fr)) auto;
+}
+
+.connection-form legend {
+  padding: 0;
+  margin-bottom: 10px;
+  font-weight: 600;
+}
+
+.connection-client-tools {
+  display: grid;
+  gap: 8px;
+  max-height: 350px;
+  overflow: auto;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.connection-client-tools li {
+  display: grid;
+  gap: 6px;
+  border-top: 1px solid var(--colorNeutralStroke2);
+  padding: 8px 0;
+}
+
+.connection-client-tools pre {
+  margin: 8px 0 0;
+  padding: 8px 12px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  background: var(--colorNeutralBackground2);
+}
+
+@media (max-width: 600px) {
+  .connection-client-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .connection-client-secret {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .connection-client-secret > .fui-Field:first-child {
+    grid-column: 1 / -1;
+  }
+}

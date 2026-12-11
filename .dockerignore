@@ -1,0 +1,16 @@
+.git
+.github
+.idea
+.vscode
+.env
+*.log
+.DS_Store
+node_modules
+**/node_modules
+dist
+**/dist
+target
+**/target
+test-results
+**/test-results
+__pycache__

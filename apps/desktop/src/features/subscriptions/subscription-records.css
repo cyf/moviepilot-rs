@@ -1,0 +1,12 @@
+.subscription-records { display: grid; gap: 14px; }
+.subscription-records-heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
+.subscription-records-heading p, .subscription-records > p { color: var(--colorNeutralForeground2); font-size: 13px; }
+.subscription-feed-form { display: grid; gap: 14px; padding-block: 14px; border-block-start: 1px solid var(--border); }
+.subscription-feed-form fieldset { padding: 0; margin: 0; border: 0; min-width: 0; }
+.subscription-feed-form .fui-Field__label, .acquisition-scope .fui-Field__label { display: block; }
+.subscription-feed-options { display: flex; flex-wrap: wrap; gap: 4px 12px; }
+.subscription-copy .subscription-record-error { color: var(--error-text); }
+.acquisition-scope { grid-column: 1 / -1; display: grid; gap: 10px; max-inline-size: 660px; }
+.acquisition-scope > p { color: var(--colorNeutralForeground2); font-size: 13px; }
+.acquisition-scope .fui-Checkbox { align-self: end; }
+.subscription-job-history { display: grid; gap: 12px; margin-block-start: 24px; }

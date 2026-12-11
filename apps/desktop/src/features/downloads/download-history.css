@@ -1,0 +1,102 @@
+.download-history {
+  display: grid;
+  gap: 12px;
+}
+
+.download-history .section-heading {
+  align-items: center;
+  margin: 0;
+}
+
+.download-history .section-heading h2,
+.download-history .fui-MessageBar p,
+.download-history .download-observation {
+  margin: 0;
+}
+
+.download-observation,
+.download-history-info > span:not(:first-child) {
+  color: var(--colorNeutralForeground2);
+}
+
+.download-history .download-history-filter {
+  max-width: 100%;
+  margin: 0;
+}
+
+.download-history .download-history-list {
+  gap: 0;
+  padding: 0;
+}
+
+.download-history .download-history-row {
+  align-items: start;
+  border-color: var(--colorNeutralStroke2);
+  padding: 16px;
+}
+
+.download-history-info {
+  display: grid;
+  flex: 1 1 16rem;
+  min-width: 0;
+  gap: 4px;
+  overflow-wrap: anywhere;
+}
+
+.download-history-info > span.download-history-error {
+  color: var(--colorPaletteRedForeground1);
+}
+
+.download-classification {
+  display: grid;
+  gap: 4px;
+  margin-block: 4px;
+  color: var(--colorNeutralForeground2);
+}
+
+.download-history-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.download-binding {
+  display: grid;
+  margin-block: 16px 20px;
+  gap: 12px;
+  overflow-wrap: anywhere;
+}
+
+.download-binding-dialog {
+  width: min(100% - 32px, 480px);
+  max-height: calc(100% - 32px);
+  padding: 24px;
+  border: 1px solid var(--colorNeutralStroke2);
+  border-radius: var(--borderRadiusXLarge);
+  color: var(--colorNeutralForeground1);
+  background: var(--colorNeutralBackground1);
+  box-shadow: var(--shadow16);
+}
+
+.download-binding-dialog::backdrop {
+  background: var(--colorBackgroundOverlay);
+}
+
+.download-binding-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .download-binding-dialog[open] {
+    animation: shell-scrim-in 160ms ease-out;
+  }
+}
+
+.download-binding .fui-Select {
+  min-width: 0;
+  width: 100%;
+}

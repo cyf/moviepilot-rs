@@ -1,0 +1,29 @@
+[package]
+name = "moviepilot-desktop"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+default-run = "mpg"
+
+[[bin]]
+name = "mpg"
+path = "src/main.rs"
+
+[build-dependencies]
+tauri-build = { version = "3.0.0-alpha.4", features = [] }
+
+[dependencies]
+moviepilot-core = { path = "../../../packages/core" }
+moviepilot-runtime = { path = "../../../packages/runtime" }
+tauri = { version = "3.0.0-alpha.6", features = ["tray-icon"] }
+tauri-plugin-notification = "3.0.0-alpha.3"
+tauri-runtime-cef = "3.0.0-alpha.7"
+serde.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
+tracing.workspace = true
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+tracing-appender = "0.2"
+
+[features]
+custom-protocol = ["tauri/custom-protocol"]

@@ -1,0 +1,26 @@
+{
+  "id": "dynamic_ui",
+  "name": "Dynamic UI fixture",
+  "version": "1.0.0",
+  "session_protocol": 1,
+  "runtime": {
+    "kind": "python",
+    "entry": "__init__.py",
+    "class": "DynamicUi",
+    "python": ">=3.10,<3.15"
+  },
+  "contributions": {
+    "form": true,
+    "page": true,
+    "routes": true,
+    "dashboard": true,
+    "dashboard_meta": true,
+    "sidebar_nav": true,
+    "render_mode": true
+  },
+  "permissions": {
+    "operations": ["plugin_configuration", "save_plugin_configuration"],
+    "network": false,
+    "filesystem": "data_dir"
+  }
+}

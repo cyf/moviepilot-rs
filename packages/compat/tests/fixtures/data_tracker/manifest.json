@@ -1,0 +1,45 @@
+{
+  "id": "data_tracker",
+  "name": "Data Tracker",
+  "version": "0.3.1",
+  "session_protocol": 1,
+  "runtime": {
+    "kind": "python",
+    "entry": "__init__.py",
+    "class": "DataTracker",
+    "python": ">=3.10,<3.15"
+  },
+  "metadata": {
+    "description": "Counts initializations and tracks downloads via plugin data.",
+    "author": "example",
+    "icon": "mdi-chart-line",
+    "labels": ["统计"]
+  },
+  "plugin_config_prefix": "datatracker_",
+  "order": 900,
+  "auth_level": 0,
+  "contributions": {
+    "form": true,
+    "page": true,
+    "commands": true,
+    "services": true,
+    "routes": true
+  },
+  "permissions": {
+    "operations": [
+      "plugin_data_get",
+      "plugin_data_save",
+      "system_config_get",
+      "system_config_set",
+      "system_config_delete",
+      "search_resources"
+    ],
+    "network": false,
+    "filesystem": "data_dir"
+  },
+  "limits": {
+    "call_seconds": 30,
+    "concurrent_calls": 2
+  },
+  "configuration": [{ "key": "ENABLED", "kind": "boolean", "default": true }]
+}

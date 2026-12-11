@@ -1,0 +1,42 @@
+:root:has(.app-shell.native-window) {
+  --titlebar-height: 64px;
+}
+.app-shell.native-window {
+  height: 100dvh;
+  min-height: 0;
+  overflow: hidden;
+}
+:root:has(.native-window) :is(.review-download-backdrop, .organize-download-backdrop, .subscription-editor-backdrop, .media-detail-backdrop) {
+  inset-block-start: var(--titlebar-height);
+}
+.native-window > .app-body {
+  min-height: 0;
+  overflow: hidden;
+}
+.native-window .main-shell {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.topbar.native-titlebar {
+  flex-shrink: 0;
+  padding-inline-end: 0;
+  gap: 16px;
+  -webkit-user-select: none;
+  user-select: none;
+}
+@media (min-width: 801px) {
+  .native-window .sidebar { position: relative; top: 0; height: auto; }
+}
+@media (max-width: 1150px) {
+  .native-titlebar .local-badge { display: none; }
+}
+@media (max-width: 800px) {
+  :root:has(.app-shell.native-window) { --titlebar-height: 58px; }
+  .topbar.native-titlebar { gap: 8px; }
+}
+@media (max-width: 480px) {
+  :root:has(.app-shell.native-window) { --titlebar-height: 104px; }
+  .topbar.native-titlebar { gap: 6px; }
+}
+

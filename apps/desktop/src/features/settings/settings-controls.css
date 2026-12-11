@@ -1,0 +1,12 @@
+.memory-cache p {
+  max-width: 62ch;
+  margin-inline-start: 34px;
+  font-size: 13px;
+  color: var(--colorNeutralForeground2);
+  text-wrap: pretty;
+}
+
+.settings-save.system-save {
+  position: static;
+  box-shadow: none;
+}

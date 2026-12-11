@@ -1,0 +1,36 @@
+.tagging-fields {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  padding-block-start: 14px;
+  border-block-start: 1px solid var(--border);
+}
+
+.tagging-fields > h3 {
+  margin: 0;
+}
+
+.tagging-fields > .fui-Button {
+  justify-self: start;
+}
+
+.tagging-fields-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  gap: 8px 14px;
+}
+
+.tagging-fields .fui-Input,
+.tagging-fields .fui-Select {
+  min-width: 0;
+}
+
+.tagging-cover-source {
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.tagging-cover-source p {
+  color: var(--colorNeutralForeground3);
+}
+

@@ -1,0 +1,204 @@
+.tagging-identity[data-screen-music-tagging] {
+  margin: 16px 0;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm, 8px);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.tagging-identity > summary[data-screen-music-tagging] {
+  cursor: pointer;
+  color: var(--accent);
+}
+.tagging-identity > summary[data-screen-music-tagging]:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
+}
+.tagging-identity[open] > summary[data-screen-music-tagging] {
+  margin-bottom: 12px;
+}
+.music-tagging-dialog[data-screen-music-tagging] {
+  width: min(1050px, 96vw);
+  border: 1px solid var(--border);
+  color: var(--text);
+}
+.music-tagging-dialog[data-screen-music-tagging]::backdrop {
+  background: color-mix(in oklab, var(--text) 45%, transparent);
+  backdrop-filter: blur(5px);
+}
+.music-tagging-dialog h3[data-screen-music-tagging] {
+  font-size: 15px;
+  margin: 0 0 12px;
+}
+.tagging-form[data-screen-music-tagging] {
+  margin: 24px 0;
+}
+.tagging-form fieldset[data-screen-music-tagging] {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+  display: grid;
+  gap: 24px;
+}
+.tagging-destinations[data-screen-music-tagging],
+.tagging-history-list[data-screen-music-tagging] {
+  list-style: none;
+  margin: 16px 0;
+  padding: 0;
+}
+.tagging-destinations li[data-screen-music-tagging],
+.tagging-history-list li[data-screen-music-tagging] {
+  padding: 12px 0;
+  border-bottom: 1px solid var(--border);
+}
+.tagging-destinations .checkbox-label[data-screen-music-tagging] {
+  margin: 0;
+  align-items: flex-start;
+}
+.tagging-destinations span[data-screen-music-tagging],
+.tagging-history-list .text-button[data-screen-music-tagging] {
+  overflow-wrap: anywhere;
+  min-width: 0;
+  text-align: left;
+}
+.tagging-destinations small[data-screen-music-tagging],
+.tagging-history-list small[data-screen-music-tagging] {
+  display: block;
+  color: var(--muted);
+  font-size: 11px;
+  margin-top: 4px;
+}
+.tagging-actions[data-screen-music-tagging] {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin: 14px 0;
+}
+.tagging-review[data-screen-music-tagging],
+.tagging-history[data-screen-music-tagging] {
+  border-top: 1px solid var(--border);
+  padding-top: 24px;
+  margin-top: 28px;
+}
+.tagging-facts[data-screen-music-tagging] {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  margin: 20px 0;
+}
+.tagging-facts dt[data-screen-music-tagging] {
+  font-size: 11px;
+  color: var(--muted);
+  margin-bottom: 5px;
+}
+.tagging-facts dd[data-screen-music-tagging] {
+  font-size: 12px;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.tagging-entry[data-screen-music-tagging] {
+  padding-block: 14px;
+  margin-block: 10px;
+  border-block-start: 1px solid var(--border);
+  min-width: 0;
+}
+.tagging-entry-heading[data-screen-music-tagging] {
+  display: flex;
+  gap: 16px;
+  align-items: flex-start;
+  justify-content: space-between;
+}
+.tagging-entry-heading h4[data-screen-music-tagging] {
+  font-size: 13px;
+  margin: 0;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.tagging-entry-heading > span[data-screen-music-tagging] {
+  font-size: 12px;
+  white-space: nowrap;
+  color: var(--muted);
+}
+.tagging-table-scroll[data-screen-music-tagging] {
+  max-width: 100%;
+  overflow: auto;
+  margin: 16px 0;
+}
+.tagging-table[data-screen-music-tagging] {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  font-size: 12px;
+}
+.tagging-table th[data-screen-music-tagging],
+.tagging-table td[data-screen-music-tagging] {
+  padding: 10px;
+  text-align: left;
+  border-bottom: 1px solid var(--border);
+  overflow-wrap: anywhere;
+  vertical-align: top;
+}
+.tagging-table th[data-screen-music-tagging] {
+  font-weight: 500;
+}
+.tagging-table thead[data-screen-music-tagging] {
+  color: var(--muted);
+}
+.tagging-cover[data-screen-music-tagging] {
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.tagging-warnings[data-screen-music-tagging] {
+  padding-left: 18px;
+  color: var(--warning-text);
+  font-size: 12px;
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+}
+.tagging-error[data-screen-music-tagging] {
+  color: var(--error-text);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.tagging-progress[data-screen-music-tagging] {
+  font-size: 12px;
+  margin: 18px 0;
+}
+.tagging-progress progress[data-screen-music-tagging] {
+  width: 100%;
+  height: 8px;
+  accent-color: var(--accent);
+}
+.tagging-discard[data-screen-music-tagging] {
+  margin-top: 24px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+}
+.music-tagging-dialog .checkbox-label[data-screen-music-tagging] {
+  margin-top: 16px;
+  margin-bottom: 16px;
+}
+.music-tagging-dialog .error-banner[data-screen-music-tagging] {
+  justify-content: space-between;
+  margin: 16px 0;
+}
+.music-tagging-dialog .error-banner .text-button[data-screen-music-tagging] {
+  flex-shrink: 0;
+}
+@media (max-width: 600px) {
+.tagging-facts[data-screen-music-tagging] {
+    grid-template-columns: 1fr;
+}
+.tagging-entry-heading[data-screen-music-tagging] {
+    flex-wrap: wrap;
+}
+.tagging-table th[data-screen-music-tagging],
+  .tagging-table td[data-screen-music-tagging] {
+    padding: 8px 4px;
+}
+.music-tagging-dialog .error-banner[data-screen-music-tagging] {
+    align-items: flex-start;
+}
+}

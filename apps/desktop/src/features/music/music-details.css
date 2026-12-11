@@ -1,0 +1,229 @@
+.music-detail-section {
+  display: grid;
+  gap: 10px;
+  min-inline-size: 0;
+  margin-block-start: 20px;
+  padding-block-start: 14px;
+  border-block-start: 1px solid var(--colorNeutralStroke2);
+}
+
+.music-detail-section h3 {
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.music-detail-heading-row,
+.music-selection {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  justify-content: space-between;
+}
+
+.music-release-type.fui-Field {
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+}
+
+.music-detail-loading.fui-Spinner {
+  justify-content: flex-start;
+}
+
+.music-detail-muted,
+.music-selection,
+.music-detail-row-copy small,
+.music-edition-current dt {
+  color: var(--colorNeutralForeground3);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.music-detail-pagination {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-block: 4px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.music-edition-current {
+  display: grid;
+  gap: 8px;
+  padding-block-end: 4px;
+}
+
+.music-edition-current h4 {
+  font-size: 13px;
+}
+
+.music-edition-current dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 112px), 1fr));
+  gap: 8px 12px;
+  margin: 0;
+}
+
+.music-edition-current dd {
+  margin: 2px 0 0;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.music-edition-identifier {
+  grid-column: 1 / -1;
+}
+
+.music-detail-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-block-start: 1px solid var(--colorNeutralStroke2);
+}
+
+.music-detail-list > li {
+  border-block-end: 1px solid var(--colorNeutralStroke2);
+}
+
+.music-edition-row.fui-ToggleButton,
+.music-artist-release-button.fui-Button,
+.music-recording-row-button.fui-Button {
+  justify-content: flex-start;
+  gap: 10px;
+  width: 100%;
+  min-width: 0;
+  padding: 8px 10px;
+  text-align: start;
+}
+
+.music-edition-row[aria-pressed='true'] {
+  color: var(--colorBrandForeground1);
+}
+
+.music-edition-check,
+.music-detail-row-icon {
+  flex: none;
+  font-size: 18px;
+}
+
+.music-detail-row-copy {
+  display: grid;
+  flex: 1;
+  gap: 2px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.music-detail-row-copy strong {
+  font-weight: 600;
+}
+
+.music-detail-row-copy small {
+  font-weight: 400;
+}
+
+.music-detail-id {
+  font-family: var(--font-mono);
+}
+
+.music-artist-release {
+  display: flex;
+  align-items: center;
+}
+
+.music-selection {
+  justify-content: flex-start;
+}
+
+.music-selection > small {
+  flex-basis: 100%;
+  font-size: inherit;
+}
+
+.music-recording-search {
+  display: grid;
+  gap: 16px;
+}
+
+.music-recording-search h2 {
+  font-size: 18px;
+  overflow-wrap: anywhere;
+}
+
+.music-recording-empty {
+  color: var(--colorNeutralForeground3);
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.music-recording-row-meta {
+  display: grid;
+  gap: 2px;
+  text-align: end;
+  color: var(--colorNeutralForeground3);
+  font-variant-numeric: tabular-nums;
+}
+
+.fluent-recording-dialog.fui-DialogSurface {
+  width: min(720px, calc(100vw - 24px));
+  max-width: none;
+  padding: clamp(16px, 4vw, 24px);
+  z-index: 51;
+}
+
+.fluent-recording-backdrop {
+  z-index: 50;
+}
+
+.music-recording-content {
+  min-width: 0;
+}
+
+.music-recording-commands {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  margin-block-end: 14px;
+}
+
+.recording-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 126px), 1fr));
+  gap: 10px 12px;
+  margin: 12px 0 0;
+}
+
+.recording-facts dt {
+  font-size: 12px;
+  color: var(--colorNeutralForeground3);
+}
+
+.recording-facts dd {
+  margin: 2px 0 0;
+  overflow-wrap: anywhere;
+}
+
+.music-credit-list,
+.music-contributor-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.music-contributor-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px;
+}
+
+.music-contributor-list small {
+  color: var(--colorNeutralForeground3);
+}

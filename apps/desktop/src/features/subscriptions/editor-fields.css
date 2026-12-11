@@ -1,0 +1,84 @@
+.subscription-schedule {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+
+.subscription-schedule .fui-Select,
+.subscription-schedule .fui-Input,
+.episode-scope-fields .fui-Select,
+.episode-scope-fields .fui-Input {
+  width: 100%;
+}
+
+.episode-scope-fields {
+  padding: 0;
+  margin: 0;
+  border: 0;
+  min-width: 0;
+  align-items: start;
+}
+
+.episode-scope-fields .fui-Field__label { display: block; }
+.episode-scope-fields[data-locked] .fui-Select__select:disabled { color: var(--colorNeutralForeground1); }
+.subscription-episode-scope > .fui-MessageBar { margin-block-start: 12px; }
+
+.subscription-sources,
+.subscription-sources .source-group {
+  border: 0;
+  padding: 0;
+  min-inline-size: 0;
+}
+
+.subscription-sources {
+  margin: 20px 0;
+}
+
+.subscription-sources > legend {
+  padding: 0;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.subscription-sources .source-group {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  margin: 12px 0 0;
+}
+
+.subscription-sources .source-group legend {
+  inline-size: 100%;
+  padding: 10px 0 4px;
+  border-block-start: 1px solid var(--border);
+  font-weight: 600;
+}
+
+.subscription-sources .source-options {
+  display: grid;
+  padding-inline-start: 24px;
+}
+
+.subscription-sources .fui-Checkbox__label {
+  display: block;
+  overflow-wrap: anywhere;
+  font-size: 14px;
+}
+
+.subscription-sources .fui-Checkbox__indicator {
+  width: 18px;
+  height: 18px;
+  border-color: var(--colorNeutralStrokeAccessible);
+}
+
+.subscription-sources .fui-Checkbox__input:checked ~ .fui-Checkbox__indicator {
+  border-color: transparent;
+}
+
+.subscription-sources .fui-Spinner {
+  justify-content: flex-start;
+}
+
+.subscription-sources .fui-MessageBar {
+  margin-block-start: 8px;
+  overflow-wrap: anywhere;
+}

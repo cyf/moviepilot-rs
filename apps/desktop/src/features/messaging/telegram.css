@@ -1,0 +1,105 @@
+.messaging-saved-state {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  margin-block-end: 12px;
+}
+
+.messaging-saved-state > span:not(.fui-Badge),
+.telegram-note {
+  color: var(--colorNeutralForeground2);
+}
+
+.telegram-note {
+  margin-block: 8px;
+  text-wrap: pretty;
+}
+
+.telegram-fields {
+  min-inline-size: 0;
+  margin: 0;
+  border: 0;
+  padding: 0;
+}
+
+.telegram-settings-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  min-block-size: 56px;
+  border-block-start: 1px solid var(--colorNeutralStroke2);
+  padding-block: 10px;
+}
+
+.telegram-settings-row > label,
+.telegram-settings-row > span {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.telegram-channel-setting {
+  border-block-end: 1px solid var(--colorNeutralStroke2);
+}
+
+.telegram-channel-choice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.telegram-channel-choice .fui-Select {
+  inline-size: min(290px, 100%);
+}
+
+.telegram-pair-heading {
+  margin-block: 20px 4px;
+}
+
+.messaging-participant {
+  border-block-start: 1px solid var(--colorNeutralStroke2);
+  padding-block: 12px;
+}
+
+.telegram-pair-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 12px;
+  max-inline-size: 640px;
+}
+
+.telegram-form-actions {
+  gap: 8px;
+  margin-block-start: 16px;
+}
+
+.messaging-activity summary {
+  cursor: pointer;
+  color: var(--colorBrandForegroundLink);
+  margin-block-start: 4px;
+}
+
+.messaging-activity dl {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 4px 12px;
+  margin-block: 8px 0;
+}
+
+.messaging-activity dd {
+  margin: 0;
+}
+
+@media (max-width: 480px) {
+  .telegram-pair-fields {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .telegram-pair-fields > .fui-Field:first-child {
+    grid-column: 1 / -1;
+  }
+}

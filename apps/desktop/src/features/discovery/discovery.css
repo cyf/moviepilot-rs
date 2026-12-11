@@ -1,0 +1,56 @@
+.discovery-toolbar {
+  gap: 12px 20px;
+  margin-block-end: 20px;
+}
+
+.discovery-toolbar .segmented {
+  max-inline-size: 100%;
+  flex-wrap: wrap;
+}
+
+.discovery-toolbar .segmented button {
+  min-block-size: 34px;
+  font-size: 13px;
+}
+
+.discovery-empty {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 16px;
+  padding: 20px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-large);
+  background: var(--surface);
+}
+
+.discovery-empty-icon {
+  display: grid;
+  place-items: center;
+  inline-size: 44px;
+  block-size: 44px;
+  border-radius: var(--radius-medium);
+  color: var(--green);
+  background: var(--green-soft);
+}
+
+.discovery-empty h2 {
+  text-wrap: balance;
+}
+
+.discovery-empty p {
+  color: var(--muted);
+  font-size: 14px;
+  text-wrap: pretty;
+}
+
+@media (max-width: 580px) {
+  .discovery-empty {
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: start;
+  }
+
+  .discovery-toolbar .segmented button {
+    padding-inline: 10px;
+  }
+}

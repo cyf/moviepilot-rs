@@ -1,0 +1,23 @@
+.desktop-content { display: contents; }
+
+.startup {
+  display: grid;
+  min-height: 100vh;
+  place-items: center;
+  padding: 24px;
+  background: var(--colorNeutralBackground2);
+}
+
+.startup-card {
+  width: min(100%, 460px);
+  padding: 32px;
+  background: var(--colorNeutralBackground1);
+  border: 1px solid var(--colorNeutralStroke2);
+  border-radius: var(--borderRadiusXLarge);
+}
+
+.startup-card h1 { margin: 0 0 16px; font-size: 23px; }
+.startup-card .fui-Spinner { justify-content: flex-start; }
+.startup-card .fui-MessageBarBody { overflow-wrap: anywhere; }
+.startup-card .fui-MessageBarTitle { display: block; }
+.startup-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 20px; }

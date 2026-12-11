@@ -1,0 +1,87 @@
+.audio-requirements {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  margin: 12px 0 0;
+  padding: 8px 0 12px;
+  border: 0;
+  border-block-end: 1px solid var(--border);
+}
+
+.audio-requirements > legend {
+  padding: 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.audio-quality {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.audio-quality legend {
+  padding: 0;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.audio-quality > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 8px;
+}
+
+.audio-quality p {
+  color: var(--colorNeutralForeground3);
+  font-size: 12px;
+}
+
+.audio-requirement-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 155px), 1fr));
+  gap: 10px 14px;
+}
+
+@media (min-width: 580px) {
+  .audio-requirement-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.audio-requirement-grid .audio-codec {
+  grid-column: 1 / -1;
+}
+
+.audio-requirement-grid .fui-Field,
+.audio-requirement-grid .fui-Input {
+  min-width: 0;
+}
+
+.applied-audio {
+  margin-block: 12px;
+}
+
+.applied-audio h4 {
+  margin: 0 0 8px;
+  font-size: 13px;
+}
+
+.applied-audio-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+  gap: 8px 12px;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.applied-audio-facts dt {
+  color: var(--colorNeutralForeground3);
+  font-size: 12px;
+}
+
+.applied-audio-facts dd {
+  margin: 2px 0 0;
+  font-size: 13px;
+}

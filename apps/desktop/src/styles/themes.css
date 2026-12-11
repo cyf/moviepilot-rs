@@ -1,0 +1,308 @@
+:root {
+  --hue: 250;
+  --radius-large: 1rem;
+  --radius-medium: 0.5rem;
+  --page-width: 75rem;
+  --font-sans: Roboto, -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Microsoft YaHei', sans-serif;
+  --font-mono: 'JetBrains Mono Variable', ui-monospace, 'Cascadia Mono', Consolas, monospace;
+
+  color-scheme: light;
+
+  /* Brand family - all hue driven. */
+  --bg: light-dark(oklch(0.982 0.004 var(--hue)), oklch(0.247 0.004 var(--hue)));
+  --surface: light-dark(oklch(1 0 0), oklch(0.284 0.004 var(--hue)));
+  --chrome-surface: light-dark(oklch(0.963 0.004 var(--hue)), oklch(0.222 0.004 var(--hue)));
+  --surface-soft: light-dark(oklch(0.95 0.025 var(--hue)), oklch(0.29 0.03 var(--hue)));
+  --float-panel-bg: light-dark(oklch(1 0 0), oklch(0.19 0.015 var(--hue)));
+  --text: light-dark(oklch(0.25 0.02 var(--hue)), oklch(0.93 0.01 var(--hue)));
+  /* --muted is measured against --bg, --surface and --surface-soft. Dark
+     --surface-soft is light enough that muted had to rise to keep 4.5:1 there. */
+  --muted: light-dark(oklch(0.42 0.02 var(--hue)), oklch(0.75 0.02 var(--hue)));
+  --border: light-dark(oklch(0.90 0.012 var(--hue)), oklch(0.32 0.02 var(--hue)));
+  --control-border: light-dark(oklch(0.58 0.025 var(--hue)), oklch(0.58 0.025 var(--hue)));
+
+  /* Accent: `--green` is the text/icon-safe accent, `--accent-fill` the solid
+     fill that carries `--primary-foreground` at 4.5:1 or better. */
+  --green: light-dark(oklch(0.47 0.13 var(--hue)), oklch(0.78 0.11 var(--hue)));
+  --green-soft: light-dark(oklch(0.95 0.03 var(--hue)), oklch(0.30 0.045 var(--hue)));
+  --accent: var(--green);
+  --primary: light-dark(oklch(0.55 0.14 var(--hue)), oklch(0.75 0.14 var(--hue)));
+  --accent-fill: light-dark(oklch(0.47 0.13 var(--hue)), oklch(0.75 0.12 var(--hue)));
+  --primary-foreground: light-dark(oklch(1 0 0), oklch(0.17 0.02 var(--hue)));
+  --primary-hover: light-dark(oklch(0.41 0.13 var(--hue)), oklch(0.83 0.11 var(--hue)));
+  --title-active: light-dark(oklch(0.5 0.12 var(--hue)), oklch(0.8 0.11 var(--hue)));
+
+  /* Fuwari button family. */
+  --btn-content: light-dark(oklch(0.47 0.12 var(--hue)), oklch(0.80 0.10 var(--hue)));
+  --btn-regular-bg: light-dark(oklch(0.95 0.025 var(--hue)), oklch(0.30 0.035 var(--hue)));
+  --btn-regular-bg-hover: light-dark(oklch(0.90 0.05 var(--hue)), oklch(0.35 0.04 var(--hue)));
+  /* Keep pressed labels readable through the full hue sweep; the stronger
+     chroma distinguishes this state from hover without losing text contrast. */
+  --btn-regular-bg-active: light-dark(oklch(0.90 0.08 var(--hue)), oklch(0.40 0.045 var(--hue)));
+  --btn-plain-bg-hover: light-dark(oklch(0.95 0.025 var(--hue)), oklch(0.28 0.035 var(--hue)));
+  --btn-plain-bg-active: light-dark(oklch(0.98 0.01 var(--hue)), oklch(0.25 0.025 var(--hue)));
+  --btn-card-bg-hover: light-dark(oklch(0.98 0.005 var(--hue)), oklch(0.28 0.03 var(--hue)));
+  --btn-card-bg-active: light-dark(oklch(0.90 0.03 var(--hue)), oklch(0.33 0.035 var(--hue)));
+
+  /* Links. */
+  --link-underline: light-dark(oklch(0.88 0.05 var(--hue)), oklch(0.45 0.08 var(--hue)));
+  --link-hover: light-dark(oklch(0.93 0.04 var(--hue)), oklch(0.45 0.09 var(--hue)));
+  --link-active: light-dark(oklch(0.86 0.07 var(--hue)), oklch(0.40 0.08 var(--hue)));
+
+  /* Selection, code blocks, scrollbars. */
+  --selection-bg: light-dark(oklch(0.88 0.06 var(--hue)), oklch(0.42 0.08 var(--hue)));
+  --codeblock-bg: light-dark(oklch(0.97 0.01 var(--hue)), oklch(0.17 0.015 var(--hue)));
+  --scrollbar-bg: light-dark(oklch(0.25 0.02 var(--hue) / 0.30), oklch(0.95 0.01 var(--hue) / 0.30));
+  --scrollbar-bg-hover: light-dark(oklch(0.25 0.02 var(--hue) / 0.45), oklch(0.95 0.01 var(--hue) / 0.45));
+  --scrollbar-bg-active: light-dark(oklch(0.25 0.02 var(--hue) / 0.60), oklch(0.95 0.01 var(--hue) / 0.60));
+
+  /* Depth. Fuwari keeps cards nearly flat and removes shadow in dark mode. */
+  --shadow-color: light-dark(oklch(0.25 0.03 var(--hue) / 0.04), transparent);
+  --shadow-large-color: light-dark(oklch(0.20 0.04 var(--hue) / 0.14), oklch(0 0 0 / 0.5));
+  --shadow: 0 2px 4px var(--shadow-color);
+  --shadow-large: 0 18px 60px var(--shadow-large-color);
+
+  --hero-background: light-dark(oklch(0.95 0.03 var(--hue)), oklch(0.24 0.03 var(--hue)));
+  --hero-border: light-dark(oklch(0.90 0.04 var(--hue)), oklch(0.35 0.04 var(--hue)));
+  --hero-heading: light-dark(oklch(0.30 0.07 var(--hue)), oklch(0.93 0.04 var(--hue)));
+  --hero-text: light-dark(oklch(0.45 0.05 var(--hue)), oklch(0.80 0.03 var(--hue)));
+  --hero-pill: light-dark(oklch(1 0 0 / 0.45), oklch(0.30 0.05 var(--hue)));
+  --hero-pill-border: light-dark(oklch(0.84 0.06 var(--hue)), oklch(0.42 0.06 var(--hue)));
+  --hero-pill-text: light-dark(oklch(0.42 0.09 var(--hue)), oklch(0.85 0.06 var(--hue)));
+  --art-front: light-dark(oklch(0.99 0.01 var(--hue)), oklch(0.32 0.04 var(--hue)));
+  --art-border: light-dark(oklch(1 0 0 / 0.6), oklch(0.45 0.05 var(--hue)));
+  --art-back: light-dark(oklch(0.74 0.07 var(--hue)), oklch(0.40 0.05 var(--hue)));
+  --art-text: light-dark(oklch(0.45 0.09 var(--hue)), oklch(0.85 0.06 var(--hue)));
+  --art-line: light-dark(oklch(0.88 0.05 var(--hue)), oklch(0.42 0.05 var(--hue)));
+
+  /* Neutral surfaces and chips. */
+  --segmented-bg: light-dark(oklch(0.93 0.015 var(--hue)), oklch(0.27 0.025 var(--hue)));
+  --tag-bg: light-dark(oklch(1 0 0 / 0.6), oklch(0.33 0.03 var(--hue)));
+  --avatar-bg: light-dark(oklch(0.93 0.02 var(--hue)), oklch(0.30 0.03 var(--hue)));
+  --avatar-text: light-dark(oklch(0.45 0.04 var(--hue)), oklch(0.82 0.03 var(--hue)));
+  --poster-bg: light-dark(oklch(0.93 0.015 var(--hue)), oklch(0.27 0.03 var(--hue)));
+
+  /* Semantic states - fixed hues, never derived from --hue. */
+  --error-bg: light-dark(oklch(0.96 0.02 27), oklch(0.30 0.05 27));
+  --error-border: light-dark(oklch(0.88 0.05 27), oklch(0.42 0.07 27));
+  --error-text: light-dark(oklch(0.47 0.14 27), oklch(0.82 0.09 27));
+  --warning-bg: light-dark(oklch(0.96 0.04 80), oklch(0.32 0.05 80));
+  --warning-text: light-dark(oklch(0.48 0.10 80), oklch(0.84 0.09 80));
+  --warning: var(--warning-text);
+
+  /* Category icon families - fixed, like fuwari's admonition colors. */
+  --green-icon-bg: light-dark(oklch(0.95 0.035 155), oklch(0.30 0.05 155));
+  --green-icon-text: light-dark(oklch(0.46 0.11 155), oklch(0.80 0.10 155));
+  --purple-icon-bg: light-dark(oklch(0.95 0.03 300), oklch(0.32 0.05 300));
+  --purple-icon-text: light-dark(oklch(0.48 0.13 300), oklch(0.82 0.09 300));
+  --amber-icon-bg: light-dark(oklch(0.95 0.04 80), oklch(0.33 0.05 80));
+  --amber-icon-text: light-dark(oklch(0.48 0.10 80), oklch(0.85 0.09 80));
+  --blue-bg: light-dark(oklch(0.95 0.03 240), oklch(0.30 0.05 240));
+  --blue-text: light-dark(oklch(0.47 0.11 240), oklch(0.82 0.08 240));
+  --tmdb-bg: light-dark(oklch(0.95 0.035 150), oklch(0.30 0.05 150));
+  --tmdb-text: light-dark(oklch(0.46 0.11 150), oklch(0.80 0.10 150));
+}
+
+/*
+ * Explicit color schemes. System mode resolves to a concrete scheme so the
+ * computed `color-scheme` reflects the effective theme, and `light-dark()`
+ * then picks the matching half of every pair.
+ */
+:root[data-theme='dark'] { color-scheme: dark; }
+:root[data-theme='light'] { color-scheme: light; }
+:root[data-theme='system'] { color-scheme: light; }
+@media (prefers-color-scheme: dark) {
+  :root[data-theme='system'] { color-scheme: dark; }
+}
+
+:root {
+  color: var(--text);
+  background: var(--bg);
+}
+
+.button.primary { background: var(--accent-fill); color: var(--primary-foreground); box-shadow: var(--shadow); }
+input, select, textarea, .search-field { border-color: var(--control-border); accent-color: var(--accent-fill); }
+textarea:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
+.nav-item, .nav-label { color: var(--muted); }
+input::placeholder { color: var(--muted); opacity: 1; }
+button:focus-visible, a:focus-visible { outline-color: var(--green); }
+input:focus, select:focus, .search-field:focus-within { border-color: var(--green); }
+input:focus, select:focus { box-shadow: 0 0 0 3px color-mix(in oklab, var(--green) 12%, transparent); }
+.rating { color: var(--amber-icon-text); }
+.toast { background: var(--accent-fill); color: var(--primary-foreground); border: 1px solid var(--green); }
+.brand-mark { color: var(--primary-foreground); }
+.segmented { background: var(--segmented-bg); }
+.poster-action { background: var(--surface); }
+.button.primary:hover:not(:disabled) { background: var(--primary-hover); }
+.welcome-card { background: var(--hero-background); border-color: var(--hero-border); }
+.welcome-copy h2 { color: var(--hero-heading); }
+.welcome-copy p { color: var(--hero-text); }
+.pill { background: var(--hero-pill); border-color: var(--hero-pill-border); color: var(--hero-pill-text); }
+.art-card.front { background: var(--art-front); color: var(--art-text); border-color: var(--art-border); }
+.art-card.back { background: var(--art-back); border-color: var(--art-border); }
+.art-lines i { background: var(--art-line); }
+.art-orbit, .art-orbit::before { border-color: color-mix(in oklab, var(--art-line) 45%, transparent); }
+.art-card { box-shadow: 0 18px 36px light-dark(oklch(0.25 0.04 var(--hue) / 0.09), oklch(0 0 0 / 0.15)); }
+.art-dot { border-color: var(--art-line); }
+.art-sparkle { color: var(--art-text); }
+.stat-decoration { color: color-mix(in oklab, var(--green) 35%, var(--surface)); }
+.empty-icon { color: var(--muted); }
+.empty-icon::after { border-color: var(--border); }
+.connection-dot::before { background: var(--border); }
+.connection-dot.ready::before { background: var(--green); }
+.segmented button.selected { box-shadow: var(--shadow); }
+.poster { color: var(--muted); }
+.poster-rating { background: oklch(0.2 0.014 var(--hue) / 0.9); color: oklch(0.88 0.09 80); }
+.media-card p span { color: var(--muted); }
+.badge.completed { border-color: var(--hero-border); }
+.progress-track i { background: var(--accent-fill); }
+.modal-backdrop { background: oklch(0.18 0.015 var(--hue) / 0.7); }
+
+.stat-icon.green { background: var(--green-icon-bg); color: var(--green-icon-text); }
+.stat-icon.purple { background: var(--purple-icon-bg); color: var(--purple-icon-text); }
+.stat-icon.amber { background: var(--amber-icon-bg); color: var(--amber-icon-text); }
+.error-banner, .modal-error { background: var(--error-bg); border-color: var(--error-border); color: var(--error-text); }
+.badge.failed, .badge.interrupted { background: var(--error-bg); border-color: var(--error-border); color: var(--error-text); }
+.badge.running, .preview-bar { background: var(--warning-bg); color: var(--warning-text); }
+.danger:hover { background: var(--error-bg); color: var(--error-text); }
+.collision { color: var(--error-text); }
+.avatar { background: var(--avatar-bg); color: var(--avatar-text); }
+.poster { background: var(--poster-bg); }
+.nav-count { background: var(--tag-bg); }
+.selected-title { border-color: var(--hero-border); }
+
+/*
+ * Component rules that live with the theme file. These were previously interleaved
+ * with the palette; they are unchanged apart from following the token names above.
+ */
+.workflow-resource-fields{border:0;padding:0;margin:16px 0;min-width:0}
+.workflow-resource-fields>label{margin:14px 0}
+
+.subscription-tabs { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 24px; }
+.feed-error { color: var(--error-text); font-size: 12px; margin-top: 12px; }
+.library-actions { align-items: flex-start; flex-wrap: wrap; }
+.library-actions > div:first-child { flex: 1; min-width: 200px; }
+.library-actions .helper { margin: 0 0 8px; }
+.library-scan-report { padding: 20px; margin-bottom: 24px; font-size: 13px; }
+.library-scan-report p { color: var(--muted); font-size: 12px; margin-top: 8px; }
+.library-pagination { display: flex; align-items: center; justify-content: flex-end; gap: 20px; font-size: 12px; margin-top: 20px; }
+.modal.library-dialog { position: fixed; inset: 0; margin: auto; color: var(--text); border: 1px solid var(--border); }
+.library-dialog::backdrop { background: #0008; }
+.library-dialog .helper { margin: 16px 0; }
+.library-episode-fields { margin-top: 20px; }
+.library-episode-fields .helper { grid-column: 1 / -1; }
+.scrape-history summary { cursor: pointer; color: var(--green); font-size: 12px; }
+.scrape-history { padding: 16px 20px; border-top: 1px solid var(--border); }
+.scrape-history p { margin-top: 10px; }
+.download-history { margin-top: 28px; }
+.download-history .section-heading { align-items: flex-start; flex-wrap: wrap; }
+.download-history .helper { margin: 8px 0; }
+.download-history-filter { width: 240px; max-width: 100%; margin: 20px 0; }
+.download-history-row { display: flex; align-items: flex-start; gap: 16px; flex-wrap: wrap; padding: 20px; border-bottom: 1px solid var(--border); }
+.download-history-row:last-child { border-bottom: 0; }
+.download-history-row .job-detail { flex: 1; min-width: 200px; overflow-wrap: anywhere; }
+.download-history-row .card-actions { margin: 0; flex-wrap: wrap; }
+.discovery-filters { display: flex; gap: 16px; flex-wrap: wrap; align-items: flex-end; margin-bottom: 24px; }
+.discovery-filters label { min-width: 160px; }
+.discovery-filters input { max-width: 170px; }
+.compact-select { width: auto; max-width: 230px; }
+.biography { white-space: pre-line; }
+textarea { width: 100%; resize: vertical; padding: 11px 13px; border: 1px solid var(--control-border); border-radius: 8px; background: var(--surface); color: var(--text); font: inherit; }
+.workflow-dialog { width: 1000px; }
+.workflow-dialog label { margin: 12px 0; }
+.workflow-dialog .section-heading label { margin: 0; }
+.workflow-dialog section { margin-top: 24px; }
+.workflow-history { margin-top: 32px; }
+.workflow-run-row { display: flex; gap: 20px; align-items: center; padding: 20px; border-bottom: 1px solid var(--border); }
+.workflow-run-row > div:first-child { flex: 1; min-width: 0; }
+.workflow-action-editor { border: 1px solid var(--border); border-radius: 10px; background: var(--surface-soft); padding: 20px; margin: 16px 0; }
+.workflow-action-editor .section-heading { margin-bottom: 0; }
+.workflow-edge-editor { display: grid; grid-template-columns: 1fr 1fr 1fr auto; gap: 12px; align-items: center; }
+.workflow-node-history { padding: 0; list-style: none; }
+.workflow-node-history li { padding: 18px 0; border-bottom: 1px solid var(--border); }
+.workflow-node-history .section-heading { margin-bottom: 6px; }
+.workflow-node-history label { max-width: 350px; }
+.workflow-graph { overflow: auto; max-height: 360px; border: 1px solid var(--border); border-radius: 10px; margin: 24px 0; background: var(--surface-soft); }
+.workflow-graph svg { display: block; font-size: 12px; }
+.workflow-edge path { fill: none; stroke: var(--muted); stroke-width: 1.5; }
+.workflow-edge text { fill: var(--muted); font-size: 11px; }
+.workflow-graph-node rect { fill: var(--surface); stroke: var(--border); }
+.workflow-graph-node text { fill: var(--text); }
+.workflow-graph-node .graph-state { fill: var(--muted); font-size: 10px; }
+.workflow-graph-node.succeeded rect { stroke: var(--green); }
+.workflow-graph-node.failed rect, .workflow-graph-node.interrupted rect { stroke: var(--error-text); }
+.workflow-graph-node.running rect { stroke: var(--green); stroke-width: 2; }
+.badge.succeeded { background: var(--green-soft); color: var(--green); }
+.workflow-attempts { margin-top: 12px; font-size: 12px; }
+.workflow-data-editor, .workflow-output { margin-top: 16px; font-size: 12px; }
+.workflow-data-editor summary, .workflow-output summary { cursor: pointer; color: var(--green); }
+.workflow-data-editor textarea { font-family: var(--font-mono); font-size: 12px; }
+.workflow-data-editor code { overflow-wrap: anywhere; }
+.workflow-output pre { max-height: 260px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; margin-top: 12px; padding: 16px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface-soft); color: var(--text); }
+.workflow-attempts summary { cursor: pointer; color: var(--green); }
+.workflow-attempts h4 { margin-top: 16px; }
+.workflow-attempt-table { overflow-x: auto; margin-top: 12px; }
+.workflow-attempt-table table { width: 100%; border-collapse: collapse; }
+.workflow-attempt-table th, .workflow-attempt-table td { text-align: start; vertical-align: top; padding: 10px; border-bottom: 1px solid var(--border); }
+.workflow-attempt-table th { color: var(--muted); }
+.server-filters { align-items: flex-end; }
+.server-filters label { min-width: 180px; }
+.server-filters .search-field { flex: 1; }
+.server-back { margin: 16px 0; }
+.server-item { gap: 16px; }
+.server-item > div { flex: 1; min-width: 0; }
+.resource-search-report { margin: 24px 0; }
+.resource-search-report .error-banner { margin-top: 16px; }
+.resource-results-context { margin: 16px 0; }
+.resource-view { margin-bottom: 12px; }
+.resource-card-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr)); gap: 16px; align-items: start; }
+.resource-card { padding: 16px; overflow-wrap: anywhere; }
+.resource-card-source { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding-top: 10px; font-size: 12px; }
+.resource-filter-controls { margin: 12px 0; }
+.resource-filter-options { min-width: 0; overflow-wrap: anywhere; }
+@media(max-width:900px) { .workflow-edge-editor { grid-template-columns: 1fr 1fr; } .workflow-run-row { flex-wrap: wrap; } }
+
+
+.subscription-schedule{display:grid;gap:10px}
+
+.download-directory{display:grid;gap:8px;overflow-wrap:anywhere}.download-directory small{line-height:1.7}
+
+/* Keep confirmation and the sticky save action from covering the field in use. */
+.toast {
+  top: calc(var(--titlebar-height, 64px) + 12px);
+  right: 24px;
+  bottom: auto;
+  left: auto;
+  transform: none;
+  max-width: min(360px, calc(100% - 48px));
+  font-size: 13px;
+  line-height: 1.45;
+  z-index: 90;
+}
+.settings-save p.settings-toast {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  max-width: none;
+  padding: 8px 12px;
+  border-radius: var(--radius-medium);
+  background: var(--accent-fill);
+  color: var(--primary-foreground);
+  font-size: 13px;
+  line-height: 1.4;
+}
+.naming-output { margin-bottom: 56px; }
+.settings-save {
+  border-top: 1px solid var(--border);
+  padding-top: 14px;
+  padding-bottom: 14px;
+  box-shadow: 0 -18px 18px var(--bg);
+}
+.settings-section-heading p {
+  font-size: 12.5px;
+  line-height: 1.55;
+  max-width: 68ch;
+}
+.button { font-size: 13px; }
+

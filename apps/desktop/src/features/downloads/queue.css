@@ -1,0 +1,29 @@
+.download-queue { display: grid; grid-template-columns: minmax(0, 1fr); margin-block: 16px; }
+.download-batch-feedback { display: grid; gap: 8px; margin-block-end: 12px; }
+.download-batch-feedback .fui-MessageBar[role='alert'] { padding-block: 8px; }
+.download-batch-feedback .fui-MessageBarBody { min-width: 0; overflow-wrap: anywhere; }
+.download-batch-failures { display: grid; gap: 6px; margin: 8px 0 0; padding-inline-start: 18px; }
+.download-queue .download-batch-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 0 12px; }
+.download-queue .download-batch-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.download-queue .download-list { display: block; overflow-x: auto; background: var(--colorNeutralBackground1); border: 1px solid var(--colorNeutralStroke2); border-radius: var(--borderRadiusXLarge); }
+.download-queue table { min-width: 890px; table-layout: fixed; }
+.download-queue .queue-state { width: 112px; }
+.download-queue .queue-progress-header { width: 170px; }
+.download-queue .queue-action-header { width: 310px; }
+.download-queue .download-card { display: table-row; }
+.download-queue th, .download-queue td { padding: 8px; font-size: 13px; }
+.download-queue th { background: var(--colorNeutralBackground2); font-weight: 600; }
+.download-queue .queue-check { padding-inline: 4px; width: 40px; }
+.download-queue .queue-progress { display: flex; align-items: center; gap: 8px; min-width: 100px; }
+.download-queue .queue-progress .fui-ProgressBar { flex: 1; }
+.download-queue .queue-speed { width: 95px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.download-queue .queue-name { display: grid; min-width: 150px; gap: 2px; overflow-wrap: anywhere; }
+.download-queue .queue-name > span, .download-queue .queue-progress > span { color: var(--colorNeutralForeground2); font-size: 12px; }
+.download-queue .queue-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 2px; min-width: 160px; }
+.download-queue .queue-actions .queue-order-select { width: auto; }
+.download-queue .queue-actions .queue-order-select select { width: auto; }
+.download-empty { display: flex; align-items: center; justify-content: space-between; padding-block: 12px; margin-block: 16px; gap: 12px; border-block: 1px solid var(--border); }
+
+@media (max-width: 800px) {
+  .download-queue .download-batch-bar { align-items: start; flex-direction: column; }
+}

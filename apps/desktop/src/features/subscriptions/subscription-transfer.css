@@ -1,0 +1,21 @@
+.subscription-transfer { padding-block: 16px; }
+.subscription-transfer > summary { cursor: pointer; font-weight: 600; }
+.subscription-transfer > .fui-MessageBar { margin-block-start: 12px; }
+.transfer-part { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; margin-block-start: 16px; }
+.transfer-part > button { justify-self: start; }
+.transfer-part textarea { font-family: var(--font-mono, monospace); font-size: 13px; }
+.transfer-note { font-size: 13px; color: var(--colorNeutralForeground2); }
+.share-entries { max-block-size: 360px; overflow: auto; border-block: 1px solid var(--border); }
+.share-entry { padding-block: 10px; overflow-wrap: anywhere; }
+.share-entry + .share-entry { border-block-start: 1px solid var(--border); }
+.share-entry summary { cursor: pointer; font-size: 13px; }
+.share-entry summary .fui-Badge { margin-inline-start: 8px; }
+.share-entry dl {
+  display: grid;
+  grid-template-columns: minmax(92px, 1fr) minmax(0, 2fr);
+  gap: 6px 12px;
+  font-size: 13px;
+  margin: 12px 0 0;
+}
+.share-entry dt { color: var(--colorNeutralForeground2); }
+.share-entry dd { margin: 0; white-space: pre-wrap; }

@@ -1,0 +1,61 @@
+.overview-summary { display: grid; gap: 16px; margin-block-end: 24px; }
+.overview-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  border-block: 1px solid var(--border);
+}
+.overview-metric { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 12px 16px; }
+.overview-metric + .overview-metric { border-inline-start: 1px solid var(--border); }
+.overview-metric > button { margin-inline-start: -8px; text-align: start; }
+.overview-metric strong { padding-inline-start: 3px; font-size: 27px; font-variant-numeric: tabular-nums; }
+.overview-connect { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
+.overview-browse { justify-self: start; }
+
+.dashboard-section {
+  display: grid;
+  gap: 12px;
+  padding-block: 16px;
+  border-block-start: 1px solid var(--border);
+}
+
+.overview-details {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  gap: 24px;
+  padding-block-start: 20px;
+  border-block-start: 1px solid var(--border);
+}
+.overview-detail { display: grid; align-content: start; gap: 12px; }
+.overview-detail + .overview-detail { border-inline-start: 1px solid var(--border); padding-inline-start: 24px; }
+.overview-detail ul { display: grid; list-style: none; margin: 0; padding: 0; }
+.overview-detail li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  min-height: 40px;
+  overflow-wrap: anywhere;
+}
+.overview-detail li + li { border-block-start: 1px solid var(--border); }
+.overview-activity { display: grid; gap: 2px; padding-block: 6px; }
+.overview-empty, .overview-activity span + span { color: var(--muted); }
+
+@media (max-width: 760px) {
+  .overview-details { grid-template-columns: minmax(0, 1fr); }
+  .overview-detail + .overview-detail { border-inline-start: 0; border-block-start: 1px solid var(--border); padding: 16px 0 0; }
+}
+
+@media (max-width: 520px) {
+  .overview-metrics { grid-template-columns: 1fr; }
+  .overview-metric { flex-direction: row; align-items: center; justify-content: space-between; padding: 8px 12px; }
+  .overview-metric + .overview-metric { border-inline-start: 0; border-block-start: 1px solid var(--border); }
+  .overview-metric strong { font-size: 22px; }
+}
+.playback-user {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 12px;
+  margin-block: 18px;
+}
+
