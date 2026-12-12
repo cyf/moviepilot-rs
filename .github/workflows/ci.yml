@@ -91,7 +91,7 @@ jobs:
           shared-key: ${{ github.job }}
       - uses: actions/setup-python@v5
         with:
-          python-version: '3.x'
+          python-version: "3.x"
           check-latest: true
       - run: cargo clippy --workspace --exclude moviepilot-desktop --all-targets -- -D warnings
       - run: cargo test --workspace --exclude moviepilot-desktop --no-fail-fast
