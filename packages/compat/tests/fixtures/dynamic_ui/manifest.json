@@ -7,7 +7,7 @@
     "kind": "python",
     "entry": "__init__.py",
     "class": "DynamicUi",
-    "python": ">=3.10,<3.15"
+    "python": ">=3.10"
   },
   "contributions": {
     "form": true,

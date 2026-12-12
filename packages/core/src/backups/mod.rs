@@ -515,10 +515,10 @@ fn validate(policy: &mut BackupPolicy) -> Result<()> {
 }
 impl Engine {
     pub fn database_backup_state(&self) -> Result<BackupState> {
-        // Keep runtime, job and the idle observation in one read snapshot. A
-        // worker commits its result before releasing the gate, under this same
-        // connection lock; it cannot finish between reading "running" and the
-        // gate check and cause a successful job to appear interrupted.
+        // A running worker holds the gate. Check it on both sides of the
+        // snapshot: a worker that finished during the read released the permit
+        // only after committing, and a start that raced us has taken it again.
+        let idle = self.backup_gate.available_permits() > 0;
         let (config, runtime, mut last_job) = self.db.write_once(|tx| {
             let config = tx
                 .get::<Config>("database_backup", "config")?
@@ -534,7 +534,7 @@ impl Engine {
                 .flatten();
             Ok((config, runtime, last_job))
         })?;
-        if self.backup_gate.available_permits() > 0 {
+        if idle && self.backup_gate.available_permits() > 0 {
             if let Some(job) = last_job.as_mut().filter(|j| j.state == "running") {
                 job.state = "interrupted".into();
             }

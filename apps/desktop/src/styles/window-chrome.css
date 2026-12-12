@@ -9,6 +9,10 @@
 :root:has(.native-window) :is(.review-download-backdrop, .organize-download-backdrop, .subscription-editor-backdrop, .media-detail-backdrop) {
   inset-block-start: var(--titlebar-height);
 }
+:root:has(.native-window) .modal.library-dialog {
+  inset-block-start: var(--titlebar-height);
+  max-height: calc(100dvh - var(--titlebar-height) - 40px);
+}
 .native-window > .app-body {
   min-height: 0;
   overflow: hidden;
