@@ -54,8 +54,13 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
+      - name: Read pinned Rust toolchain
+        id: rust
+        shell: bash
+        run: echo "toolchain=$(sed -n 's/^channel = "\(.*\)"/\1/p' rust-toolchain.toml)" >> "$GITHUB_OUTPUT"
+      - uses: dtolnay/rust-toolchain@master
         with:
+          toolchain: ${{ steps.rust.outputs.toolchain }}
           components: rustfmt, clippy
       - uses: Swatinem/rust-cache@v2
       # No version pin: the action reads packageManager from package.yaml so CI
@@ -87,6 +92,7 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get install -y xvfb xauth dbus-x11
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
           dbus-run-session -- xvfb-run -a node apps/desktop/tests/native/startup.ts
       - run: cargo clippy --workspace --all-targets -- -D warnings
       - run: cargo test --workspace

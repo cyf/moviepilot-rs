@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url'
 import cli from '@tauri-apps/cli'
 import { installerName } from '../../../tools/package/name.mjs'
 import { workspaceRoot } from '../../../tools/workspace/paths.mjs'
-import { setCefCachePath, stageCefRuntime } from './cef-runtime.ts'
+import { cefFrameworkPath, setCefCachePath, stageCefFramework, stageCefRuntime } from './cef-runtime.ts'
 
 // Tauri's own cargo command sets this to the same cache. Setting it first keeps the
 // CEF build script's environment identical across the companion build and the app build.
@@ -54,6 +54,8 @@ function prepareCompanions() {
       stageCefRuntime(artifacts, buildArtifacts, 'libcef.dll')
     } else if (buildTarget?.includes('linux') ?? process.platform === 'linux') {
       stageCefRuntime(artifacts, buildArtifacts, 'libcef.so')
+    } else if (!universal && (buildTarget?.includes('darwin') ?? process.platform === 'darwin')) {
+      stageCefFramework(artifacts, buildTarget)
     }
     if (!bundle) continue
     const triple = buildTarget ?? /^host: (\S+)$/m.exec(execFileSync('rustc', ['-vV'], cargoArgs).toString())?.[1]
@@ -79,12 +81,11 @@ function prepareCompanions() {
     }
   }
   if (bundle) {
-    args.splice(
-      options.length,
-      0,
-      '--config',
-      JSON.stringify({ bundle: { externalBin: companions.map((name) => join(staged, name)) } }),
-    )
+    const config = { bundle: { externalBin: companions.map((name) => join(staged, name)) } }
+    const framework =
+      !universal && (target?.includes('darwin') ?? process.platform === 'darwin') ? cefFrameworkPath(target) : undefined
+    if (framework) config.bundle.macOS = { frameworks: [framework] }
+    args.splice(options.length, 0, '--config', JSON.stringify(config))
   }
 }
 

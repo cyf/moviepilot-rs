@@ -1,6 +1,18 @@
-import { copyFileSync, existsSync, linkSync, mkdirSync, readdirSync, renameSync, rmSync, statSync } from 'node:fs'
+import {
+  copyFileSync,
+  cpSync,
+  existsSync,
+  linkSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  statSync,
+} from 'node:fs'
 import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 
 export function setCefCachePath() {
   if (process.env.CEF_PATH) return
@@ -11,6 +23,44 @@ export function setCefCachePath() {
         ? join(homedir(), 'Library', 'Caches')
         : process.env.XDG_CACHE_HOME || join(homedir(), '.cache')
   if (cache) process.env.CEF_PATH = join(cache, 'tauri-cef')
+}
+
+// The CEF build script resolves the cached distribution as
+// <CEF_PATH>/<build metadata>/cef_<os>_<arch>; macOS keeps the framework there
+// and leaves staging to the build tooling.
+function cefBuildVersion(): string | undefined {
+  try {
+    const lock = readFileSync(fileURLToPath(new URL('../../../Cargo.lock', import.meta.url)), 'utf8')
+    const match = /\[\[package\]\]\r?\nname = "cef-dll-sys"\r?\nversion = "([^"]+)"/.exec(lock)
+    return match?.[1].split('+').at(-1)
+  } catch {
+    return undefined
+  }
+}
+
+function macOSArch(target?: string): string {
+  if (target?.includes('aarch64')) return 'arm64'
+  if (target?.includes('x86_64')) return 'x86_64'
+  return process.arch === 'arm64' ? 'arm64' : 'x86_64'
+}
+
+export function cefFrameworkPath(target?: string): string | undefined {
+  const cache = process.env.CEF_PATH
+  const version = cefBuildVersion()
+  if (!cache || !version) return undefined
+  const framework = join(cache, version, `cef_macos_${macOSArch(target)}`, 'Chromium Embedded Framework.framework')
+  return existsSync(join(framework, 'Chromium Embedded Framework')) ? framework : undefined
+}
+
+// Loaders resolve macOS CEF from <executable>/../Frameworks (or the bundle's
+// Contents/Frameworks), so stage a sibling copy for unbundled builds.
+export function stageCefFramework(artifacts: string, target?: string) {
+  const source = cefFrameworkPath(target)
+  if (!source) return
+  const destination = join(dirname(artifacts), 'Frameworks', 'Chromium Embedded Framework.framework')
+  rmSync(destination, { recursive: true, force: true })
+  mkdirSync(dirname(destination), { recursive: true })
+  cpSync(source, destination, { recursive: true, verbatimSymlinks: true })
 }
 
 export function stageCefRuntime(artifacts: string, build: string, library: string) {
