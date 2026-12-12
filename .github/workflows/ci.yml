@@ -1,9 +1,104 @@
 name: Checks
-on: [push, pull_request, workflow_dispatch]
+on:
+  push:
+    branches: [main]
+    paths-ignore: ["**.md"]
+  pull_request:
+    paths-ignore: ["**.md"]
+  workflow_dispatch:
+
+concurrency:
+  group: checks-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  CARGO_BUILD_JOBS: "2"
+
 jobs:
-  checks:
+  lint:
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Read pinned Rust toolchain
+        id: rust
+        shell: bash
+        run: echo "toolchain=$(sed -n 's/^channel = "\(.*\)"/\1/p' rust-toolchain.toml)" >> "$GITHUB_OUTPUT"
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ steps.rust.outputs.toolchain }}
+          components: rustfmt
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: package.yaml
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
+      - run: cargo fmt --all -- --check
+      - run: pnpm build
+      - run: node tools/bindings/operations.ts --check
+
+  # Generated bindings are platform independent; verify them once.
+  bindings:
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Read pinned Rust toolchain
+        id: rust
+        shell: bash
+        run: echo "toolchain=$(sed -n 's/^channel = "\(.*\)"/\1/p' rust-toolchain.toml)" >> "$GITHUB_OUTPUT"
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ steps.rust.outputs.toolchain }}
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: ${{ github.job }}
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: package.yaml
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm bindings
+      - name: Verify generated bindings
+        run: git diff --exit-code -- apps/desktop/src/shared/api/generated.ts packages/core/src/operations/catalog.json tools/bindings/serde-metadata.json
+      - run: pnpm plugins:build
+
+  # The desktop host is excluded here so CEF and tauri are only built in the
+  # native job. Its smoke tests exercise the binary this would otherwise build.
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest, ubuntu-26.04]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Read pinned Rust toolchain
+        id: rust
+        shell: bash
+        run: echo "toolchain=$(sed -n 's/^channel = "\(.*\)"/\1/p' rust-toolchain.toml)" >> "$GITHUB_OUTPUT"
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ steps.rust.outputs.toolchain }}
+          components: clippy
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: ${{ github.job }}
+      - run: cargo clippy --workspace --exclude moviepilot-desktop --all-targets -- -D warnings
+      - run: cargo test --workspace --exclude moviepilot-desktop
+
+  native:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest, ubuntu-26.04]
+    runs-on: ${{ matrix.os }}
     env:
-      CARGO_BUILD_JOBS: "2"
       LINUX_PACKAGES: >-
         build-essential
         pkg-config
@@ -47,11 +142,6 @@ jobs:
         libexpat1
         libuuid1
         fonts-liberation
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [windows-latest, macos-latest, ubuntu-26.04]
-    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
       - name: Read pinned Rust toolchain
@@ -61,8 +151,9 @@ jobs:
       - uses: dtolnay/rust-toolchain@master
         with:
           toolchain: ${{ steps.rust.outputs.toolchain }}
-          components: rustfmt, clippy
       - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: ${{ github.job }}
       # No version pin: the action reads packageManager from package.yaml so CI
       # and local installs resolve the same pnpm.
       - uses: pnpm/action-setup@v4
@@ -76,29 +167,26 @@ jobs:
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y $LINUX_PACKAGES
       - run: pnpm install --frozen-lockfile
-      - run: pnpm lint
-      - run: cargo fmt --all -- --check
-      - run: pnpm bindings
-      - name: Verify generated bindings
-        run: git diff --exit-code -- apps/desktop/src/shared/api/generated.ts packages/core/src/operations/catalog.json tools/bindings/serde-metadata.json
-      - run: node tools/bindings/operations.ts --check
-      - run: pnpm build
+      # The Tauri beforeBuildCommand builds the frontend.
       - name: Build native Tauri host without bundling
+        if: runner.os != 'macOS'
         run: pnpm tauri build --debug --no-bundle
+      # macOS CEF needs the .app bundle's Frameworks and helper apps.
+      - name: Build native Tauri host bundle
+        if: runner.os == 'macOS'
+        run: pnpm tauri build --debug --bundles app
       - name: CEF macOS startup smoke test
         if: runner.os == 'macOS'
-        run: node apps/desktop/tests/native/startup.ts
+        run: node apps/desktop/tests/native/startup.ts target/debug/bundle/macos/MoviePilot.app/Contents/MacOS target/debug/bundle/macos/MoviePilot.app/Contents/MacOS
       - name: CEF Linux startup smoke test
         if: runner.os == 'Linux'
         run: |
           sudo apt-get install -y xvfb xauth dbus-x11
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
           dbus-run-session -- xvfb-run -a node apps/desktop/tests/native/startup.ts
-      - run: cargo clippy --workspace --all-targets -- -D warnings
-      - run: cargo test --workspace
-      - run: pnpm plugins:build
-      - run: pnpm --filter @moviepilot/desktop exec playwright install --with-deps chromium
-      - run: pnpm test:ui
+      - name: Build plugin packages for the desktop smoke test
+        if: runner.os == 'Windows'
+        run: pnpm plugins:build
       - name: CEF Windows desktop smoke test
         if: runner.os == 'Windows'
         run: pnpm test:desktop
@@ -108,5 +196,52 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
-          name: test-results-${{ matrix.os }}
+          name: native-test-results-${{ matrix.os }}
+          path: apps/desktop/test-results/
+
+  ui:
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ["1/3", "2/3", "3/3"]
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: package.yaml
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @moviepilot/desktop exec playwright install --with-deps chromium
+      - run: pnpm --filter @moviepilot/desktop exec playwright test --shard=${{ matrix.shard }} --grep-invert "Fluent preview|cached appearance applies|window listeners unregister"
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: ui-test-results-${{ strategy.job-index }}
+          path: apps/desktop/test-results/
+
+  # These tests inspect dev-server module URLs, so they use the Vite dev server.
+  ui-dev:
+    runs-on: ubuntu-26.04
+    env:
+      MOVIEPILOT_UI_DEV: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: package.yaml
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @moviepilot/desktop exec playwright install --with-deps chromium
+      - run: pnpm --filter @moviepilot/desktop exec playwright test tests/ui/appearance.spec.ts tests/ui/fluent-preview.spec.ts tests/ui/window-chrome.spec.ts --grep "Fluent preview|cached appearance applies|window listeners unregister"
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: ui-dev-test-results
           path: apps/desktop/test-results/

@@ -5,7 +5,7 @@ import { fileURLToPath } from 'node:url'
 import cli from '@tauri-apps/cli'
 import { installerName } from '../../../tools/package/name.mjs'
 import { workspaceRoot } from '../../../tools/workspace/paths.mjs'
-import { cefFrameworkPath, setCefCachePath, stageCefFramework, stageCefRuntime } from './cef-runtime.ts'
+import { setCefCachePath, stageCefFramework, stageCefRuntime } from './cef-runtime.ts'
 
 // Tauri's own cargo command sets this to the same cache. Setting it first keeps the
 // CEF build script's environment identical across the companion build and the app build.
@@ -27,6 +27,27 @@ function selection() {
     process.env.CARGO_BUILD_TARGET
   const release = args[0] === 'dev' ? options.includes('--release') : !options.includes('--debug')
   return { options, target, release }
+}
+
+// Tauri applies bundle.macOS.minimumSystemVersion (10.13 by default) to its
+// cargo build. Matching it for the companion build keeps those artifacts
+// reusable instead of recompiling the dependency tree a second time.
+function applyMacOSDeploymentTarget() {
+  if (process.platform !== 'darwin' || args[0] !== 'build') return
+  let minimum = '10.13'
+  try {
+    const config = JSON.parse(
+      readFileSync(fileURLToPath(new URL('../native/tauri.conf.json', import.meta.url)), 'utf8'),
+    )
+    const macos = config.bundle?.macOS ?? config.bundle?.macos
+    if (macos && 'minimumSystemVersion' in macos) {
+      if (macos.minimumSystemVersion === null) return
+      if (macos.minimumSystemVersion !== '') minimum = String(macos.minimumSystemVersion)
+    }
+  } catch {
+    // Tauri reports invalid configuration later; the default still matches it.
+  }
+  process.env.MACOSX_DEPLOYMENT_TARGET = minimum
 }
 
 function prepareCompanions() {
@@ -54,7 +75,9 @@ function prepareCompanions() {
       stageCefRuntime(artifacts, buildArtifacts, 'libcef.dll')
     } else if (buildTarget?.includes('linux') ?? process.platform === 'linux') {
       stageCefRuntime(artifacts, buildArtifacts, 'libcef.so')
-    } else if (!universal && (buildTarget?.includes('darwin') ?? process.platform === 'darwin')) {
+    } else if (!bundle && !universal && (buildTarget?.includes('darwin') ?? process.platform === 'darwin')) {
+      // A bundled macOS app ships the framework in Contents/Frameworks; only
+      // unbundled builds need a sibling copy for the CEF loader.
       stageCefFramework(artifacts, buildTarget)
     }
     if (!bundle) continue
@@ -81,11 +104,15 @@ function prepareCompanions() {
     }
   }
   if (bundle) {
-    const config = { bundle: { externalBin: companions.map((name) => join(staged, name)) } }
-    const framework =
-      !universal && (target?.includes('darwin') ?? process.platform === 'darwin') ? cefFrameworkPath(target) : undefined
-    if (framework) config.bundle.macOS = { frameworks: [framework] }
-    args.splice(options.length, 0, '--config', JSON.stringify(config))
+    // Tauri's bundler embeds the CEF distribution and creates the macOS helper
+    // apps itself (bundle.cef.embed defaults to true); only the companion
+    // binaries need staging here.
+    args.splice(
+      options.length,
+      0,
+      '--config',
+      JSON.stringify({ bundle: { externalBin: companions.map((name) => join(staged, name)) } }),
+    )
   }
 }
 
@@ -112,6 +139,7 @@ function renameInstallers() {
 }
 
 try {
+  applyMacOSDeploymentTarget()
   if (['build', 'dev'].includes(args[0]) && !args.includes('--help') && !args.includes('-h')) prepareCompanions()
   await cli.run(args, 'pnpm tauri')
   renameInstallers()
