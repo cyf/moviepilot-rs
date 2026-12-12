@@ -26,6 +26,10 @@ export default defineConfig({
   build: {
     target: ['es2022', 'chrome105', 'safari13'],
     rolldownOptions: {
+      input: {
+        main: fileURLToPath(new URL('./index.html', import.meta.url)),
+        fluent: fileURLToPath(new URL('./fluent.html', import.meta.url)),
+      },
       output: {
         strictExecutionOrder: true,
         codeSplitting: {

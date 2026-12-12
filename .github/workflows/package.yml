@@ -86,7 +86,7 @@ jobs:
           node apps/desktop/tests/native/startup.ts target/release $payload
       - name: CEF smoke test of the macOS application bundle
         if: runner.os == 'macOS'
-        run: node apps/desktop/tests/native/startup.ts target/release target/release/bundle/macos/MoviePilot.app/Contents/MacOS
+        run: node apps/desktop/tests/native/startup.ts target/release/bundle/macos/MoviePilot.app/Contents/MacOS target/release/bundle/macos/MoviePilot.app/Contents/MacOS
       - name: CEF smoke test of the Linux Debian package payload
         if: runner.os == 'Linux'
         run: |

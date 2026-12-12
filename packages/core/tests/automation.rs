@@ -677,12 +677,14 @@ async fn library_coverage_uses_actual_files_even_before_a_reconciliation_scan() 
     engine.save_subscription(sub.clone()).unwrap();
     let video_path = library.join("A.Show.S01E01E02.1080p.WEB-DL.mkv");
     std::fs::write(&video_path, b"video").unwrap();
+    // Scans store canonical paths; insert the item the same way.
+    let canonical_video = std::fs::canonicalize(&video_path).unwrap();
     let item = LibraryItem {
         location: None,
         classification: None,
         id: "existing".into(),
         media: sub.media.clone(),
-        path: video_path.to_string_lossy().into_owned(),
+        path: canonical_video.to_string_lossy().into_owned(),
         added_at: "2026-10-20T00:00:00Z".into(),
         recognition: Some(recognize::recognize("A.Show.S01E01E02.1080p.WEB-DL")),
         availability: LibraryAvailability::Present,

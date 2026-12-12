@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { type ChildProcess, execFile, spawn } from 'node:child_process'
+import { existsSync } from 'node:fs'
 import { access, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
@@ -90,10 +91,19 @@ async function completeWorkflow(): Promise<WorkflowRun> {
   throw new Error('The fixture workflow did not complete within 15 seconds.')
 }
 
+function desktopArguments(directory: string): string[] {
+  // CEF cannot derive its framework path from an executable outside a .app
+  // bundle. Point it at the staged framework so icudtl.dat and the pak files
+  // resolve from the framework's Resources directory.
+  if (process.platform !== 'darwin') return []
+  const framework = join(directory, '..', 'Frameworks', 'Chromium Embedded Framework.framework')
+  return existsSync(framework) ? [`--framework-dir-path=${framework}`] : []
+}
+
 function startDesktop() {
   spawnError = undefined
   const desktop = join(activeDirectory, `mpg${extension}`)
-  const child = spawn(desktop, [], {
+  const child = spawn(desktop, desktopArguments(activeDirectory), {
     env: {
       ...process.env,
       MOVIEPILOT_TEST_DATA_DIR: tempRoot,
