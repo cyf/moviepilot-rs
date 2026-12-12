@@ -35,7 +35,7 @@ pub(super) async fn handle_openapi(
     (
         StatusCode::OK,
         [("Content-Type", "application/yaml; charset=utf-8")],
-        include_str!("../../../../docs/api/openapi.yaml"),
+        include_str!("../../assets/openapi.yaml"),
     )
         .into_response()
 }

@@ -1,0 +1,6 @@
+# The command dispatcher's debug-build stack frame is larger than the 2 MiB
+# default thread stack on some targets (notably aarch64). Production runtimes
+# already request 4 MiB explicitly; give cargo-run tests and binaries the same
+# stack so debug builds do not overflow while polling the dispatcher.
+[env]
+RUST_MIN_STACK = "4194304"

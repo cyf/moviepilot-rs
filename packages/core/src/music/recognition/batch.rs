@@ -266,13 +266,17 @@ fn image_bindings(
     }))
 }
 
-fn current_run(db: &crate::db::Database, saved: &SavedRun) -> Result<MusicBatchRecognitionRun> {
+fn current_run(
+    db: &crate::db::Database,
+    snapshot: &fjall::Snapshot,
+    saved: &SavedRun,
+) -> Result<MusicBatchRecognitionRun> {
     if saved.version != 1 {
         return Err(failure("music_library_version"));
     }
     let mut run = saved.run.clone();
     run.job = db
-        .get("jobs", &run.id)?
+        .get_at(snapshot, "jobs", &run.id)?
         .ok_or_else(|| failure("music_batch_changed"))?;
     // Database recovery terminates jobs before any UI can observe this record.
     // Never revive candidates or replay an automatic application after restart.
@@ -302,16 +306,18 @@ fn current_run(db: &crate::db::Database, saved: &SavedRun) -> Result<MusicBatchR
 impl Engine {
     pub fn music_batch_recognition(&self, run_id: &str) -> Result<MusicBatchRecognitionRun> {
         let run_id = super::super::id(run_id)?;
+        let snapshot = self.db.read_tx();
         let saved: SavedRun = self
             .db
-            .get(RUNS, &run_id)?
+            .get_at(&snapshot, RUNS, &run_id)?
             .ok_or_else(|| failure("music_batch_changed"))?;
-        current_run(&self.db, &saved)
+        current_run(&self.db, &snapshot, &saved)
     }
 
     pub fn music_batch_recognitions(&self, page: u32) -> Result<MusicBatchRecognitionPage> {
         let page = super::super::page(page)?;
-        let mut runs: Vec<SavedRun> = self.db.list(RUNS)?;
+        let snapshot = self.db.read_tx();
+        let mut runs: Vec<SavedRun> = self.db.list_at(&snapshot, RUNS)?;
         runs.sort_by(|a, b| {
             b.run
                 .job
@@ -325,7 +331,7 @@ impl Engine {
             .into_iter()
             .skip(start)
             .take(PAGE_SIZE as usize)
-            .map(|saved| current_run(&self.db, &saved))
+            .map(|saved| current_run(&self.db, &snapshot, &saved))
             .collect::<Result<Vec<_>>>()?;
         Ok(MusicBatchRecognitionPage {
             items,

@@ -17,9 +17,6 @@ FROM debian:bookworm-slim
 RUN apt-get update \
  && apt-get install -y --no-install-recommends \
       ca-certificates \
-      dbus-bin \
-      dbus-daemon \
-      gnome-keyring \
       tini \
       tzdata \
  && rm -rf /var/lib/apt/lists/*

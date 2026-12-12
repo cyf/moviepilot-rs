@@ -1238,7 +1238,7 @@ const App = component<{ initialSettings?: Settings }>((scope, props) => {
       metadata: manualDownload.value
         ? []
         : [release.indexer, formatSize(release.size), `${release.seeders} ${t('seeders')}`],
-      subtitles: release.attributes.tracker_subtitles === true,
+      subtitles: release.attributes?.tracker_subtitles === true,
     }
   })
   async function reviewDownloadLink() {

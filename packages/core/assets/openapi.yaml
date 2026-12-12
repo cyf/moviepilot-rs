@@ -1,0 +1,280 @@
+openapi: 3.1.0
+info:
+  title: MoviePilot Server API
+  version: 0.1.0
+  description: >-
+    Authenticated interface for the MoviePilot Rust server over HTTP/1.1 and
+    multiplexed HTTP/2. The server accepts cleartext HTTP/2 with prior knowledge.
+    A reverse proxy can terminate TLS. The typed operation catalog at
+    /api/v1/operations is authoritative for operation names, request schemas,
+    result schemas, and interface permissions.
+servers:
+  - url: /
+security:
+  - bearerAuth: []
+paths:
+  /api/v1/status:
+    get:
+      operationId: getServerStatus
+      responses:
+        "200":
+          description: Server status
+          content:
+            application/json: { schema: { $ref: "#/components/schemas/Envelope" } }
+  /api/v1/openapi.yaml:
+    get:
+      operationId: getOpenApiContract
+      description: Return this authenticated OpenAPI 3.1 contract.
+      responses:
+        "200":
+          description: OpenAPI contract
+          content:
+            application/yaml:
+              schema: { type: string }
+        "401": { description: Missing or invalid bearer token }
+  /api/v1/operations:
+    get:
+      operationId: listOperations
+      responses:
+        "200":
+          description: Authoritative typed operation catalog
+          content:
+            application/json: { schema: { $ref: "#/components/schemas/Envelope" } }
+  /api/v1:
+    post:
+      operationId: executeOperation
+      description: Execute one operation through the shared Rust command dispatcher. The request type and args fields must match an entry returned by /api/v1/operations.
+      requestBody:
+        required: true
+        content:
+          application/json: { schema: { $ref: "#/components/schemas/CommandRequest" } }
+      responses:
+        "200":
+          description: Operation result or structured application error
+          content:
+            application/json: { schema: { $ref: "#/components/schemas/Envelope" } }
+        "401": { description: Missing or invalid bearer token }
+        "413": { description: Request exceeds the server input limit }
+        "429": { description: Server request concurrency limit reached }
+  /api/v1/events:
+    post:
+      operationId: pollEvents
+      description: Poll server events with a cursor.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                cursor: { type: [string, "null"], maxLength: 128 }
+                wait_seconds: { type: integer, minimum: 0, maximum: 25, default: 0 }
+      responses:
+        "200":
+          description: Event page
+          content:
+            application/json: { schema: { $ref: "#/components/schemas/Envelope" } }
+        "401": { description: Missing or invalid bearer token }
+  /api/v1/download/{hash}/files:
+    parameters:
+      - name: hash
+        in: path
+        required: true
+        schema: { type: string, pattern: "^(?:[A-Fa-f0-9]{40}|[A-Fa-f0-9]{64})$" }
+      - name: downloader_id
+        in: query
+        schema: { type: string }
+        description: Downloader connection ID. Omit to use the default.
+    get:
+      operationId: getTorrentFiles
+      responses:
+        "200": { $ref: "#/components/responses/TorrentFiles" }
+        "401": { description: Missing or invalid bearer token }
+        "403": { description: Invalid Host or Origin header }
+        "422": { description: Invalid torrent hash }
+        "429": { description: Server request concurrency limit reached }
+        "502": { description: The downloader could not return the file list }
+        "503": { description: The remote server is unavailable }
+    put:
+      operationId: setTorrentFiles
+      description: Set the wanted file indexes and verify the resulting selection with the downloader.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [revision, wanted, confirmed]
+              properties:
+                revision:
+                  type: string
+                  pattern: "^[A-Fa-f0-9]{64}$"
+                  description: File-list revision returned by GET for this torrent and downloader.
+                wanted:
+                  type: array
+                  minItems: 1
+                  maxItems: 10000
+                  items: { type: integer, minimum: 0, maximum: 4294967295 }
+                confirmed: { const: true }
+      responses:
+        "200": { $ref: "#/components/responses/TorrentFiles" }
+        "401": { description: Missing or invalid bearer token }
+        "403": { description: Invalid Host or Origin header }
+        "408": { description: Request body read timed out }
+        "409": { description: "File selection changed, is unconfirmed, or another operation is running" }
+        "413": { description: Request body exceeds 128 KiB }
+        "415": { description: Expected application/json }
+        "422": { description: Invalid or unconfirmed file selection }
+        "429": { description: Server request concurrency limit reached }
+        "502": { description: The downloader could not return the file list }
+        "503": { description: The remote server is unavailable }
+  /api/v1/mediaserver/exists_remote:
+    post:
+      operationId: listExistingServerEpisodes
+      requestBody:
+        $ref: "#/components/requestBodies/MediaCoverage"
+      responses:
+        "200":
+          description: Available episode numbers keyed by season in the selected order.
+          content:
+            application/json: { schema: { $ref: "#/components/schemas/EpisodesBySeason" } }
+        "401": { description: Missing or invalid bearer token }
+        "422": { description: "Invalid media identity, season or episode group" }
+        "503": { description: A configured server inventory needs synchronization }
+  /api/v1/mediaserver/notexists:
+    post:
+      operationId: listMissingServerMedia
+      parameters:
+        - { name: page, in: query, schema: { type: integer, minimum: 1, default: 1 } }
+        - { name: count, in: query, schema: { type: integer, minimum: 1, maximum: 200, default: 200 } }
+      requestBody:
+        $ref: "#/components/requestBodies/MediaCoverage"
+      responses:
+        "200":
+          description: Missing titles or episode ranges in the selected order.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/MissingServerMedia" }
+        "401": { description: Missing or invalid bearer token }
+        "422": { description: "Invalid media identity, season or episode group" }
+        "503": { description: A configured server inventory needs synchronization }
+  /mcp:
+    post:
+      operationId: mcpMessage
+      description: MCP Streamable HTTP endpoint backed by the same server operations and authorization.
+      requestBody:
+        required: true
+        content:
+          application/json: { schema: { type: object } }
+      responses:
+        "200": { description: MCP JSON-RPC response }
+        "202": { description: MCP notification accepted }
+        "401": { description: Missing or invalid bearer token }
+  /api/v1/mcp:
+    post:
+      operationId: mcpMessageV1
+      description: Versioned MCP Streamable HTTP endpoint backed by the same server operations and authorization.
+      requestBody:
+        required: true
+        content:
+          application/json: { schema: { type: object } }
+      responses:
+        "200": { description: MCP JSON-RPC response }
+        "202": { description: MCP notification accepted }
+        "401": { description: Missing or invalid bearer token }
+components:
+  responses:
+    TorrentFiles:
+      description: Torrent files and the current selection revision.
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [ok, data]
+            properties:
+              ok: { const: true }
+              data: { $ref: "#/components/schemas/TorrentFiles" }
+  securitySchemes:
+    bearerAuth: { type: http, scheme: bearer, bearerFormat: MoviePilotToken }
+  requestBodies:
+    MediaCoverage:
+      required: true
+      content:
+        application/json: { schema: { $ref: "#/components/schemas/MediaCoverageQuery" } }
+  schemas:
+    TorrentFiles:
+      type: object
+      required: [hash, revision, files, read_at]
+      properties:
+        hash: { type: string }
+        revision: { type: string }
+        read_at: { type: string, format: date-time }
+        files:
+          type: array
+          items:
+            type: object
+            required: [index, name, size, priority]
+            properties:
+              index: { type: integer, minimum: 0 }
+              name: { type: string }
+              size: { type: integer, minimum: 0, description: Bytes }
+              priority: { type: integer, minimum: 0, description: Zero means the file is skipped. }
+              progress_percent: { type: integer, minimum: 0, maximum: 100 }
+    MediaCoverageQuery:
+      type: object
+      anyOf:
+        - required: [media_id]
+        - required: [tmdb_id]
+      properties:
+        media_id: { type: [integer, string], description: TMDB or MusicBrainz ID }
+        tmdb_id: { type: integer, minimum: 1 }
+        media_source: { type: string, description: Metadata provider }
+        type: { type: string, description: Movie, TV or music }
+        music_type: { enum: [album, recording, track] }
+        season: { type: integer, minimum: 0, maximum: 99 }
+        episode_group:
+          type: string
+          pattern: "^[A-Za-z0-9_-]{1,128}$"
+          description: TMDB episode-group ID for TV coverage.
+        seasons: { $ref: "#/components/schemas/EpisodesBySeason" }
+    EpisodesBySeason:
+      type: object
+      additionalProperties:
+        type: array
+        items: { type: integer }
+    MissingServerMedia:
+      type: object
+      required: [season, episodes, total_episode, start_episode, require_complete_coverage]
+      properties:
+        season: { type: [integer, "null"] }
+        episodes:
+          type: array
+          items: { type: integer }
+        total_episode: { type: integer }
+        start_episode: { type: integer }
+        require_complete_coverage: { type: boolean }
+    Envelope:
+      type: object
+      required: [ok]
+      properties:
+        ok: { type: boolean }
+        data: {}
+        error: { $ref: "#/components/schemas/Error" }
+    Error:
+      type: object
+      required: [code, message, retryable]
+      properties:
+        code: { type: string }
+        message: { type: string }
+        retryable: { type: boolean }
+    CommandRequest:
+      type: object
+      additionalProperties: false
+      required: [type]
+      properties:
+        type: { type: string, description: Operation name from /api/v1/operations }
+        args: { type: object, additionalProperties: true }

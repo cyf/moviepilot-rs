@@ -36,11 +36,11 @@ use std::path::{Path, PathBuf};
 
 /// Windows service name. The service control manager automatically creates the
 /// matching virtual service account when the service is registered.
-pub const WINDOWS_SERVICE_NAME: &str = "MoviePilot";
+pub const WINDOWS_SERVICE_NAME: &str = "moviepilot";
 /// Windows service display name shown by `services.msc`.
 pub const WINDOWS_DISPLAY_NAME: &str = "MoviePilot Daemon";
 /// Virtual service account used by the Windows boot service.
-pub const WINDOWS_SERVICE_ACCOUNT: &str = "NT SERVICE\\MoviePilot";
+pub const WINDOWS_SERVICE_ACCOUNT: &str = "NT SERVICE\\moviepilot";
 /// Linux unit and init-script name. The dedicated system account and its
 /// group are provisioned by the administrator, not by this module.
 pub const LINUX_SERVICE_NAME: &str = "moviepilot";
@@ -48,6 +48,8 @@ pub const LINUX_SERVICE_NAME: &str = "moviepilot";
 pub const LINUX_USER: &str = "moviepilot";
 /// Dedicated Linux service group.
 pub const LINUX_GROUP: &str = "moviepilot";
+/// macOS LaunchDaemon label shared by install, status and removal.
+pub const MACOS_SERVICE_NAME: &str = "rs.moviepilot";
 /// Dedicated macOS daemon account referenced by the LaunchDaemon plist.
 pub const MACOS_USER: &str = "_moviepilot";
 /// Dedicated macOS daemon group.

@@ -8,7 +8,7 @@ MoviePilot 是运行在本机的电影、剧集和音乐应用。它发现作品
 
 ## 运行
 
-安装 Node.js 24、pnpm 和稳定版 Rust 工具链。桌面应用使用 Chromium Embedded Framework (CEF) 渲染，不需要系统 WebView。Windows 需要 MSVC C++ 生成工具。macOS 需要 Xcode Command Line Tools。Linux 需要 GTK 4、AppIndicator、librsvg、OpenSSL、D-Bus 和 CEF 运行库；具体 apt 包见 `.github/workflows/ci.yml`。保存凭据还需要 Secret Service，例如 GNOME Keyring。
+安装 Node.js 26、pnpm 和稳定版 Rust 工具链。桌面应用使用 Chromium Embedded Framework (CEF) 渲染，不需要系统 WebView。Windows 需要 MSVC C++ 生成工具。macOS 需要 Xcode Command Line Tools。Linux 需要 GTK 4、AppIndicator、librsvg、OpenSSL、D-Bus 和 CEF 运行库；具体 apt 包见 `.github/workflows/ci.yml`。无头服务把凭据保存在配置目录内的加密文件中，不需要 Secret Service。桌面客户端可以选择使用 Secret Service（例如 GNOME Keyring）保存它自己的远程服务器令牌。
 
 ```sh
 pnpm install
@@ -30,11 +30,10 @@ docker run -d --name moviepilot \
   -p 33261:33261 \
   -v moviepilot:/data \
   -e TZ=UTC \
-  -e MOVIEPILOT_KEYRING_PASSWORD=change-this-password \
   ghcr.io/<owner>/<repository>:latest
 ```
 
-配置目录位于 `/data`。命名卷会继承镜像中 `1000:1000` 的属主；使用绑定挂载时，请让 UID 1000 可写。下载目录和媒体库目录需要挂载到容器内的固定路径，并在设置中使用这些容器路径。`MOVIEPILOT_KEYRING_PASSWORD` 用于解锁容器内的凭据存储，重启时必须保持不变；未设置时凭据库使用空密码。
+配置目录位于 `/data`。命名卷会继承镜像中 `1000:1000` 的属主；使用绑定挂载时，请让 UID 1000 可写。下载目录和媒体库目录需要挂载到容器内的固定路径，并在设置中使用这些容器路径。后台服务把凭据保存在配置目录内的加密存储中，因此容器不需要 D-Bus 或密钥环守护进程。
 
 在运行中的容器内执行 `mpc`：
 

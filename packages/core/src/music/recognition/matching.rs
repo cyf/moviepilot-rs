@@ -366,13 +366,9 @@ fn roles_match(file: &MusicLibraryFile, track: &MusicTrack) -> bool {
         .unwrap_or_default();
     let mut performances = track_artists(track);
     performances.extend(actual);
-    if !observed
+    observed
         .iter()
         .all(|name| artist_matches(name, &performances))
-    {
-        return false;
-    }
-    true
 }
 
 fn duration(file: &MusicLibraryFile) -> Option<f64> {

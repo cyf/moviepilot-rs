@@ -280,6 +280,38 @@ impl Database {
         }
     }
 
+    pub(crate) fn get_at<T: DeserializeOwned>(
+        &self,
+        snapshot: &fjall::Snapshot,
+        collection: &str,
+        id: &str,
+    ) -> Result<Option<T>> {
+        let space = self.inner.spaces.for_collection(collection);
+        match snapshot
+            .get(space, keys::doc(collection, id))
+            .map_err(errmap::map_err)?
+        {
+            Some(bytes) => Ok(Some(codec::decode(&bytes)?)),
+            None => Ok(None),
+        }
+    }
+
+    pub(crate) fn list_at<T: DeserializeOwned>(
+        &self,
+        snapshot: &fjall::Snapshot,
+        collection: &str,
+    ) -> Result<Vec<T>> {
+        let space = self.inner.spaces.for_collection(collection);
+        let prefix = keys::doc_prefix(collection);
+        let mut values = Vec::new();
+        for item in snapshot.prefix(space, &prefix) {
+            let (_, value) = item.into_inner().map_err(errmap::map_err)?;
+            values.push(codec::decode(&value)?);
+        }
+        values.reverse();
+        Ok(values)
+    }
+
     pub fn list<T: DeserializeOwned>(&self, collection: &str) -> Result<Vec<T>> {
         let space = self.inner.spaces.for_collection(collection);
         let prefix = keys::doc_prefix(collection);
@@ -837,6 +869,7 @@ impl Database {
         Ok(())
     }
 
+    #[allow(clippy::type_complexity)]
     pub(crate) fn next_workflow_event(
         &self,
         cursor: u32,

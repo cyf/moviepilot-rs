@@ -41,11 +41,14 @@ pub(super) fn launch_daemon(spec: &ServiceSpec) -> Result<LaunchDaemonPlist> {
     };
     let contents = format!(
         "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n<plist version=\"1.0\">\n<dict>\n    <key>Label</key>\n    <string>{}</string>\n    <key>ProgramArguments</key>\n    <array>\n{}\n    </array>\n    <key>RunAtLoad</key>\n    <true/>\n    <key>KeepAlive</key>\n    <dict>\n        <key>SuccessfulExit</key>\n        <false/>\n    </dict>\n    <key>UserName</key>\n    <string>{MACOS_USER}</string>\n    <key>GroupName</key>\n    <string>{MACOS_GROUP}</string>\n    <key>StandardOutPath</key>\n    <string>{}</string>\n    <key>StandardErrorPath</key>\n    <string>{}</string>\n    <key>ProcessType</key>\n    <string>Background</string>{}\n</dict>\n</plist>\n",
-        crate::APPLICATION_ID, program_arguments, xml_escape(&stdout_path), xml_escape(&stderr_path), nice
+        super::MACOS_SERVICE_NAME, program_arguments, xml_escape(&stdout_path), xml_escape(&stderr_path), nice
     );
     Ok(LaunchDaemonPlist {
-        label: crate::APPLICATION_ID,
-        path: format!("{LAUNCH_DAEMON_DIRECTORY}/{}.plist", crate::APPLICATION_ID),
+        label: super::MACOS_SERVICE_NAME,
+        path: format!(
+            "{LAUNCH_DAEMON_DIRECTORY}/{}.plist",
+            super::MACOS_SERVICE_NAME
+        ),
         user: MACOS_USER,
         group: MACOS_GROUP,
         profile,
@@ -113,7 +116,7 @@ pub(super) fn install_launch_daemon(plist: &LaunchDaemonPlist) -> Result<()> {
         target
             .file_name()
             .and_then(|name| name.to_str())
-            .unwrap_or("moviepilot.plist"),
+            .unwrap_or("rs.moviepilot.plist"),
         std::process::id(),
         uuid::Uuid::new_v4().simple()
     ));
@@ -164,7 +167,7 @@ pub(super) fn install_launch_daemon(_plist: &LaunchDaemonPlist) -> Result<()> {
 
 #[cfg(target_os = "macos")]
 pub(super) fn uninstall_launch_daemon() -> Result<()> {
-    let label = crate::APPLICATION_ID;
+    let label = super::MACOS_SERVICE_NAME;
     let path = format!("{LAUNCH_DAEMON_DIRECTORY}/{label}.plist");
     let target = format!("system/{label}");
     super::execute_optional("launchctl", &["bootout", target.as_str()]);
@@ -232,7 +235,7 @@ pub(super) fn launch_daemon_status() -> ServiceStatus {
     if super::detect_platform() != super::Platform::MacOS {
         return ServiceStatus::Unsupported;
     }
-    let label = crate::APPLICATION_ID;
+    let label = super::MACOS_SERVICE_NAME;
     let path = format!("{LAUNCH_DAEMON_DIRECTORY}/{label}.plist");
     let target = format!("system/{label}");
     let plist_exists = Path::new(&path).is_file();

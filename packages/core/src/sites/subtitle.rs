@@ -198,10 +198,8 @@ impl DirectSite {
                 });
                 extended.or_else(|| {
                     parameters
-                        .filter_map(|(key, value)| {
-                            key.eq_ignore_ascii_case("filename")
-                                .then(|| value.trim_matches('"').to_owned())
-                        })
+                        .filter(|&(key, _)| key.eq_ignore_ascii_case("filename"))
+                        .map(|(_, value)| value.trim_matches('"').to_owned())
                         .next()
                 })
             })

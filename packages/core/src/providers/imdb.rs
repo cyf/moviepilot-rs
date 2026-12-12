@@ -656,143 +656,18 @@ impl MetadataProvider for Imdb {
         if id == 0 || season > 999 {
             return Err(request("Select an IMDb title and a season number."));
         }
-        self.load_season(id, season).await
+        Err(AppError::new(
+            "metadata_unsupported",
+            "IMDb does not provide season listings. Select TMDB or TheTVDB for TV episodes.",
+        ))
     }
 }
-
-const EPISODES_QUERY: &str = r#"
-query TitleEpisodes($titles: [ID!]!, $first: Int!, $after: ID) {
-  titles(ids: $titles) {
-    id
-    episodes {
-      episodes(first: $first, after: $after) {
-        edges { node {
-          id
-          titleText { text }
-          primaryImage { url }
-          series { episodeNumber { episodeNumber seasonNumber } }
-          runtime { seconds }
-          plot { plotText { plainText } }
-          ratingsSummary { aggregateRating }
-          releaseDate { day month year }
-        } }
-        pageInfo { hasNextPage endCursor }
-      }
-    }
-  }
-}
-"#;
 
 fn episode_number(value: &Value) -> Option<u32> {
     value
         .as_u64()
         .and_then(|value| u32::try_from(value).ok())
         .or_else(|| value.as_str()?.parse().ok())
-}
-
-impl Imdb {
-    async fn load_season(&self, id: u32, season: u32) -> Result<SeasonMetadata> {
-        let title_id = canonical(id);
-        let mut cursor: Option<String> = None;
-        let mut seen = std::collections::HashSet::new();
-        let mut episodes = std::collections::BTreeMap::new();
-        for _ in 0..50 {
-            let data = graphql(
-                &self.client,
-                &self.graphql,
-                EPISODES_QUERY,
-                json!({"titles": [&title_id], "first": 100, "after": cursor}),
-            )
-            .await?;
-            let title = &data["data"]["titles"][0];
-            if title["id"].as_str() != Some(title_id.as_str()) {
-                return Err(invalid("IMDb returned episodes for a different title."));
-            }
-            let connection = &title["episodes"]["episodes"];
-            let rows = connection["edges"]
-                .as_array()
-                .filter(|rows| rows.len() <= 100)
-                .ok_or_else(|| invalid("IMDb returned invalid episode results."))?;
-            for row in rows {
-                let node = &row["node"];
-                let numbers = &node["series"]["episodeNumber"];
-                if episode_number(&numbers["seasonNumber"]) != Some(season) {
-                    continue;
-                }
-                let Some(episode) = episode_number(&numbers["episodeNumber"]) else {
-                    continue;
-                };
-                let Some(episode_id) = node["id"]
-                    .as_str()
-                    .and_then(|value| imdb_number(value).ok())
-                else {
-                    continue;
-                };
-                let date = &node["releaseDate"];
-                let air_date = episode_number(&date["year"])
-                    .zip(episode_number(&date["month"]))
-                    .zip(episode_number(&date["day"]))
-                    .and_then(|((year, month), day)| {
-                        chrono::NaiveDate::from_ymd_opt(year as i32, month, day)
-                    })
-                    .map(|value| value.to_string())
-                    .unwrap_or_default();
-                episodes.entry(episode).or_insert(EpisodeMetadata {
-                    id: episode_id,
-                    season,
-                    episode,
-                    title: plain_text(
-                        node["titleText"]["text"].as_str().unwrap_or_default(),
-                        500,
-                        "Invalid IMDb episode title.",
-                    )?,
-                    overview: plain_text(
-                        node["plot"]["plotText"]["plainText"]
-                            .as_str()
-                            .unwrap_or_default(),
-                        20_000,
-                        "Invalid IMDb episode plot.",
-                    )?,
-                    air_date,
-                    runtime_minutes: runtime_minutes(node)?,
-                    rating: rating_number(node.pointer("/ratingsSummary/aggregateRating"))?,
-                    still: image(node["primaryImage"]["url"].as_str())?,
-                    directors: vec![],
-                    writers: vec![],
-                    cast: vec![],
-                });
-            }
-            if connection["pageInfo"]["hasNextPage"] == false {
-                let episodes: Vec<_> = episodes.into_values().collect();
-                let air_date = episodes
-                    .iter()
-                    .find(|episode| !episode.air_date.is_empty())
-                    .map(|episode| episode.air_date.clone())
-                    .unwrap_or_default();
-                return Ok(SeasonMetadata {
-                    id,
-                    season,
-                    title: String::new(),
-                    overview: String::new(),
-                    air_date,
-                    poster: None,
-                    episodes,
-                });
-            }
-            cursor = connection["pageInfo"]["endCursor"]
-                .as_str()
-                .filter(|value| {
-                    !value.is_empty() && value.len() <= 1024 && seen.insert((*value).to_owned())
-                })
-                .map(str::to_owned);
-            if cursor.is_none() {
-                return Err(invalid("IMDb returned an invalid episode cursor."));
-            }
-        }
-        Err(invalid(
-            "IMDb episode results exceed the supported page limit.",
-        ))
-    }
 }
 
 fn parse_title_kind(record: &TitleRecord, kind: &str) -> Result<()> {

@@ -805,7 +805,7 @@ impl Engine {
             updated.truncated = false;
             new_keys.push(super::key(&updated));
             if current.credential_saved {
-                old_keys.push(super::key(&current));
+                old_keys.push(super::key(current));
             }
             updates.push((updated, &target.cookie));
         }

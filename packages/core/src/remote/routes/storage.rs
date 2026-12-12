@@ -191,7 +191,7 @@ pub(super) fn configured_directories(
     let mut rows = if kind == "library" || storage == "remote" {
         Vec::new()
     } else {
-        super::download_paths(&engine)?
+        super::download_paths(engine)?
     };
     if kind != "download" && storage != "remote" {
         let settings = engine.settings()?;

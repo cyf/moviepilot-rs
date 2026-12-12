@@ -8,7 +8,7 @@ Closing the window leaves MoviePilot in the tray. **Quit desktop** closes the wi
 
 ## Run
 
-Install Node.js 24, pnpm, and a stable Rust toolchain. The desktop host uses Chromium Embedded Framework (CEF), so no system WebView is required. Windows needs the MSVC C++ build tools. macOS needs Xcode Command Line Tools. Linux needs GTK 4, AppIndicator, librsvg, OpenSSL, D-Bus, and CEF runtime libraries; `.github/workflows/ci.yml` lists the tested apt packages. Saving credentials also needs a Secret Service such as GNOME Keyring.
+Install Node.js 26, pnpm, and a stable Rust toolchain. The desktop host uses Chromium Embedded Framework (CEF), so no system WebView is required. Windows needs the MSVC C++ build tools. macOS needs Xcode Command Line Tools. Linux needs GTK 4, AppIndicator, librsvg, OpenSSL, D-Bus, and CEF runtime libraries; `.github/workflows/ci.yml` lists the tested apt packages. The headless daemon stores credentials in an encrypted file under its profile and needs no Secret Service. The desktop client may use one, such as GNOME Keyring, for its own remote-server token.
 
 ```sh
 pnpm install
@@ -30,11 +30,10 @@ docker run -d --name moviepilot \
   -p 33261:33261 \
   -v moviepilot:/data \
   -e TZ=UTC \
-  -e MOVIEPILOT_KEYRING_PASSWORD=change-this-password \
   ghcr.io/<owner>/<repository>:latest
 ```
 
-The profile lives in `/data`. A named volume inherits the image's `1000:1000` ownership; for a bind mount, make it writable by UID 1000. Mount download and library directories at stable paths inside the container and configure those container paths in Settings. `MOVIEPILOT_KEYRING_PASSWORD` unlocks the container's credential store and must stay the same across restarts; without it, the keyring uses an empty password.
+The profile lives in `/data`. A named volume inherits the image's `1000:1000` ownership; for a bind mount, make it writable by UID 1000. Mount download and library directories at stable paths inside the container and configure those container paths in Settings. The daemon keeps credentials in the encrypted profile store, so the container needs neither D-Bus nor a keyring daemon.
 
 Run `mpc` inside the running container:
 

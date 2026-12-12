@@ -1,4 +1,5 @@
 import { readFile } from 'node:fs/promises'
+import { join } from 'node:path'
 import { expect, type Page, test } from '@playwright/test'
 import { en, zhHans } from '@/shared/i18n'
 import type { FixtureCommand } from './fixtures'
@@ -611,8 +612,9 @@ test('window listeners unregister when the application unmounts', async ({ page 
 })
 
 test('desktop configuration uses one undecorated window with scoped control permissions', async () => {
-  const config = JSON.parse(await readFile(new URL('../../native/tauri.conf.json', import.meta.url), 'utf8'))
-  const capability = JSON.parse(await readFile(new URL('../../native/capabilities/main.json', import.meta.url), 'utf8'))
+  const native = join(__dirname, '../../native')
+  const config = JSON.parse(await readFile(join(native, 'tauri.conf.json'), 'utf8'))
+  const capability = JSON.parse(await readFile(join(native, 'capabilities/main.json'), 'utf8'))
   expect(config.app.windows).toHaveLength(1)
   expect(config.app.windows[0]).toMatchObject({ label: 'main', decorations: false })
   expect(capability.windows).toEqual(['main'])

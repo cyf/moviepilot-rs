@@ -332,11 +332,11 @@ impl Engine {
         }
         let common_id = |get_id: fn(&ValidatedMusicSource) -> &String| {
             let first = get_id(&sources[0]);
-            sources
-                .iter()
-                .all(|source| get_id(source) == first)
-                .then(|| first.clone())
-                .unwrap_or_default()
+            if sources.iter().all(|source| get_id(source) == first) {
+                first.clone()
+            } else {
+                String::new()
+            }
         };
         let mut entries = Vec::new();
         let mut warnings = vec![MusicOrganizationWarning { code: MusicOrganizationWarningCode::PartialSelection, path: None, message: "Only these selected physical files are organized; this review makes no complete-album claim.".into() }];

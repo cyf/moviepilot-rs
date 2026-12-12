@@ -208,12 +208,23 @@ pub(super) fn copy_bytes(source: &Path, dest: &mut File, at: Instant) -> Result<
     dest.sync_all().map_err(|_| error("restore_files"))
 }
 
+fn create_private_dir(path: &Path) -> Result<()> {
+    let mut builder = fs::DirBuilder::new();
+    builder.recursive(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::DirBuilderExt;
+        builder.mode(0o700);
+    }
+    builder.create(path).map_err(|_| error("restore_files"))
+}
+
 pub(super) fn copy_tree(source: &Path, dest: &Path, at: Instant) -> Result<()> {
     plain_dir(source)?.ok_or_else(|| error("restore_files"))?;
     if dest.exists() {
         fs::remove_dir_all(dest).map_err(|_| error("restore_files"))?;
     }
-    fs::create_dir_all(dest).map_err(|_| error("restore_files"))?;
+    create_private_dir(dest)?;
     let mut stack = vec![source.to_path_buf()];
     while let Some(dir) = stack.pop() {
         check(at)?;
@@ -225,11 +236,11 @@ pub(super) fn copy_tree(source: &Path, dest: &Path, at: Instant) -> Result<()> {
                 .map_err(|_| error("restore_files"))?;
             let target = dest.join(relative);
             if path.is_dir() {
-                fs::create_dir_all(&target).map_err(|_| error("restore_files"))?;
+                create_private_dir(&target)?;
                 stack.push(path);
             } else {
                 if let Some(parent) = target.parent() {
-                    fs::create_dir_all(parent).map_err(|_| error("restore_files"))?;
+                    create_private_dir(parent)?;
                 }
                 let mut options = OpenOptions::new();
                 options.write(true).create_new(true);

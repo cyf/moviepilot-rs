@@ -5,7 +5,7 @@ use crate::{
     models::*,
     organize, plugins,
     providers::*,
-    vault::{SystemVault, Vault},
+    vault::{ProfileVault, Vault},
     AppError, Result,
 };
 use futures_util::{stream, StreamExt};
@@ -259,7 +259,7 @@ pub(crate) struct PluginSessionCall<'a> {
 
 impl Engine {
     pub fn open(root: &Path) -> Result<Arc<Self>> {
-        Self::with_vault(root, Arc::new(SystemVault))
+        Self::with_vault(root, Arc::new(ProfileVault::new(root)))
     }
     pub fn with_vault(root: &Path, vault: Arc<dyn Vault>) -> Result<Arc<Self>> {
         std::fs::create_dir_all(root)?;

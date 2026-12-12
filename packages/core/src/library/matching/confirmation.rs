@@ -81,7 +81,7 @@ impl Engine {
             completed_at: now(),
         };
         for (index, selection) in selections.iter().enumerate() {
-            cancel(&flag)?;
+            cancel(flag)?;
             let accepted = saved
                 .accepted
                 .get(&selection.file_id)
@@ -108,7 +108,7 @@ impl Engine {
                     value.clone()
                 } else {
                     let mut media = cancellable(
-                        &flag,
+                        flag,
                         provider.details(selection.media_id, &entry.kind, &saved.plan.language),
                     )
                     .await?;
@@ -122,9 +122,9 @@ impl Engine {
                         media.facts.tvdb_id = Some(tvdb);
                     }
                     let (mut media, classification) =
-                        cancellable(&flag, self.classify_media(&media, &policy, None)).await?;
+                        cancellable(flag, self.classify_media(&media, &policy, None)).await?;
                     media.episode_group = group;
-                    let media = cancellable(&flag, self.pin_episode_order(&media)).await?;
+                    let media = cancellable(flag, self.pin_episode_order(&media)).await?;
                     let value = (media, classification);
                     metadata.insert(key, value.clone());
                     value
@@ -196,7 +196,7 @@ impl Engine {
             self.db.put("jobs", &job.id, job)?;
             self.emit("jobs", &job.title);
         }
-        cancel(&flag)?;
+        cancel(flag)?;
         let engine = self.clone();
         let flag = flag.clone();
         let job_id = job.id.clone();

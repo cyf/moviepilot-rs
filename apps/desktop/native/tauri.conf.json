@@ -5,9 +5,9 @@
   "version": "0.1.0",
   "identifier": "org.moviepilot.desktop",
   "build": {
-    "beforeDevCommand": "pnpm --dir .. dev",
+    "beforeDevCommand": "pnpm --filter @moviepilot/desktop dev",
     "devUrl": "http://127.0.0.1:1420",
-    "beforeBuildCommand": "pnpm --dir .. build",
+    "beforeBuildCommand": "pnpm --filter @moviepilot/desktop build",
     "frontendDist": "../dist"
   },
   "app": {

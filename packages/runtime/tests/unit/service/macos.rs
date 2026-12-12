@@ -13,11 +13,8 @@ fn spec(profile: &str, high_priority: bool) -> ServiceSpec {
 #[test]
 fn launch_daemon_plist_carries_the_machine_contract() {
     let plist = launch_daemon(&spec("/Library/Application Support/MoviePilot", false)).unwrap();
-    assert_eq!(plist.label, "org.moviepilot.desktop");
-    assert_eq!(
-        plist.path,
-        "/Library/LaunchDaemons/org.moviepilot.desktop.plist"
-    );
+    assert_eq!(plist.label, "rs.moviepilot");
+    assert_eq!(plist.path, "/Library/LaunchDaemons/rs.moviepilot.plist");
     assert_eq!(plist.user, "_moviepilot");
     assert_eq!(plist.group, "_moviepilot");
     assert_eq!(
@@ -31,7 +28,7 @@ fn launch_daemon_plist_carries_the_machine_contract() {
     let contents = &plist.contents;
     assert!(contents.starts_with("<?xml version=\"1.0\" encoding=\"UTF-8\"?>"));
     assert!(contents.contains("<!DOCTYPE plist PUBLIC"));
-    assert!(contents.contains("<key>Label</key>\n    <string>org.moviepilot.desktop</string>"));
+    assert!(contents.contains("<key>Label</key>\n    <string>rs.moviepilot</string>"));
     assert!(contents.contains("<key>ProgramArguments</key>"));
     assert!(contents.contains("<string>/Applications/mpg.app/Contents/MacOS/mpd</string>"));
     assert!(contents.contains("<string>--profile</string>"));
@@ -84,7 +81,7 @@ fn launchd_replies_map_onto_typed_status() {
     assert_eq!(
         parse_launchd(
             false,
-            "Bad request: Could not find service \"org.moviepilot.desktop\" in domain for system",
+            "Bad request: Could not find service \"rs.moviepilot\" in domain for system",
             false
         ),
         ServiceStatus::NotInstalled

@@ -264,15 +264,22 @@ fn probe_file(
         .parsing_mode(ParsingMode::Strict)
         .max_junk_bytes(1024);
     let parsed = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-        if let Some((properties, metadata)) = super::dsd::probe(&mut reader, metadata.len())? {
-            let (tags, unread) = match metadata {
-                Some((start, end)) => match read_dsd_tag(&mut reader, start, end) {
-                    Ok(tag) => (vec![tag], false),
-                    Err(_) => (vec![], true),
-                },
-                None => (vec![], false),
-            };
-            return Ok(Some((ParsedTags::Dsd(tags), properties, unread)));
+        match super::dsd::probe(&mut reader, metadata.len()) {
+            Ok(Some((properties, metadata))) => {
+                let (tags, unread) = match metadata {
+                    Some((start, end)) => match read_dsd_tag(&mut reader, start, end) {
+                        Ok(tag) => (vec![tag], false),
+                        Err(_) => (vec![], true),
+                    },
+                    None => (vec![], false),
+                };
+                return Ok(Some((ParsedTags::Dsd(tags), properties, unread)));
+            }
+            // A recognized DSD stream whose body cannot be parsed is an
+            // unsupported codec, not a failed read: publish no stream facts.
+            Err(ParseFailure::Invalid) => return Ok(None),
+            Err(error) => return Err(error),
+            Ok(None) => {}
         }
         Ok(parse_stream(&mut reader, options)?
             .map(|(file, properties)| (ParsedTags::Lofty(file), properties, false)))

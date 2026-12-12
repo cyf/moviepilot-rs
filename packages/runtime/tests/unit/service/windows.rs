@@ -13,9 +13,9 @@ fn spec(profile: &str, high_priority: bool) -> ServiceSpec {
 #[test]
 fn scm_create_sequence_carries_name_account_and_start_type() {
     let registration = scm_registration(&spec("C:\\ProgramData\\MoviePilot", false)).unwrap();
-    assert_eq!(registration.service_name, "MoviePilot");
+    assert_eq!(registration.service_name, "moviepilot");
     assert_eq!(registration.display_name, "MoviePilot Daemon");
-    assert_eq!(registration.account_name, "NT SERVICE\\MoviePilot");
+    assert_eq!(registration.account_name, "NT SERVICE\\moviepilot");
     assert_eq!(registration.start_type, "delayed-auto");
     assert!(!registration.high_priority);
     assert_eq!(
@@ -23,13 +23,13 @@ fn scm_create_sequence_carries_name_account_and_start_type() {
             vec![
                 "sc.exe",
                 "create",
-                "MoviePilot",
+                "moviepilot",
                 "binPath=",
                 "\"C:\\Program Files\\MoviePilot\\mpd.exe\" --service --profile C:\\ProgramData\\MoviePilot",
                 "start=",
                 "delayed-auto",
                 "obj=",
-                "NT SERVICE\\MoviePilot",
+                "NT SERVICE\\moviepilot",
                 "password=",
                 "",
                 "DisplayName=",
@@ -41,7 +41,7 @@ fn scm_create_sequence_carries_name_account_and_start_type() {
         vec![
             "sc.exe",
             "description",
-            "MoviePilot",
+            "moviepilot",
             "MoviePilot Desktop background engine",
         ]
     );
@@ -50,7 +50,7 @@ fn scm_create_sequence_carries_name_account_and_start_type() {
         vec![
             "sc.exe",
             "failure",
-            "MoviePilot",
+            "moviepilot",
             "reset=",
             "86400",
             "actions=",
@@ -60,13 +60,13 @@ fn scm_create_sequence_carries_name_account_and_start_type() {
     assert_eq!(registration.start_commands.len(), 1);
     assert_eq!(
         registration.start_commands[0],
-        vec!["sc.exe", "start", "MoviePilot"]
+        vec!["sc.exe", "start", "moviepilot"]
     );
     assert_eq!(
         registration.uninstall_commands,
         vec![
-            vec!["sc.exe", "stop", "MoviePilot"],
-            vec!["sc.exe", "delete", "MoviePilot"],
+            vec!["sc.exe", "stop", "moviepilot"],
+            vec!["sc.exe", "delete", "moviepilot"],
         ]
     );
 }

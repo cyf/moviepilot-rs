@@ -144,18 +144,35 @@ fn stripped(value: &str) -> String {
         .trim_matches(|c: char| c.is_whitespace() || matches!(c, '.' | '_' | '-'))
         .to_owned()
 }
+/// Windows-style paths can reach the daemon on any platform, for example from a
+/// remote library listing, so treat both separators as path separators here.
+fn portable(path: &Path) -> std::path::PathBuf {
+    let text = path.to_string_lossy();
+    if text.contains('\\') {
+        std::path::PathBuf::from(text.replace('\\', "/"))
+    } else {
+        path.to_path_buf()
+    }
+}
+
 pub(crate) fn infer(root: &Path, path: &Path, words: &Words) -> Result<Hints> {
-    let disc = crate::organize::bluray_root(path).filter(|disc| disc.starts_with(root));
-    infer_path(root, path, disc, words, Identity::FromPath)
+    let root = portable(root);
+    let path = portable(path);
+    let disc = crate::organize::bluray_root(&path).filter(|disc| disc.starts_with(&root));
+    infer_path(&root, &path, disc, words, Identity::FromPath)
 }
 
 pub(crate) fn infer_selected_tv(root: &Path, path: &Path, words: &Words) -> Result<Hints> {
-    let disc = crate::organize::bluray_root(path).filter(|disc| disc.starts_with(root));
-    infer_path(root, path, disc, words, Identity::SelectedTv)
+    let root = portable(root);
+    let path = portable(path);
+    let disc = crate::organize::bluray_root(&path).filter(|disc| disc.starts_with(&root));
+    infer_path(&root, &path, disc, words, Identity::SelectedTv)
 }
 
 pub(crate) fn infer_disc(root: &Path, disc: &Path, words: &Words) -> Result<Hints> {
-    infer_path(root, disc, Some(disc), words, Identity::FromPath)
+    let root = portable(root);
+    let disc = portable(disc);
+    infer_path(&root, &disc, Some(&disc), words, Identity::FromPath)
 }
 
 #[derive(PartialEq)]

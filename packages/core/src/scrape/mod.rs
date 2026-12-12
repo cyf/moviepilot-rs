@@ -521,12 +521,20 @@ impl Engine {
         item: LibraryItem,
         options: ScrapeOptions,
         settings: Settings,
-        infer_series: bool,
+        intake: bool,
     ) -> Result<SavedScrapePlan> {
+        // An external identity can only be resolved to TMDB for an item the
+        // library scan actually recognized. Persisted foreign identities
+        // without scan evidence must be reviewed in TMDB before they re-enter
+        // automation.
+        let scanned = item.recognition.is_some();
         let imdb = item.media.imdb_id.as_deref().filter(|_| {
-            item.media.provider == MetadataProviderKind::Imdb && item.media.episode_group.is_none()
+            scanned
+                && item.media.provider == MetadataProviderKind::Imdb
+                && item.media.episode_group.is_none()
         });
-        let tvdb = (item.media.provider == MetadataProviderKind::Tvdb
+        let tvdb = (scanned
+            && item.media.provider == MetadataProviderKind::Tvdb
             && item.media.kind == "tv"
             && item.media.id > 0
             && item.media.episode_group.is_none())
@@ -556,7 +564,7 @@ impl Engine {
             .and_then(Path::parent)
             .filter(|series| *series != root && series.starts_with(&root))
             .and_then(Path::to_str);
-        let intake_series = if infer_series && item.media.kind == "tv" {
+        let intake_series = if intake && item.media.kind == "tv" {
             let directory = disc.unwrap_or(&source).parent();
             directory
                 .and_then(|directory| {

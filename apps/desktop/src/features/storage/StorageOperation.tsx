@@ -125,6 +125,9 @@ export function FileOperation({
             <>
               <strong>{removal.summary}</strong>
               <Checkbox
+                // The review loads after the surface mounts; focusing it here
+                // keeps the open modalizer active for assistive technology.
+                autoFocus
                 checked={removal.confirmed}
                 label={removal.confirmLabel}
                 disabled={busy}

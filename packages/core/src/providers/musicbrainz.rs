@@ -335,7 +335,29 @@ impl MusicBrainz {
         &self,
         path: &str,
         query: &[(&str, String)],
+        budget: Option<&mut recognition::RequestBudget<'_>>,
+    ) -> Result<Value> {
+        self.json_request(path, query, budget, None).await
+    }
+
+    /// Recognition treats a vanished release or release group as a missing
+    /// catalog entry. Generic catalog reads keep the upstream HTTP status.
+    async fn json_missing_with_budget(
+        &self,
+        path: &str,
+        query: &[(&str, String)],
+        budget: Option<&mut recognition::RequestBudget<'_>>,
+    ) -> Result<Value> {
+        self.json_request(path, query, budget, Some("music_not_found"))
+            .await
+    }
+
+    async fn json_request(
+        &self,
+        path: &str,
+        query: &[(&str, String)],
         mut budget: Option<&mut recognition::RequestBudget<'_>>,
+        not_found_code: Option<&'static str>,
     ) -> Result<Value> {
         let url = endpoint(&self.base, path)?;
         let query: Vec<(&str, &str)> = query
@@ -368,11 +390,10 @@ impl MusicBrainz {
                     .timeout(Duration::from_secs(15))
                     .send()
                     .await?;
-                if response.status() == reqwest::StatusCode::NOT_FOUND {
-                    return Err(AppError::new(
-                        "music_not_found",
-                        "MusicBrainz did not find this entry.",
-                    ));
+                if let Some(code) = not_found_code {
+                    if response.status() == reqwest::StatusCode::NOT_FOUND {
+                        return Err(AppError::new(code, "MusicBrainz did not find this entry."));
+                    }
                 }
                 checked(response).await
             };

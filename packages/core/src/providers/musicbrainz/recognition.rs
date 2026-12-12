@@ -321,7 +321,7 @@ impl MusicBrainz {
                 continue;
             }
             let value = self
-                .json_with_budget(
+                .json_missing_with_budget(
                     &format!("release/{}", candidate.id),
                     &[("inc", RELEASE_INCLUDES.into()), ("fmt", "json".into())],
                     Some(&mut budget),
@@ -358,7 +358,7 @@ impl MusicBrainz {
                     album(embedded)?;
                     embedded.clone()
                 } else {
-                    self.json_with_budget(
+                    self.json_missing_with_budget(
                         &format!("release-group/{group_id}"),
                         &[
                             ("inc", "artist-credits+releases".into()),

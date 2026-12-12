@@ -1,4 +1,6 @@
 use super::*;
+#[cfg(unix)]
+use std::os::unix::ffi::OsStringExt;
 use std::path::Path;
 
 fn spec(executable: &str, profile: &str, high_priority: bool) -> ServiceSpec {

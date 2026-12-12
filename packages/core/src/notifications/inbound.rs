@@ -22,6 +22,7 @@ struct Message {
 }
 
 impl Engine {
+    #[allow(clippy::too_many_arguments)]
     pub(crate) fn admit_notification_message(
         &self,
         source: &str,

@@ -208,18 +208,17 @@ pub(super) fn render(
     .flatten()
     .collect::<Vec<_>>()
     .join(" · ");
-    let album = exact_year
-        .is_empty()
-        .then_some(candidate.release.title.as_str())
-        .unwrap_or_else(|| {
-            let suffix = format!(" ({exact_year})");
-            candidate
-                .release
-                .title
-                .strip_suffix(&suffix)
-                .filter(|title| !title.is_empty())
-                .unwrap_or(&candidate.release.title)
-        });
+    let album = if exact_year.is_empty() {
+        candidate.release.title.as_str()
+    } else {
+        let suffix = format!(" ({exact_year})");
+        candidate
+            .release
+            .title
+            .strip_suffix(&suffix)
+            .filter(|title| !title.is_empty())
+            .unwrap_or(&candidate.release.title)
+    };
     let version = evidence
         .tags
         .iter()

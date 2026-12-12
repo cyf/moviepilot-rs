@@ -1199,7 +1199,7 @@ async fn organization_suggests_and_applies_an_episode_pattern() {
         .items
         .remove(0);
     let sources = engine
-        .organization_history_sources(&[record.id.clone()])
+        .organization_history_sources(std::slice::from_ref(&record.id))
         .await
         .unwrap();
     assert_eq!(sources.root.id, "library");

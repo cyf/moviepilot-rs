@@ -467,8 +467,9 @@ pub(super) fn procd_status() -> ServiceStatus {
     }
     // ubus reports procd's live instance table. A missing or failing ubus means
     // the state cannot be established, not that the service stopped.
+    let request = format!("{{\"name\":\"{LINUX_SERVICE_NAME}\"}}");
     let output = std::process::Command::new("ubus")
-        .args(["call", "service", "list", "{\"name\":\"moviepilot\"}"])
+        .args(["call", "service", "list", &request])
         .output()
         .ok()
         .filter(|output| output.status.success())
@@ -488,7 +489,7 @@ pub(super) fn procd_status_for(script_exists: bool, ubus: Option<&str>) -> Servi
         return ServiceStatus::Unknown;
     };
     let Some(instances) = value
-        .get("moviepilot")
+        .get(LINUX_SERVICE_NAME)
         .and_then(|service| service.get("instances"))
         .and_then(serde_json::Value::as_object)
     else {

@@ -1448,7 +1448,6 @@ impl Engine {
         fallback_tick.tick().await;
         let mut recognition_turn = true;
         loop {
-            configuration_tick.tick().await;
             let requested = match self.music_library_watch_root() {
                 Ok(root) => root,
                 Err(error) => {
