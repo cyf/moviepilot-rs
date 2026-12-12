@@ -21,7 +21,7 @@ reqwest = { version = "0.13", default-features = false, features = ["rustls", "h
 keyring = { version = "4", features = ["apple-native-keyring-store", "windows-native-keyring-store", "zbus-secret-service-keyring-store"] }
 async-trait = "0.1"
 regex = "1"
-fancy-regex = "0.20"
+fancy-regex = "0.21"
 chrono = { version = "0.4", features = ["serde"] }
 cron = "0.17"
 ts-rs = { version = "12", features = ["serde-compat", "no-serde-warnings"] }
