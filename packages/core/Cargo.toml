@@ -48,7 +48,7 @@ sha1 = "0.11"
 scraper = "0.29"
 encoding_rs = "0.8"
 axum = { version = "0.8", default-features = false, features = ["http1", "http2", "json", "multipart", "query", "tokio"] }
-lofty = { version = "0.24.0", default-features = false }
+lofty = { version = "0.26.0", default-features = false }
 id3 = { version = "1", default-features = false }
 rusty-chromaprint = "0.3"
 symphonia = { version = "0.6.1", default-features = false, features = ["aac", "aiff", "alac", "flac", "id3v2", "isomp4", "mp3", "ogg", "pcm", "vorbis", "wav"] }
