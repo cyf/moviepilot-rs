@@ -94,7 +94,7 @@ jobs:
           python-version: '3.x'
           check-latest: true
       - run: cargo clippy --workspace --exclude moviepilot-desktop --all-targets -- -D warnings
-      - run: cargo test --workspace --exclude moviepilot-desktop
+      - run: cargo test --workspace --exclude moviepilot-desktop --no-fail-fast
 
   native:
     strategy:
