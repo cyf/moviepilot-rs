@@ -41,7 +41,7 @@ tempfile = "3"
 image = { version = "0.25.10", default-features = false, features = ["jpeg", "png"] }
 minijinja = { version = "3.1", default-features = false, features = ["builtins", "serde", "fuel"] }
 base64 = "0.23"
-web-push-native = "0.5"
+web-push-native = "0.6"
 reflink-copy = "0.1.33"
 percent-encoding = "2"
 sha1 = "0.11"
