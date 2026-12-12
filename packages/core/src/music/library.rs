@@ -160,6 +160,17 @@ fn state_db(db: &Database) -> Result<State> {
     Ok(value)
 }
 
+fn state_at(db: &Database, snapshot: &fjall::Snapshot) -> Result<State> {
+    let value: State = db.get_at(snapshot, STATE, "current")?.unwrap_or_default();
+    if value.version != 1 {
+        return Err(AppError::new(
+            "music_library_version",
+            "This music inventory needs a newer application version.",
+        ));
+    }
+    Ok(value)
+}
+
 fn state_tx(tx: &WriteTxn) -> Result<State> {
     let value: State = tx.get(STATE, "current")?.unwrap_or_default();
     if value.version != 1 {
@@ -603,8 +614,11 @@ impl Walker<'_> {
 impl Engine {
     pub fn music_library(&self, requested_page: u32) -> Result<MusicLibraryPage> {
         let page = super::page(requested_page)?;
-        let snapshot = state_db(&self.db)?;
-        let mut files: Vec<MusicLibraryFile> = self.db.list(FILES)?;
+        // Publication commits the files, report, and job state together. Read
+        // all three from one snapshot so a page never mixes revisions.
+        let snapshot = self.db.read_tx();
+        let state = state_at(&self.db, &snapshot)?;
+        let mut files: Vec<MusicLibraryFile> = self.db.list_at(&snapshot, FILES)?;
         files.sort_by(|a, b| a.path.cmp(&b.path).then_with(|| a.id.cmp(&b.id)));
         let total = files.len() as u32;
         let start = ((page - 1) * PAGE_SIZE) as usize;
@@ -613,20 +627,20 @@ impl Engine {
             .skip(start)
             .take(PAGE_SIZE as usize)
             .collect();
-        let scan = snapshot
+        let scan = state
             .job_id
             .as_ref()
-            .map(|id| self.db.get("jobs", id))
+            .map(|id| self.db.get_at(&snapshot, "jobs", id))
             .transpose()?
             .flatten();
-        let root = snapshot.report.as_ref().map(|report| report.root.clone());
+        let root = state.report.as_ref().map(|report| report.root.clone());
         Ok(MusicLibraryPage {
             files,
             root,
-            watching: snapshot.watching,
-            recognize_watched: Some(snapshot.recognize_watched),
-            organize_watched: Some(snapshot.organize_watched),
-            last_scan: snapshot.report,
+            watching: state.watching,
+            recognize_watched: Some(state.recognize_watched),
+            organize_watched: Some(state.organize_watched),
+            last_scan: state.report,
             scan,
             page,
             pages: total.div_ceil(PAGE_SIZE).max(1),

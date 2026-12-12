@@ -1818,7 +1818,13 @@ impl Engine {
         file: &StorageFileDownloadRequest,
     ) -> Result<Option<LibraryItem>> {
         let relative = crate::storage_browser::filesystem::relative(&file.path)?;
-        let path = Path::new(&root.path).join(relative);
+        // Resolve the root first: canonical paths can differ from the configured
+        // spelling (for example Windows short names), while records are keyed
+        // by the canonical path.
+        let Ok((root_path, _)) = crate::library::trusted_root(&root.path) else {
+            return Ok(None);
+        };
+        let path = root_path.join(relative);
         let Some(path) = path.to_str() else {
             return Ok(None);
         };

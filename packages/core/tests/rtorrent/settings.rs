@@ -695,11 +695,14 @@ async fn a_failed_preparation_checkpoint_stops_before_activation_and_recovers_in
     handle.abort();
     let _ = handle.await;
     app.db.inject_failure(None);
+    // Aborting is asynchronous: a request already prepared before the failure
+    // may have reached the mock. Recovery must still not replay any intent.
+    let before_restart = state.lock().unwrap().writes.len();
     drop(app);
     let app = Engine::with_vault(root.path(), vault).unwrap();
     let result = app.check_torrent_settings(&plan.id).await.unwrap();
     assert_eq!(result.operations[0].state, TorrentOperationState::Accepted);
     assert_eq!(result.operations[1].state, TorrentOperationState::Review);
     assert_eq!(result.operations[2].state, TorrentOperationState::Skipped);
-    assert_eq!(state.lock().unwrap().writes.len(), 1);
+    assert_eq!(state.lock().unwrap().writes.len(), before_restart);
 }

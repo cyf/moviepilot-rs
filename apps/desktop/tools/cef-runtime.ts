@@ -39,9 +39,11 @@ function cefBuildVersion(): string | undefined {
 }
 
 function macOSArch(target?: string): string {
-  if (target?.includes('aarch64')) return 'arm64'
+  // The download cache uses Rust target architecture names: cef_macos_aarch64,
+  // not the archive's "arm64" spelling.
+  if (target?.includes('aarch64')) return 'aarch64'
   if (target?.includes('x86_64')) return 'x86_64'
-  return process.arch === 'arm64' ? 'arm64' : 'x86_64'
+  return process.arch === 'arm64' ? 'aarch64' : 'x86_64'
 }
 
 export function cefFrameworkPath(target?: string): string | undefined {

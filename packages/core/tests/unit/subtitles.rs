@@ -144,6 +144,8 @@ async fn library_save_selects_the_episode_and_requested_language_from_a_zip() {
     std::fs::create_dir(&library).unwrap();
     let video = library.join("A Show - S02E02.mkv");
     std::fs::write(&video, b"video").unwrap();
+    // Scans and organization store canonical paths; insert the item the same way.
+    let video_path = std::fs::canonicalize(&video).unwrap();
     struct SubtitleVault;
     impl crate::vault::Vault for SubtitleVault {
         fn get(&self, _: &str) -> Result<String> {
@@ -160,7 +162,7 @@ async fn library_save_selects_the_episode_and_requested_language_from_a_zip() {
     settings.subtitle_default_language = "zh-Hans".into();
     engine.save_settings(settings).unwrap();
     engine.db.put("library", "episode", &json!({
-        "id":"episode", "path":video, "added_at":"",
+        "id":"episode", "path":video_path, "added_at":"",
         "media":{"id":42,"title":"A Show","original_title":"A Show","kind":"tv","year":"2026","overview":"","rating":0},
         "recognition":crate::recognize::recognize("A Show S02E02")
     })).unwrap();
