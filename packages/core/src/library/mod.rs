@@ -107,7 +107,8 @@ pub(crate) fn library_root(value: &str) -> Result<PathBuf> {
     }
     Ok(root)
 }
-// Inspect each component as well as the final canonical path, so links inside the root are never traversed.
+// Compare canonical paths so platform aliases in stored roots and item paths
+// do not reject files inside the root; links that escape still resolve outside.
 pub(crate) fn checked_file(root: &Path, path: &Path) -> Result<PathBuf> {
     checked_path(root, path, false)
 }
@@ -115,44 +116,19 @@ pub(crate) fn checked_directory(root: &Path, path: &Path) -> Result<PathBuf> {
     checked_path(root, path, true)
 }
 fn checked_path(root: &Path, path: &Path, directory: bool) -> Result<PathBuf> {
-    let key = path_key(path);
-    let root_key = path_key(root);
-    if directory && key == root_key && fs::canonicalize(path)? == root {
-        return Ok(root.to_path_buf());
-    }
-    if !key.starts_with(&format!("{root_key}/")) {
-        return Err(AppError::new(
-            "unsafe_path",
-            "File is outside the library directory.",
-        ));
-    }
-    let text = path_text(path);
-    let root_text = path_text(root);
-    let suffix = text
-        .get(root_text.len() + 1..)
-        .ok_or_else(|| AppError::new("unsafe_path", "Invalid library path."))?;
-    let mut current = root.to_path_buf();
-    for part in suffix.split('/') {
-        if part.is_empty() || part == "." || part == ".." {
-            return Err(AppError::new("unsafe_path", "Invalid library path."));
-        }
-        current.push(part);
-        if is_link(&fs::symlink_metadata(&current)?) {
-            return Err(AppError::new(
-                "unsafe_path",
-                "Library links cannot be used for identification.",
-            ));
-        }
-    }
+    let root = fs::canonicalize(root)?;
     let canonical = fs::canonicalize(path)?;
-    let meta = fs::metadata(&canonical)?;
-    if !canonical.starts_with(root)
-        || if directory {
-            !meta.is_dir()
-        } else {
-            !meta.is_file()
-        }
-    {
+    let root_key = path_key(&root);
+    let key = path_key(&canonical);
+    let in_root =
+        key == root_key || key.starts_with(&format!("{}/", root_key.trim_end_matches('/')));
+    let metadata = fs::metadata(&canonical)?;
+    let matching_kind = if directory {
+        metadata.is_dir()
+    } else {
+        metadata.is_file()
+    };
+    if !in_root || !matching_kind {
         return Err(AppError::new(
             "unsafe_path",
             "File is not a regular file within the library.",

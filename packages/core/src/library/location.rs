@@ -79,8 +79,17 @@ pub(crate) fn trusted_root(path: &str) -> Result<(PathBuf, String)> {
             "Choose an absolute directory without parent traversal.",
         ));
     }
+    // Ancestors may be platform aliases (macOS `/var`, Windows 8.3 names), but
+    // the selected directory itself must be real.
+    if is_link(&fs::symlink_metadata(path)?) {
+        return Err(AppError::new(
+            "intake_path",
+            "Every directory component must be a real local directory.",
+        ));
+    }
+    let root = fs::canonicalize(path)?;
     let mut component_path = PathBuf::new();
-    for component in path.components() {
+    for component in root.components() {
         component_path.push(component);
         if matches!(component, std::path::Component::Prefix(_)) {
             continue;
@@ -93,7 +102,6 @@ pub(crate) fn trusted_root(path: &str) -> Result<(PathBuf, String)> {
             ));
         }
     }
-    let root = fs::canonicalize(path)?;
     let identity = root_identity(&root)?;
     Ok((root, identity))
 }

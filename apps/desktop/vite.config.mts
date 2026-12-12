@@ -26,9 +26,10 @@ export default defineConfig({
   build: {
     target: ['es2022', 'chrome105', 'safari13'],
     rolldownOptions: {
+      // fluent.html is dev-only: as a second entry rolldown links all entry CSS
+      // into both pages, overriding the app shell with preview styles.
       input: {
         main: fileURLToPath(new URL('./index.html', import.meta.url)),
-        fluent: fileURLToPath(new URL('./fluent.html', import.meta.url)),
       },
       output: {
         strictExecutionOrder: true,

@@ -52,6 +52,16 @@ function applyMacOSDeploymentTarget() {
 
 function prepareCompanions() {
   const { options, target, release } = selection()
+  // generate_context! embeds frontendDist for custom-protocol builds, and this
+  // runs before Tauri's beforeBuildCommand. Tauri rebuilds the frontend later.
+  if (args[0] === 'build' || release) {
+    execFileSync('pnpm', ['--filter', '@moviepilot/desktop', 'build'], {
+      cwd: workspaceRoot,
+      stdio: 'inherit',
+      windowsHide: true,
+      shell: process.platform === 'win32',
+    })
+  }
   const bundle = args[0] === 'build' && !options.includes('--no-bundle') && packageType !== 'graphic-only'
   const universal = target === 'universal-apple-darwin'
   const targets = universal ? ['aarch64-apple-darwin', 'x86_64-apple-darwin'] : [target]
