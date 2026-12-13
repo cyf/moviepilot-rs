@@ -2136,7 +2136,7 @@ try {
     await page.getByRole('button', { name: '核对插件包', exact: true }).click()
     const pluginPreview = page.getByRole('dialog', { name: '核对插件包', exact: true })
     await pluginPreview.getByText('Hello World · v1.0.0', { exact: true }).waitFor()
-    await pluginPreview.getByRole('button', { name: '安装插件', exact: true }).click()
+    await page.getByRole('button', { name: '安装插件', exact: true }).click()
     const pluginCard = page
       .locator('.plugin-card')
       .filter({ has: page.getByRole('heading', { name: 'Hello World', exact: true }) })
