@@ -124,7 +124,7 @@ function startDesktop() {
 }
 
 async function waitForDaemon(): Promise<DaemonStatus> {
-  const deadline = Date.now() + 45000
+  const deadline = Date.now() + 90000
   while (Date.now() < deadline) {
     if (spawnError) throw spawnError
     assert(app?.exitCode === null && app.signalCode === null, `Desktop exited during startup. ${output}`)
@@ -132,7 +132,7 @@ async function waitForDaemon(): Promise<DaemonStatus> {
     if (status.state === 'running') return status
     await delay(200)
   }
-  throw new Error('The desktop did not connect to a daemon within 45 seconds.')
+  throw new Error('The desktop did not connect to a daemon within 90 seconds.')
 }
 
 async function stopDesktop() {

@@ -1,10 +1,18 @@
 import assert from 'node:assert/strict'
+import { realpathSync } from 'node:fs'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { navigate } from './navigate.mjs'
 
+const realPath = (value) => {
+  try {
+    return realpathSync(value)
+  } catch {
+    return value
+  }
+}
 const pathKey = (value) =>
-  value
+  realPath(value)
     .replaceAll('\\', '/')
     .replace(/^\/\/\?\//, '')
     .toLowerCase()
