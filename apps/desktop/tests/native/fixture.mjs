@@ -4,22 +4,22 @@ import { join } from 'node:path'
 import { workspaceRoot } from '../../../../tools/workspace/paths.mjs'
 import { runMpc, stopDaemon } from './interfaces.mjs'
 
-export function writeFixture(profile, documents, claims = [], deletions = [], absent = []) {
+export function writeFixture(profile, documents, claims = [], deletions = [], absent = [], events = []) {
   const executable = join(workspaceRoot, 'target/debug/examples/native_fixture.exe')
   const result = spawnSync(executable, [], {
     windowsHide: true,
     encoding: 'utf8',
     timeout: 30000,
     env: { ...process.env, MOVIEPILOT_NATIVE_FIXTURE_PROFILE: profile },
-    input: JSON.stringify({ documents, claims, deletions, absent }),
+    input: JSON.stringify({ documents, claims, deletions, absent, events }),
   })
   assert.ifError(result.error)
   assert.equal(result.status, 0, result.stderr)
 }
 
-export async function updateFixture(page, profile, documents, claims = [], deletions = [], absent = []) {
+export async function updateFixture(page, profile, documents, claims = [], deletions = [], absent = [], events = []) {
   await stopDaemon(profile)
-  writeFixture(profile, documents, claims, deletions, absent)
+  writeFixture(profile, documents, claims, deletions, absent, events)
   const started = await runMpc(profile, ['daemon', 'start'])
   assert.equal(started.code, 0, started.stderr)
   const { data: daemon } = JSON.parse(started.stdout)

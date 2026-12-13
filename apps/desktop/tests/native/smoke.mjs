@@ -6,7 +6,6 @@ import { createServer as createHttpServer } from 'node:http'
 import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { dirname, isAbsolute, join } from 'node:path'
-import { DatabaseSync } from 'node:sqlite'
 import { chromium } from '@playwright/test'
 import { workspaceRoot } from '../../../../tools/workspace/paths.mjs'
 import { smokeArtwork } from './artwork.mjs'
@@ -2199,12 +2198,11 @@ try {
       0,
       0,
     ])
-    const eventDb = new DatabaseSync(join(root, 'moviepilot.sqlite'))
-    eventDb.exec('PRAGMA busy_timeout=5000')
-    eventDb
-      .prepare("INSERT INTO documents(collection,id,body) VALUES('download_tasks','native-plugin-event-task',?)")
-      .run(
-        JSON.stringify({
+    daemon = await updateFixture(page, root, [
+      [
+        'download_tasks',
+        'native-plugin-event-task',
+        {
           ...rtorrentTask,
           id: 'native-plugin-event-task',
           release_id: 'native-plugin-event-release',
@@ -2217,9 +2215,9 @@ try {
           content_path: null,
           library_item_ids: [],
           organized_at: null,
-        }),
-      )
-    eventDb.close()
+        },
+      ],
+    ])
     const eventPlan = await page.evaluate(async (hash) => {
       const invoke = window.__TAURI_INTERNALS__.invoke
       await invoke('execute', { command: { type: 'reconcile_downloads' } })
@@ -2396,24 +2394,27 @@ try {
     assert.equal(completionEvent.attempts.length, 1)
     // Authenticated account refresh publication is covered with Rust MemoryVault.
     // Stage its credential-free outbox payload here to exercise the actual SDK process.
-    const siteEventDb = new DatabaseSync(join(root, 'moviepilot.sqlite'))
-    siteEventDb.exec('PRAGMA busy_timeout=5000')
-    try {
-      siteEventDb.exec('BEGIN IMMEDIATE')
-      const event = siteEventDb
-        .prepare('INSERT INTO workflow_events(event_id,kind,subject_id,title,created_at) VALUES(?,?,?,?,?)')
-        .run('native-site-refreshed', '"site_refreshed"', 'native-site', 'Native 影迷', new Date().toISOString())
-      siteEventDb.prepare('INSERT INTO plugin_event_payloads(sequence,body) VALUES(?,?)').run(
-        Number(event.lastInsertRowid),
-        JSON.stringify({
-          site: { id: 'native-site', name: 'Native 影迷' },
-          refresh: { observed_at: new Date().toISOString(), batch: false },
-        }),
-      )
-      siteEventDb.exec('COMMIT')
-    } finally {
-      siteEventDb.close()
+    const sitePayload = {
+      site: { id: 'native-site', name: 'Native 影迷' },
+      refresh: { observed_at: new Date().toISOString(), batch: false },
     }
+    daemon = await updateFixture(
+      page,
+      root,
+      [],
+      [],
+      [],
+      [],
+      [
+        {
+          id: 'native-site-refreshed',
+          kind: 'site_refreshed',
+          subject: 'native-site',
+          title: 'Native 影迷',
+          payload: sitePayload,
+        },
+      ],
+    )
     await page.evaluate(() =>
       window.__TAURI_INTERNALS__.invoke('execute', { command: { type: 'process_plugin_events' } }),
     )

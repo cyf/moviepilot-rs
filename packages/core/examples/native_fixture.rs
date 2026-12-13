@@ -1,11 +1,25 @@
-use moviepilot_core::db::Database;
+use moviepilot_core::{
+    db::{insert_event, record_payload, Database},
+    models::WorkflowEventKind,
+};
 use serde::Deserialize;
 use serde_json::Value;
 use std::{fs, io, path::PathBuf};
 
 #[derive(Deserialize)]
+struct FixtureEvent {
+    id: String,
+    kind: WorkflowEventKind,
+    subject: String,
+    title: String,
+    payload: Value,
+}
+
+#[derive(Deserialize)]
 struct Fixture {
     documents: Vec<(String, String, Value)>,
+    #[serde(default)]
+    events: Vec<FixtureEvent>,
     #[serde(default)]
     claims: Vec<String>,
     #[serde(default)]
@@ -45,6 +59,13 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
     for (collection, id, value) in fixture.documents {
         database.put(&collection, &id, &value)?;
+    }
+    for event in fixture.events {
+        database.write_once(|tx| {
+            insert_event(tx, &event.id, event.kind, &event.subject, &event.title)?;
+            record_payload(tx, &event.id, &event.payload)?;
+            Ok(())
+        })?;
     }
     for key in fixture.claims {
         database.claim(&key)?;
