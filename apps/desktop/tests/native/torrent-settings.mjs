@@ -1,8 +1,23 @@
 import assert from 'node:assert/strict'
+import { realpathSync } from 'node:fs'
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises'
 import { createServer } from 'node:http'
 import { join } from 'node:path'
 import { navigate } from './navigate.mjs'
+
+const realPathKey = (value) => {
+  let resolved = value
+  for (const resolve of [realpathSync.native, realpathSync]) {
+    try {
+      resolved = resolve(value)
+      break
+    } catch {}
+  }
+  return resolved
+    .replaceAll('\\', '/')
+    .replace(/^\/\/\?\//, '')
+    .toLowerCase()
+}
 
 // Anonymous loopback Transmission contract; temporary profiles share the real OS vault.
 export async function smokeTorrentSettings(page, root, waitForNative) {
@@ -40,7 +55,7 @@ export async function smokeTorrentSettings(page, root, waitForNative) {
       } else if (rpc.method === 'torrent-set-location') {
         writes.push(rpc)
         assert.equal(rpc.arguments.move, true)
-        assert.equal(rpc.arguments.location, destination)
+        assert.equal(realPathKey(rpc.arguments.location), realPathKey(destination))
         await rename(join(source, torrent.name), join(destination, torrent.name))
         torrent.downloadDir = destination
       } else throw Error(`Unexpected RPC ${rpc.method}`)
@@ -244,7 +259,7 @@ export async function smokeTorrentSettings(page, root, waitForNative) {
         (item) => item.hash === torrent.hashString && item.source,
       )
       assert.equal(sourceRecord.source.mode, 'manual')
-      assert.equal(sourceRecord.destination, destination)
+      assert.equal(realPathKey(sourceRecord.destination), realPathKey(destination))
       assert.equal(
         (await execute({ type: 'check_torrent_settings', args: { id: sourceRecord.id } })).move_pending,
         false,
@@ -257,7 +272,7 @@ export async function smokeTorrentSettings(page, root, waitForNative) {
       assert.equal(writes.length, sourceBefore + 1)
       assert(
         (await execute({ type: 'source_directories', args: { downloader_id: 'legacy' } })).directories.some(
-          (d) => d.name === `Native ${language}` && d.path === destination,
+          (d) => d.name === `Native ${language}` && realPathKey(d.path) === realPathKey(destination),
         ),
       )
     }

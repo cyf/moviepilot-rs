@@ -1,9 +1,24 @@
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
+import { realpathSync } from 'node:fs'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { createServer } from 'node:http'
-import { join, toNamespacedPath } from 'node:path'
+import { join } from 'node:path'
 import { navigate } from './navigate.mjs'
+
+const realPathKey = (value) => {
+  let resolved = value
+  for (const resolve of [realpathSync.native, realpathSync]) {
+    try {
+      resolved = resolve(value)
+      break
+    } catch {}
+  }
+  return resolved
+    .replaceAll('\\', '/')
+    .replace(/^\/\/\?\//, '')
+    .toLowerCase()
+}
 
 export async function smokeDownloaderConnections(page, root) {
   const execute = (command) =>
@@ -159,7 +174,7 @@ export async function smokeDownloaderConnections(page, root) {
         args: { hash: fixture.hash, media, downloader_id: config.id },
       })
       assert.equal(plan.entries.length, 1)
-      assert.equal(toNamespacedPath(plan.entries[0].source), toNamespacedPath(fixture.file))
+      assert.equal(realPathKey(plan.entries[0].source), realPathKey(fixture.file))
       await execute({ type: 'execute_organization', args: { plan_id: plan.id } })
       assert.equal(await readFile(plan.entries[0].destination, 'utf8'), `preserved ${fixture.label}`)
       assert.equal(await readFile(fixture.file, 'utf8'), `preserved ${fixture.label}`)

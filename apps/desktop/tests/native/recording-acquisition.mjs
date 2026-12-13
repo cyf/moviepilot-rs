@@ -1,11 +1,26 @@
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
+import { realpathSync } from 'node:fs'
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
-import { join, toNamespacedPath } from 'node:path'
+import { join } from 'node:path'
 import { workspaceRoot } from '../../../../tools/workspace/paths.mjs'
 import { navigate } from './navigate.mjs'
+
+const realPathKey = (value) => {
+  let resolved = value
+  for (const resolve of [realpathSync.native, realpathSync]) {
+    try {
+      resolved = resolve(value)
+      break
+    } catch {}
+  }
+  return resolved
+    .replaceAll('\\', '/')
+    .replace(/^\/\/\?\//, '')
+    .toLowerCase()
+}
 
 function bencode(value) {
   if (typeof value === 'string') value = Buffer.from(value)
@@ -308,7 +323,7 @@ export async function smokeRecordingAcquisition(page, waitForNative) {
       const resolved = await execute({ type: 'music_download_source', args: { task_id: item.task.id } })
       assert.equal(resolved.target_id, targetId)
       assert.equal(resolved.is_directory, false)
-      assert.equal(toNamespacedPath(resolved.path), toNamespacedPath(join(root, fixture.name)))
+      assert.equal(realPathKey(resolved.path), realPathKey(join(root, fixture.name)))
       const oldScan = (await execute({ type: 'music_library', args: { page: 1 } })).scan?.id
       await source
         .getByRole('button', { name: english ? 'Scan downloaded music' : '扫描已下载音乐', exact: true })
