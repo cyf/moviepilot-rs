@@ -1,9 +1,19 @@
 import assert from 'node:assert/strict'
+import { statSync } from 'node:fs'
 import { mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { basename, dirname, join } from 'node:path'
 import { workspaceRoot } from '../../../../tools/workspace/paths.mjs'
 import { navigate } from './navigate.mjs'
+
+const canonicalKey = async (value) => {
+  try {
+    const stats = statSync(value)
+    return `${stats.dev}:${stats.ino}`
+  } catch {
+    return (await realpath.native(value)).replace('\\\\?\\', '').toLowerCase()
+  }
+}
 
 // Native IPC, SQLite and real generated audio, without a decoder runtime or
 // fixture secrets. These audio bytes contain only synthetic digital silence.
@@ -88,7 +98,7 @@ export async function smokeMusicLibrary(page, waitForNative) {
       })
       await inspect.waitFor()
       const snapshot = await execute({ type: 'music_library', args: { page: 1 } })
-      assert.equal(snapshot.root.replace('\\\\?\\', '').toLowerCase(), root.toLowerCase())
+      assert.equal(await canonicalKey(snapshot.root), await canonicalKey(root))
       assert.equal(snapshot.last_scan.present, 5)
       assert.equal(snapshot.last_scan.read, 0)
       assert.equal(snapshot.last_scan.partial, 3)
