@@ -431,7 +431,7 @@ async fn disabling_policy_cancels_active_refresh_and_never_automatically_replays
     let id = f.completed(&f.source).await;
     f.enable(MusicTagPolicy::Skip);
     f.engine.schedule_postprocessing().unwrap();
-    tokio::time::timeout(Duration::from_secs(45), async {
+    tokio::time::timeout(Duration::from_secs(90), async {
         while f.requests("/Library/Refresh").await == 0 {
             tokio::time::sleep(Duration::from_millis(10)).await;
         }

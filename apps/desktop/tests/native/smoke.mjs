@@ -2506,9 +2506,9 @@ try {
     await page.screenshot({ path: 'test-results/native/plugins-zh-Hans-dark.png', animations: 'disabled' })
     await pluginCard.getByRole('button', { name: '停用插件', exact: true }).click()
     assert(await pluginCard.getByRole('button', { name: '运行能力', exact: true }).isDisabled())
-    page.once('dialog', (dialog) => dialog.accept())
     await pluginCard.getByRole('button', { name: '删除', exact: true }).click()
-    await page.getByText('导入可信的原生插件包即可开始使用。', { exact: true }).waitFor()
+    await page.getByRole('alertdialog').getByRole('button', { name: '删除', exact: true }).click()
+    await page.getByText('尚未安装插件', { exact: true }).waitFor()
     assert.deepEqual(
       await page.evaluate(() => window.__TAURI_INTERNALS__.invoke('execute', { command: { type: 'plugin_catalog' } })),
       [],
