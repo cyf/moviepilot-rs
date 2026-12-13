@@ -851,7 +851,10 @@ try {
   await page.reload()
   await page.getByRole('heading', { name: '总览' }).waitFor()
   await navigate(page, '订阅')
-  await page.getByRole('heading', { name: 'Native Test Show', exact: true }).waitFor()
+  await page
+    .getByRole('tabpanel', { name: '订阅' })
+    .getByRole('heading', { name: 'Native Test Show', exact: true })
+    .waitFor()
   const restoredQuality = await page.evaluate(
     async () => (await window.__TAURI_INTERNALS__.invoke('execute', { command: { type: 'subscriptions' } }))[0].quality,
   )
@@ -2164,7 +2167,10 @@ try {
     })
     await pluginRunner.getByRole('combobox', { name: '插件能力', exact: true }).selectOption('hello.configuration')
     await pluginRunner.getByRole('button', { name: '运行能力', exact: true }).click()
-    await page.waitForFunction(() => document.querySelector('.plugin-result')?.textContent?.includes('原生设置'))
+    await waitForNative(
+      async () => ((await pluginRunner.locator('pre').textContent()) ?? '').includes('原生设置'),
+      'Plugin configuration result was not shown',
+    )
     assert.deepEqual(JSON.parse(await pluginRunner.locator('pre').textContent()), {
       greeting: '原生设置',
       repetitions: 3,

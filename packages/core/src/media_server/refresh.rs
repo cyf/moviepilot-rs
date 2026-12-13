@@ -5,7 +5,10 @@ use crate::{
     service::lock,
     Engine, Result,
 };
-use std::collections::{BTreeMap, BTreeSet};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    fs,
+};
 
 pub(crate) struct RefreshFiles<'a> {
     pub media: Option<&'a Media>,
@@ -78,12 +81,31 @@ impl MediaPath {
     }
 }
 
+fn variants(value: &str) -> Vec<MediaPath> {
+    let mut paths: Vec<MediaPath> = MediaPath::parse(value).into_iter().collect();
+    if let Ok(canonical) = fs::canonicalize(value) {
+        let text = canonical.to_string_lossy();
+        if text != value {
+            if let Some(path) = MediaPath::parse(&text) {
+                if !paths.iter().any(|known| {
+                    known.windows == path.windows
+                        && known.prefix == path.prefix
+                        && known.parts == path.parts
+                }) {
+                    paths.push(path);
+                }
+            }
+        }
+    }
+    paths
+}
+
 pub(crate) fn path_in_library(file: &str, roots: &[String]) -> bool {
-    MediaPath::parse(file).is_some_and(|file| {
+    variants(file).iter().any(|file| {
         roots
             .iter()
-            .filter_map(|root| MediaPath::parse(root))
-            .any(|root| root.contains(&file))
+            .flat_map(|root| variants(root))
+            .any(|root| root.contains(file))
     })
 }
 
@@ -153,16 +175,27 @@ fn scans<'a>(
     let roots: Vec<_> = libraries
         .iter()
         .flat_map(|library| {
-            library.locations.iter().filter_map(|location| {
-                MediaPath::parse(location).map(|root| (library.id.as_str(), root))
+            library.locations.iter().flat_map(move |location| {
+                variants(location)
+                    .into_iter()
+                    .map(move |root| (library.id.as_str(), root))
             })
         })
         .collect();
     let mut scans = BTreeSet::new();
     for file in files {
-        let mut parent = MediaPath::parse(file)?;
-        parent.parts.pop()?;
-        let mut candidates = roots.iter().filter(|(_, root)| root.contains(&parent));
+        let mut original = MediaPath::parse(file)?;
+        original.parts.pop()?;
+        let parents: Vec<_> = variants(file)
+            .into_iter()
+            .filter_map(|mut parent| {
+                parent.parts.pop()?;
+                Some(parent)
+            })
+            .collect();
+        let mut candidates = roots
+            .iter()
+            .filter(|(_, root)| parents.iter().any(|parent| root.contains(parent)));
         let (library, root) = candidates
             .clone()
             .max_by_key(|(_, root)| root.parts.len())?;
@@ -171,6 +204,7 @@ fn scans<'a>(
         {
             return None;
         }
+        let parent = parents.iter().find(|parent| root.contains(parent))?;
         scans.insert((*library, directories.then(|| parent.directory())));
     }
     Some(scans)
@@ -326,10 +360,10 @@ fn matching_item<'a>(
     files: &[String],
     allow_pathless_series: bool,
 ) -> Option<&'a str> {
-    let paths = files
-        .iter()
-        .map(|file| MediaPath::parse(file))
-        .collect::<Option<Vec<_>>>()?;
+    let paths: Vec<Vec<MediaPath>> = files.iter().map(|file| variants(file)).collect();
+    if paths.iter().any(Vec::is_empty) {
+        return None;
+    }
     let identities = rows.iter().filter(|row| {
         if row.kind != media.kind {
             return false;
@@ -347,17 +381,19 @@ fn matching_item<'a>(
         }
     });
     let mut matches = identities.clone().filter(|row| {
-        paths.iter().all(|file| {
+        paths.iter().all(|file_variants| {
             row.paths
                 .iter()
-                .filter_map(|root| MediaPath::parse(root))
+                .flat_map(|root| variants(root))
                 .any(|root| {
-                    let matching_depth = if media.kind == "tv" {
-                        root.parts.len() < file.parts.len()
-                    } else {
-                        root.parts.len() == file.parts.len()
-                    };
-                    matching_depth && root.contains(file)
+                    file_variants.iter().any(|file| {
+                        let matching_depth = if media.kind == "tv" {
+                            root.parts.len() < file.parts.len()
+                        } else {
+                            root.parts.len() == file.parts.len()
+                        };
+                        matching_depth && root.contains(file)
+                    })
                 })
         })
     });

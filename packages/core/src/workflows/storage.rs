@@ -1851,7 +1851,7 @@ impl Engine {
         };
         Ok(self.db.get::<LibraryItem>("library", &id)?.filter(|item| {
             item.media.provider == MetadataProviderKind::Tmdb
-                && crate::library::path_key(Path::new(&item.path)) == key
+                && crate::library::absolute_key(Path::new(&item.path)) == key
         }))
     }
 

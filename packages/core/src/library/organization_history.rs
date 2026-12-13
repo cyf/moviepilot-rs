@@ -10,7 +10,7 @@ use crate::{
 };
 use std::{
     collections::{HashMap, HashSet},
-    path::{Path, PathBuf},
+    path::Path,
     sync::{atomic::AtomicBool, Arc},
 };
 
@@ -29,33 +29,24 @@ fn local_source<'a>(
         .map(Path::new)
         .filter(|path| path.is_absolute())
         .ok_or_else(unavailable)?;
-    let source_key = super::path_key(source);
-    let root = roots
+    let source = super::canonical_alias_path(source);
+    let source_key = super::path_key(&source);
+    let (root, base) = roots
         .iter()
         .filter(|root| root.available && !root.read_only && !is_remote_root(&root.id))
         .filter_map(|root| {
-            let key = super::path_key(Path::new(&root.path));
+            let base = super::canonical_alias_path(Path::new(&root.path));
+            let key = super::path_key(&base);
             source_key
                 .strip_prefix(key.trim_end_matches('/'))
                 .filter(|suffix| suffix.starts_with('/'))
-                .map(|suffix| (suffix.len(), root))
+                .map(|suffix| (suffix.len(), root, base))
         })
-        .min_by_key(|(length, _)| *length)
-        .map(|(_, root)| root)
+        .min_by_key(|(length, _, _)| *length)
+        .map(|(_, root, base)| (root, base))
         .ok_or_else(unavailable)?;
-    let source = super::path_text(source);
-    let base = super::path_text(Path::new(&root.path));
-    let relative: PathBuf = Path::new(&source)
-        .components()
-        .skip(Path::new(&base).components().count())
-        .collect();
-    Ok((
-        root,
-        relative
-            .to_str()
-            .ok_or_else(unavailable)?
-            .replace('\\', "/"),
-    ))
+    let relative = source.strip_prefix(&base).map_err(|_| unavailable())?;
+    Ok((root, relative.to_string_lossy().replace('\\', "/")))
 }
 
 impl Engine {

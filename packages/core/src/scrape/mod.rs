@@ -1,7 +1,7 @@
 //! Confirmed, resumable metadata sidecars. Existing files and download sources are preserved.
 pub mod batch;
 use crate::{
-    library::{checked_directory, checked_file, item_root, library_root, path_key},
+    library::{absolute_key, checked_directory, checked_file, item_root, library_root, path_key},
     metadata::HttpArtwork,
     models::*,
     nfo,
@@ -368,7 +368,7 @@ impl Engine {
             .ok_or_else(|| AppError::new("scrape_layout", "The video has no parent directory."))?;
         for other in self.db.list::<LibraryItem>("library")? {
             let other_path = Path::new(&other.path);
-            let key = path_key(other_path);
+            let key = absolute_key(other_path);
             if key.starts_with(&format!("{}/", path_key(&series)))
                 && (other.media.id != item.media.id
                     || other.media.kind != "tv"
@@ -384,7 +384,7 @@ impl Engine {
                 && crate::organize::bluray_root(other_path)
                     .and_then(Path::parent)
                     .or_else(|| other_path.parent())
-                    .is_some_and(|p| path_key(p) == path_key(parent))
+                    .is_some_and(|p| absolute_key(p) == path_key(parent))
                 && other.recognition.as_ref().and_then(|r| r.season)
                     != item.recognition.as_ref().and_then(|r| r.season)
             {

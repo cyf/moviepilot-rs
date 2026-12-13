@@ -49,8 +49,28 @@ pub(crate) fn path_key(path: &Path) -> String {
         value
     }
 }
-fn absolute_key(path: &Path) -> String {
-    path_key(&fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf()))
+/// Resolve platform aliases in existing ancestors while preserving a missing suffix.
+pub(crate) fn canonical_alias_path(path: &Path) -> PathBuf {
+    let mut suffix = Vec::new();
+    let mut current = path;
+    loop {
+        if let Ok(mut resolved) = fs::canonicalize(current) {
+            for part in suffix.iter().rev() {
+                resolved.push(part);
+            }
+            return resolved;
+        }
+        match (current.parent(), current.file_name()) {
+            (Some(parent), Some(name)) => {
+                suffix.push(name.to_os_string());
+                current = parent;
+            }
+            _ => return path.to_path_buf(),
+        }
+    }
+}
+pub(crate) fn absolute_key(path: &Path) -> String {
+    path_key(&canonical_alias_path(path))
 }
 fn inventory_key(path: &Path, root_key: &str) -> String {
     let key = path_key(path);

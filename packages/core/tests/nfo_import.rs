@@ -610,7 +610,8 @@ async fn generic_movie_nfo_is_used_only_for_a_single_video_and_filename_sidecars
     write(&engine, "a.nfo", movie(2));
     let plan = engine.preview_nfo_import(file_ids).await.unwrap();
     assert_eq!(plan.entries[0].media.as_ref().unwrap().id, 2);
-    #[cfg(unix)]
+    // Case-only sidecar names require a case-sensitive filesystem; macOS APFS is not.
+    #[cfg(all(unix, not(target_os = "macos")))]
     {
         write(&engine, "a.NFO", movie(3));
         let plan = engine

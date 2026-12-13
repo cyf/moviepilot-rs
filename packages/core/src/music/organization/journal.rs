@@ -86,23 +86,21 @@ pub(crate) struct Root {
 
 pub(crate) fn root(value: &str) -> Result<Root> {
     let path = Path::new(value);
-    if !path.is_absolute() {
+    if !path.is_absolute()
+        || path
+            .components()
+            .any(|component| matches!(component, Component::CurDir | Component::ParentDir))
+    {
         return Err(failure("music_naming_path"));
     }
-    let mut current = PathBuf::new();
-    for component in path.components() {
-        if matches!(component, Component::CurDir | Component::ParentDir) {
-            return Err(failure("music_naming_path"));
-        }
-        current.push(component);
-        if !matches!(component, Component::Prefix(_)) && current.is_absolute() {
-            let meta = fs::symlink_metadata(&current)?;
-            if is_link(&meta) || !meta.is_dir() {
-                return Err(failure("unsafe_path"));
-            }
-        }
+    // Ancestors may be platform aliases; the selected directory itself must be real.
+    if is_link(&fs::symlink_metadata(path)?) {
+        return Err(failure("unsafe_path"));
     }
     let canonical = fs::canonicalize(path)?;
+    if !canonical.is_dir() {
+        return Err(failure("unsafe_path"));
+    }
     Ok(Root {
         path: canonical.to_string_lossy().into_owned(),
         identity: identity(&canonical)?,

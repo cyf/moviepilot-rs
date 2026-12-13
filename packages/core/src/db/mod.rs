@@ -584,6 +584,11 @@ impl Database {
             if let Some(mut file) = file {
                 file.library_item_id = Some(item.id.clone());
                 tx.put(ORGANIZED_DOWNLOAD_FILES, &item.path, &file)?;
+                tx.put(
+                    ORGANIZED_DOWNLOAD_FILES,
+                    &crate::library::absolute_key(Path::new(&item.path)),
+                    &file,
+                )?;
             }
             Self::link_downloads_to_library(tx, item, task_ids, collection_member)
         })
@@ -593,7 +598,13 @@ impl Database {
         &self,
         destination: &str,
     ) -> Result<Option<OrganizedDownloadFile>> {
-        self.get(ORGANIZED_DOWNLOAD_FILES, destination)
+        if let Some(record) = self.get(ORGANIZED_DOWNLOAD_FILES, destination)? {
+            return Ok(Some(record));
+        }
+        self.get(
+            ORGANIZED_DOWNLOAD_FILES,
+            &crate::library::absolute_key(Path::new(destination)),
+        )
     }
 
     pub(crate) fn record_organized_companion(
