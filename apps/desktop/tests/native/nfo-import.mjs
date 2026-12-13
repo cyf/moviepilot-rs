@@ -1,22 +1,35 @@
 import assert from 'node:assert/strict'
-import { realpathSync } from 'node:fs'
+import { realpathSync, statSync } from 'node:fs'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { navigate } from './navigate.mjs'
 
 const realPath = (value) => {
-  try {
-    return realpathSync(value)
-  } catch {
-    return value
+  for (const resolve of [realpathSync.native, realpathSync]) {
+    try {
+      return resolve(value)
+    } catch {}
   }
+  return value
 }
 const pathKey = (value) =>
   realPath(value)
     .replaceAll('\\', '/')
     .replace(/^\/\/\?\//, '')
     .toLowerCase()
-const samePath = (left, right) => pathKey(left) === pathKey(right)
+const fileKey = (value) => {
+  try {
+    const stats = statSync(value)
+    return `${stats.dev}:${stats.ino}`
+  } catch {
+    return null
+  }
+}
+const samePath = (left, right) => {
+  if (pathKey(left) === pathKey(right)) return true
+  const leftKey = fileKey(left)
+  return leftKey !== null && leftKey === fileKey(right)
+}
 
 // All identification uses real local NFO files and IPC. No TMDB account or vault writes.
 export async function smokeNfoImports(page, waitForNative, root) {
