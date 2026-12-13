@@ -1495,6 +1495,7 @@ impl Engine {
                 }
             }
             if watched.is_none() {
+                configuration_tick.tick().await;
                 continue;
             }
             let event = tokio::select! {

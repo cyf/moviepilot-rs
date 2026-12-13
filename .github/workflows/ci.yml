@@ -102,6 +102,7 @@ jobs:
       matrix:
         os: [windows-latest, macos-latest, ubuntu-26.04]
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
     env:
       LINUX_PACKAGES: >-
         build-essential
