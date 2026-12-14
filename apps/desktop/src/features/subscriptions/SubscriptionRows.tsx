@@ -83,15 +83,7 @@ function Progress({ progress, locale, t }: { progress: SubscriptionProgress; loc
 }
 
 export type SubscriptionAction =
-  | 'files'
-  | 'activity'
-  | 'cancelSearch'
-  | 'search'
-  | 'archive'
-  | 'metadata'
-  | 'toggle'
-  | 'edit'
-  | 'remove'
+  'files' | 'activity' | 'cancelSearch' | 'search' | 'archive' | 'metadata' | 'toggle' | 'edit' | 'remove'
 
 export function SubscriptionRows({
   rows,

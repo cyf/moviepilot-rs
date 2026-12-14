@@ -18,7 +18,7 @@ use lofty::{
     iff::{aiff::AiffFile, wav::WavFile},
     mp4::{Atom, AtomData, AtomIdent, Ilst, Mp4Codec, Mp4File},
     mpeg::MpegFile,
-    ogg::{OggPictureStorage, OpusFile, VorbisComments, VorbisFile},
+    ogg::{tag::VorbisComments, OggPictureStorage, OpusFile, VorbisFile},
     picture::{Picture, PictureType},
     probe::Probe,
     tag::{Accessor, ItemValue, Tag, TagExt},
@@ -35,7 +35,7 @@ use std::{
 
 pub(super) enum Native {
     Flac(FlacFile),
-    Mp3(MpegFile),
+    Mp3(Box<MpegFile>),
     Iff(Id3v2Tag),
     Dsd(Id3v2Tag),
     Ape(ApeTag),
@@ -44,7 +44,7 @@ pub(super) enum Native {
     Opus(OpusFile),
 }
 
-fn parser_error(_: lofty::error::LoftyError) -> crate::AppError {
+fn parser_error(_: impl std::error::Error) -> crate::AppError {
     failure("music_tagging_format")
 }
 fn frame_id(value: &str) -> FrameId<'static> {
@@ -99,7 +99,9 @@ impl Native {
                 } else {
                     options
                 };
-                Self::Mp3(MpegFile::read_from(&mut input, options).map_err(parser_error)?)
+                Self::Mp3(Box::new(
+                    MpegFile::read_from(&mut input, options).map_err(parser_error)?,
+                ))
             }
             Some(FileType::Mp4) => {
                 Self::Mp4(Mp4File::read_from(&mut input, options).map_err(parser_error)?)
@@ -157,7 +159,10 @@ impl Native {
             }
         }
         if let Self::Mp4(file) = &native {
-            if !matches!(file.properties().codec(), Mp4Codec::AAC | Mp4Codec::ALAC) {
+            if !matches!(
+                file.properties().codec(),
+                Some(Mp4Codec::AAC | Mp4Codec::ALAC)
+            ) {
                 return Err(failure("music_tagging_format"));
             }
         }
@@ -510,8 +515,8 @@ impl Native {
                 .ilst()
                 .ok_or_else(|| failure("music_tagging_format"))?
                 .save_to(&mut output, options),
-            Self::Vorbis(file) => file.save_to(&mut output, options),
-            Self::Opus(file) => file.save_to(&mut output, options),
+            Self::Vorbis(file) => file.save_to(&mut output, options.preferred_padding(0)),
+            Self::Opus(file) => file.save_to(&mut output, options.preferred_padding(0)),
         }
         .map_err(parser_error)?;
         output.check()?;
@@ -913,7 +918,7 @@ fn write_id3(tag: &mut Id3v2Tag, change: &MusicTagChange, expected: &Expected) -
             .performers
             .iter()
             .map(|(role, name)| (Cow::Owned(role.clone()), Cow::Owned(name.clone())))
-            .collect();
+            .collect::<Vec<_>>();
         tag.insert(Frame::KeyValue(KeyValueFrame::new(
             frame_id("TMCL"),
             TextEncoding::UTF8,

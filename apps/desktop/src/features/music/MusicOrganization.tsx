@@ -45,9 +45,7 @@ const MusicOrganization = component<
   const cancelRequested = observableState(false)
   const invalidated = observableState(false)
   type Action =
-    | { kind: 'execute'; id: string }
-    | { kind: 'cancel'; id: string }
-    | { kind: 'discard'; id: string; revision: string }
+    { kind: 'execute'; id: string } | { kind: 'cancel'; id: string } | { kind: 'discard'; id: string; revision: string }
   const actionFailure = observableState<{ reason: unknown; action: Action } | null>(null)
   const discarded = observableState(false)
   let historyVersion = 0,

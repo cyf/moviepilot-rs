@@ -78,7 +78,6 @@ impl Seek for CheckedFile<'_> {
     }
 }
 impl Truncate for CheckedFile<'_> {
-    type Error = io::Error;
     fn truncate(&mut self, length: u64) -> io::Result<()> {
         self.check()?;
         if length > MAX_OUTPUT_BYTES {
@@ -88,7 +87,6 @@ impl Truncate for CheckedFile<'_> {
     }
 }
 impl Length for CheckedFile<'_> {
-    type Error = io::Error;
     fn len(&self) -> io::Result<u64> {
         self.check()?;
         Ok(self.inner.metadata()?.len())

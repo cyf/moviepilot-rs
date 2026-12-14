@@ -53,7 +53,7 @@ jobs:
         os: [windows-latest, macos-latest, ubuntu-26.04]
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Read pinned Rust toolchain
         id: rust
         shell: bash

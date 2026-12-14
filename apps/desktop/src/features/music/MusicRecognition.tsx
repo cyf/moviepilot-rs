@@ -24,8 +24,7 @@ const MusicRecognition = component<
 >((scope, props) => {
   type Selection = { file_id: string; album_id: string; release_id: string; track_id: string }
   type Mutation =
-    | { kind: 'save'; review_id: string; correction: boolean }
-    | { kind: 'remove'; file_id: string; revision: string }
+    { kind: 'save'; review_id: string; correction: boolean } | { kind: 'remove'; file_id: string; revision: string }
 
   const { t, locale } = desktopStrings()
   const cueHost = shallowState<HTMLDivElement | null>(null)

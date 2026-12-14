@@ -5,7 +5,7 @@ use lofty::{
     id3::v2::{Frame, Id3v2Tag, UniqueFileIdentifierFrame},
     mp4::{Atom, AtomData, AtomIdent, DataType, Ilst, Mp4File},
     mpeg::MpegFile,
-    ogg::{OggPictureStorage, OpusFile, VorbisComments, VorbisFile},
+    ogg::{tag::VorbisComments, OggPictureStorage, OpusFile, VorbisFile},
     picture::{Picture, PictureType},
     tag::{Accessor, ItemKey, TagExt},
 };

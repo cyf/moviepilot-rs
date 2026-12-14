@@ -7,9 +7,7 @@ const KEY = /^[A-Za-z0-9_-]+$/
 type Token = { kind: 'key'; value: string } | { kind: 'and' | 'or' | 'not' | 'lparen' | 'rparen' }
 
 type Expr =
-  | { kind: 'key'; value: string }
-  | { kind: 'not'; value: Expr }
-  | { kind: 'and' | 'or'; left: Expr; right: Expr }
+  { kind: 'key'; value: string } | { kind: 'not'; value: Expr } | { kind: 'and' | 'or'; left: Expr; right: Expr }
 
 function tokenize(input: string): Token[] | null {
   if (!input || input.length > MAX_LENGTH) return null
