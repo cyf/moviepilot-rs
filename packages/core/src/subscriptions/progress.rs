@@ -102,6 +102,22 @@ fn subscription_identity_prefix(value: &Subscription) -> String {
     )
 }
 
+pub(super) fn insert_subscription_if_absent(
+    tx: &mut WriteTxn,
+    value: &Subscription,
+) -> Result<bool> {
+    if tx.get_raw("subscriptions", &value.id)?.is_some()
+        || !tx
+            .idx_prefix(subscription_identity_prefix(value))?
+            .is_empty()
+    {
+        return Ok(false);
+    }
+    write_document(tx, "subscriptions", &value.id, value)?;
+    record_change(tx, &value.id, SubscriptionChangeKind::Created)?;
+    Ok(true)
+}
+
 impl Database {
     /// Interactive creation must never overwrite an existing canonical identity.
     pub(crate) fn create_subscription_if_absent(&self, value: Subscription) -> Result<()> {
@@ -128,16 +144,7 @@ impl Database {
         self.write(|tx| {
             let mut created = 0;
             for value in &values {
-                if tx.get_raw("subscriptions", &value.id)?.is_some()
-                    || !tx
-                        .idx_prefix(subscription_identity_prefix(value))?
-                        .is_empty()
-                {
-                    continue;
-                }
-                write_document(tx, "subscriptions", &value.id, value)?;
-                record_change(tx, &value.id, SubscriptionChangeKind::Created)?;
-                created += 1;
+                created += usize::from(insert_subscription_if_absent(tx, value)?);
             }
             Ok(created)
         })

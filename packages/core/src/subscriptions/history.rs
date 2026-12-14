@@ -6,6 +6,44 @@ use crate::{
     service::{id, lock, now},
     AppError, Engine, Result,
 };
+use chrono::{DateTime, TimeDelta, Utc};
+use serde::{Deserialize, Serialize};
+
+const SEASON_FOLLOWS: &str = "subscription_season_follows";
+
+#[derive(Serialize, Deserialize)]
+struct SeasonFollow {
+    history_id: String,
+    check_after: DateTime<Utc>,
+}
+
+fn next_season(sub: &Subscription) -> Option<u32> {
+    if !sub.follow_new_seasons
+        || sub.media.kind != "tv"
+        || sub.media.provider != MetadataProviderKind::Tmdb
+    {
+        return None;
+    }
+    sub.season
+        .filter(|season| (1..99).contains(season))
+        .map(|season| season + 1)
+}
+
+fn next_season_subscription(sub: &Subscription, season: u32) -> Subscription {
+    let mut next = sub.clone();
+    next.id = sub.media.subscription_key(Some(season));
+    next.revision = id();
+    next.media.episode_order_revision = None;
+    next.season = Some(season);
+    next.start_episode = 1;
+    next.end_episode = None;
+    next.enabled = true;
+    next.last_run = None;
+    if next.quality.full_season_upgrades {
+        next.episode_policy = EpisodePolicy::Metadata;
+    }
+    next
+}
 
 fn changed() -> AppError {
     AppError::new(
@@ -103,6 +141,16 @@ impl Database {
                 }
             }
             write_document(tx, "subscription_history", &record.id, record)?;
+            if next_season(sub).is_some() {
+                tx.put(
+                    SEASON_FOLLOWS,
+                    &record.id,
+                    &SeasonFollow {
+                        history_id: record.id.clone(),
+                        check_after: Utc::now(),
+                    },
+                )?;
+            }
             let event_id = format!("subscription_completed:{}", record.id);
             insert_event(
                 tx,
@@ -164,9 +212,65 @@ impl Database {
             write_document(tx, "subscriptions", &sub.id, &sub)?;
             record_change(tx, &sub.id, SubscriptionChangeKind::Restored)?;
             write_document(tx, "subscription_history", key, &record)?;
+            tx.delete(SEASON_FOLLOWS, key)?;
             Ok(sub)
         })
     }
+
+    fn claim_season_follow(&self, history_id: &str, next: &Subscription) -> Result<bool> {
+        let now = Utc::now();
+        self.write(|tx| {
+            let Some(mut follow) = tx.get::<SeasonFollow>(SEASON_FOLLOWS, history_id)? else {
+                return Ok(false);
+            };
+            if follow.check_after > now {
+                return Ok(false);
+            }
+            if next_season_already_subscribed(tx, next)? {
+                tx.delete(SEASON_FOLLOWS, history_id)?;
+                return Ok(false);
+            }
+            follow.check_after = now + TimeDelta::hours(1);
+            tx.put(SEASON_FOLLOWS, history_id, &follow)?;
+            Ok(true)
+        })
+    }
+
+    fn publish_season_follow(&self, history_id: &str, next: &Subscription) -> Result<bool> {
+        crate::automation::validate_subscription(next)?;
+        self.write(|tx| {
+            if tx.get_raw(SEASON_FOLLOWS, history_id)?.is_none() {
+                return Ok(false);
+            }
+            let created = !next_season_already_subscribed(tx, next)?
+                && super::progress::insert_subscription_if_absent(tx, next)?;
+            tx.delete(SEASON_FOLLOWS, history_id)?;
+            Ok(created)
+        })
+    }
+}
+
+fn next_season_already_subscribed(tx: &mut WriteTxn, next: &Subscription) -> Result<bool> {
+    if tx.get_raw("subscriptions", &next.id)?.is_some() {
+        return Ok(true);
+    }
+    let prefix = format!("hist/media/tv/{}/", next.media.id);
+    for (_, id) in tx.idx_prefix(prefix)? {
+        let id = std::str::from_utf8(&id)
+            .map_err(|_| AppError::new("invalid_data", "Invalid subscription history index."))?;
+        if tx
+            .get::<SubscriptionHistory>("subscription_history", id)?
+            .is_some_and(|record| {
+                let completed = record.subscription;
+                completed.season == next.season
+                    && completed.media.provider == next.media.provider
+                    && completed.media.same_episode_order(&next.media)
+            })
+        {
+            return Ok(true);
+        }
+    }
+    Ok(false)
 }
 
 impl Engine {
@@ -227,7 +331,7 @@ impl Engine {
             "notifications",
             "Subscription completion notification queued",
         );
-        if let Err(error) = self.follow_next_season(&record.subscription).await {
+        if let Err(error) = self.follow_archived_season(&record).await {
             tracing::warn!(code=%error.code, "Next-season follow deferred after archive");
         }
         Ok(record)
@@ -248,58 +352,86 @@ impl Engine {
         self.complete_subscription_snapshot(&sub, basis).await
     }
 
-    /// Create the next TMDB season subscription when a season-scoped title opts in.
-    pub(crate) async fn follow_next_season(
-        &self,
-        sub: &Subscription,
-    ) -> Result<Option<Subscription>> {
-        if !sub.follow_new_seasons || sub.media.kind != "tv" {
-            return Ok(None);
+    async fn season_is_listed(&self, media: &Media, season: u32) -> Result<bool> {
+        if let Some(group) = media.episode_group.as_deref() {
+            let details = self
+                .media_episode_group(media.id, group, Some(MetadataProviderKind::Tmdb))
+                .await?;
+            return Ok(details
+                .seasons
+                .iter()
+                .any(|summary| summary.season == season && !summary.episodes.is_empty()));
         }
-        sub.media.require_tmdb()?;
-        let Some(season) = sub.season.filter(|season| (1..99).contains(season)) else {
-            return Ok(None);
-        };
-        let next = season + 1;
-        let next_id = sub.media.subscription_key(Some(next));
-        if self
-            .db
-            .get::<Subscription>("subscriptions", &next_id)?
-            .is_some()
-        {
-            return Ok(None);
-        }
-        let (provider, language) = self.metadata_provider_snapshot(None)?;
-        let details = provider.rich_details(sub.media.id, "tv", &language).await?;
-        if !details
+        let (provider, language) =
+            self.metadata_provider_snapshot(Some(MetadataProviderKind::Tmdb))?;
+        let details = provider.rich_details(media.id, "tv", &language).await?;
+        Ok(details
             .seasons
             .iter()
-            .any(|summary| summary.season == next && summary.episode_count > 0)
+            .any(|summary| summary.season == season && summary.episode_count > 0))
+    }
+
+    async fn follow_archived_season(&self, record: &SubscriptionHistory) -> Result<bool> {
+        let sub = &record.subscription;
+        let Some(season) = next_season(sub) else {
+            return Ok(false);
+        };
+        let next = next_season_subscription(sub, season);
+        let created = self.db.claim_season_follow(&record.id, &next)?
+            && self.season_is_listed(&sub.media, season).await?
+            && self.db.publish_season_follow(&record.id, &next)?;
+        if created {
+            self.emit("subscriptions", "Next season subscription created");
+        }
+        Ok(created)
+    }
+
+    async fn follow_active_season(&self, sub: &Subscription, season: u32) -> Result<bool> {
+        let next = next_season_subscription(sub, season);
+        if self
+            .db
+            .get::<Subscription>("subscriptions", &next.id)?
+            .is_some()
+            || !self.season_is_listed(&sub.media, season).await?
         {
-            return Ok(None);
+            return Ok(false);
         }
-        let mut next_sub = sub.clone();
-        next_sub.id = next_id;
-        next_sub.revision = id();
-        next_sub.season = Some(next);
-        next_sub.start_episode = 1;
-        next_sub.end_episode = None;
-        next_sub.enabled = true;
-        next_sub.last_run = None;
-        match self.db.create_subscription_if_absent(next_sub.clone()) {
-            Ok(()) => {
-                self.emit("subscriptions", "Next season subscription created");
-                Ok(Some(next_sub))
-            }
-            Err(error) if error.code == "subscription_exists" => Ok(None),
-            Err(error) => Err(error),
+        let created = self.db.create_subscriptions_if_absent(vec![next])? != 0;
+        if created {
+            self.emit("subscriptions", "Next season subscription created");
         }
+        Ok(created)
     }
 
     pub async fn reconcile_season_follows(&self) -> Result<u32> {
         let mut created = 0;
+        let now = Utc::now();
+        let mut pending = self.db.list::<SeasonFollow>(SEASON_FOLLOWS)?;
+        pending.retain(|follow| follow.check_after <= now);
+        pending.sort_unstable_by(|a, b| {
+            a.check_after
+                .cmp(&b.check_after)
+                .then(a.history_id.cmp(&b.history_id))
+        });
+        for follow in pending.into_iter().take(4) {
+            let Some(record) = self
+                .db
+                .get::<SubscriptionHistory>("subscription_history", &follow.history_id)?
+            else {
+                continue;
+            };
+            match self.follow_archived_season(&record).await {
+                Ok(followed) => created += u32::from(followed),
+                Err(error) => {
+                    tracing::warn!(code=%error.code, "Archived next-season follow deferred")
+                }
+            }
+        }
         for sub in self.subscriptions()? {
-            if !sub.enabled || !sub.follow_new_seasons {
+            let Some(season) = next_season(&sub) else {
+                continue;
+            };
+            if !sub.enabled {
                 continue;
             }
             let metadata = self.subscription_metadata(&sub)?;
@@ -313,9 +445,8 @@ impl Engine {
             {
                 continue;
             }
-            match self.follow_next_season(&sub).await {
-                Ok(Some(_)) => created += 1,
-                Ok(None) => {}
+            match self.follow_active_season(&sub, season).await {
+                Ok(followed) => created += u32::from(followed),
                 Err(error) => {
                     tracing::warn!(code=%error.code, "Next-season follow deferred")
                 }
@@ -350,7 +481,9 @@ impl Engine {
                 }
             }
         }
-        let _ = self.reconcile_season_follows().await;
+        if let Err(error) = self.reconcile_season_follows().await {
+            tracing::warn!(code=%error.code, "Next-season follow reconciliation deferred");
+        }
         Ok(completed)
     }
 
@@ -416,7 +549,10 @@ impl Engine {
         Ok(sub)
     }
     pub fn delete_subscription_history(&self, key: &str) -> Result<()> {
-        self.db.delete("subscription_history", key)?;
+        self.db.write_once(|tx| {
+            tx.delete("subscription_history", key)?;
+            tx.delete(SEASON_FOLLOWS, key)
+        })?;
         self.emit("subscriptions", "Subscription completion history deleted");
         Ok(())
     }

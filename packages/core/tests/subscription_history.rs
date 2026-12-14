@@ -978,3 +978,83 @@ async fn completed_season_with_follow_creates_the_next_tmdb_season_once() {
     assert_eq!(active[0].id, "tv:42:2");
     assert_eq!(engine.reconcile_season_follows().await.unwrap(), 0);
 }
+
+#[tokio::test]
+async fn archived_season_follows_resume_after_restart_when_tmdb_lists_the_season() {
+    let fixture = Fixture::new();
+    let mut sub = fixture.sub("tv", SubscriptionCompletionPolicy::ArchiveAcquired);
+    sub.follow_new_seasons = true;
+    let sub = fixture.save(sub);
+    fixture.acquisition(
+        &sub,
+        AcquisitionScope::Season { season: 1 },
+        "A.Show.S01.2160p",
+        AcquisitionState::Submitted,
+    );
+    let root = fixture.root;
+    drop(fixture.engine);
+
+    let server = MockServer::start().await;
+    let vault = Arc::new(MemoryVault::default());
+    let engine = Engine::with_vault(root.path(), vault.clone()).unwrap();
+    let mut settings = engine.settings().unwrap();
+    settings.tmdb_url = server.uri();
+    settings.metadata_provider = MetadataProviderKind::Bangumi;
+    engine.save_settings(settings).unwrap();
+    engine.set_secret("tmdb_token", "fixture-secret").unwrap();
+    Mock::given(method("GET"))
+        .and(path("/tv/42"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+            "id":42,"name":"A Show","seasons":[
+                {"id":1,"season_number":1,"episode_count":2}
+            ]
+        })))
+        .expect(1)
+        .mount(&server)
+        .await;
+    let archive = engine
+        .complete_subscription(
+            &sub.id,
+            &sub.revision,
+            SubscriptionCompletionBasis::Acquired,
+        )
+        .await
+        .unwrap();
+    assert!(engine.subscriptions().unwrap().is_empty());
+    assert_eq!(engine.reconcile_season_follows().await.unwrap(), 0);
+    server.verify().await;
+    server.reset().await;
+    engine
+        .db
+        .update::<Value>("subscription_season_follows", &archive.id, |follow| {
+            follow["check_after"] = json!(Utc::now() - Duration::minutes(1));
+        })
+        .unwrap();
+    drop(engine);
+
+    Mock::given(method("GET"))
+        .and(path("/tv/42"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+            "id":42,"name":"A Show","seasons":[
+                {"id":1,"season_number":1,"episode_count":2},
+                {"id":2,"season_number":2,"episode_count":8}
+            ]
+        })))
+        .expect(1)
+        .mount(&server)
+        .await;
+    let engine = Engine::with_vault(root.path(), vault).unwrap();
+    assert_eq!(engine.reconcile_season_follows().await.unwrap(), 1);
+    let active = engine.subscriptions().unwrap();
+    assert_eq!(active.len(), 1);
+    assert_eq!(active[0].id, "tv:42:2");
+    assert!(active[0].enabled);
+    assert_eq!(active[0].end_episode, None);
+    assert_eq!(engine.reconcile_season_follows().await.unwrap(), 0);
+    assert!(engine
+        .db
+        .list::<Value>("subscription_season_follows")
+        .unwrap()
+        .is_empty());
+    server.verify().await;
+}

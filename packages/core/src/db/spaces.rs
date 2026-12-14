@@ -58,6 +58,7 @@ impl Keyspaces {
             | "community"
             | "subscription_acquisitions"
             | "subscription_history"
+            | "subscription_season_follows"
             | "subscription_metadata"
             | "subscription_calendar"
             | "subscription_search_batches"
