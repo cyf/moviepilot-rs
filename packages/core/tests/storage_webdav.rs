@@ -1345,8 +1345,19 @@ async fn local_storage_organization_keeps_the_episode_group_declared_in_the_show
 
 #[tokio::test]
 async fn reviewed_movie_title_organizes_the_remote_video_and_its_subtitle() {
+    organize_reviewed_movie_files(false, false).await;
+}
+
+#[tokio::test]
+async fn selected_subtitle_uses_sibling_video_without_transferring_it() {
+    organize_reviewed_movie_files(true, false).await;
+    organize_reviewed_movie_files(true, true).await;
+}
+
+async fn organize_reviewed_movie_files(subtitle_only: bool, local: bool) {
     let server = MockServer::start().await;
     let name = "Unsorted.S01E03.mkv";
+    let subtitle_name = "Unsorted.S01E03.en.srt";
     let remote_path = format!("/dav/{name}");
     let xml = format!(
         r#"<d:multistatus xmlns:d="DAV:">
@@ -1365,7 +1376,7 @@ async fn reviewed_movie_title_organizes_the_remote_video_and_its_subtitle() {
                 .insert_header("etag", "\"video\"")
                 .set_body_bytes(b"fixture mkv\n".to_vec()),
         )
-        .expect(1)
+        .expect(if subtitle_only { 0 } else { 1 })
         .mount(&server)
         .await;
     Mock::given(method("GET"))
@@ -1375,7 +1386,7 @@ async fn reviewed_movie_title_organizes_the_remote_video_and_its_subtitle() {
                 .insert_header("etag", "\"subtitle\"")
                 .set_body_bytes(b"fixture srt\n".to_vec()),
         )
-        .expect(1)
+        .expect(if local { 0 } else { 1 })
         .mount(&server)
         .await;
     Mock::given(method("GET"))
@@ -1397,18 +1408,32 @@ async fn reviewed_movie_title_organizes_the_remote_video_and_its_subtitle() {
     settings.subtitle_default_language = "en".into();
     engine.save_settings(settings).unwrap();
     engine.set_secret("tmdb_token", "workflow-fixture").unwrap();
-    let connection_id = connection(&engine, &server).config.id;
-    let page = engine
-        .storage_remote_list(StorageRemoteListRequest {
-            connection_id,
-            path: String::new(),
-        })
-        .await
-        .unwrap();
+    let page = if local {
+        let incoming = library.path().join("Incoming");
+        std::fs::create_dir(&incoming).unwrap();
+        std::fs::write(incoming.join(name), b"fixture mkv\n").unwrap();
+        std::fs::write(incoming.join(subtitle_name), b"fixture srt\n").unwrap();
+        engine
+            .storage_list(StorageListRequest {
+                root_id: "library".into(),
+                path: "Incoming".into(),
+                show_hidden: false,
+            })
+            .unwrap()
+    } else {
+        let connection_id = connection(&engine, &server).config.id;
+        engine
+            .storage_remote_list(StorageRemoteListRequest {
+                connection_id,
+                path: String::new(),
+            })
+            .await
+            .unwrap()
+    };
     let file = page
         .entries
         .iter()
-        .find(|entry| entry.path == name)
+        .find(|entry| entry.name == if subtitle_only { subtitle_name } else { name })
         .unwrap();
     let target_revision = engine
         .storage_roots()
@@ -1449,11 +1474,15 @@ async fn reviewed_movie_title_organizes_the_remote_video_and_its_subtitle() {
         })
         .await
         .unwrap();
-    let [video, subtitle] = review.transfers.as_slice() else {
-        panic!("expected the selected video and its subtitle: {review:?}");
+    let (video, subtitle) = match (subtitle_only, review.transfers.as_slice()) {
+        (true, [subtitle]) => (None, subtitle),
+        (false, [video, subtitle]) => (Some(video), subtitle),
+        _ => panic!("unexpected transfer selection: {review:?}"),
     };
-    assert_eq!(video.request.target.name, "Reviewed Film.mkv");
-    assert_eq!(subtitle.request.source.path, "Unsorted.S01E03.en.srt");
+    if let Some(video) = video {
+        assert_eq!(video.request.target.name, "Reviewed Film.mkv");
+    }
+    assert!(subtitle.request.source.path.ends_with(subtitle_name));
     assert_eq!(subtitle.request.target.name, "Reviewed Film.default.en.srt");
     assert!(review.skipped_paths.is_empty());
     let output = library.path().join("Movies").join("Reviewed Film.mkv");
@@ -1477,12 +1506,18 @@ async fn reviewed_movie_title_organizes_the_remote_video_and_its_subtitle() {
     .await
     .unwrap();
     assert_eq!(completed.state, "completed", "{completed:?}");
-    assert_eq!(std::fs::read(output).unwrap(), b"fixture mkv\n");
     assert_eq!(
         std::fs::read(library.path().join("Movies/Reviewed Film.default.en.srt")).unwrap(),
         b"fixture srt\n"
     );
     let history = engine.organization_history(None, None, 1).unwrap();
+    let Some(video) = video else {
+        assert!(!output.exists());
+        assert!(history.items.is_empty());
+        server.verify().await;
+        return;
+    };
+    assert_eq!(std::fs::read(output).unwrap(), b"fixture mkv\n");
     let record = &history.items[0];
     assert_eq!(
         record.source.as_deref(),

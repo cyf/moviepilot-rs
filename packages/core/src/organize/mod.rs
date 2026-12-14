@@ -13,7 +13,8 @@ use std::{
 };
 pub(crate) use subtitles::{
     audio_track, downloaded_sidecar_name, subtitle_folder, subtitle_video_stems,
-    tag as subtitle_tag, workflow_sidecar_name, workflow_sidecar_suffix,
+    supported as supported_subtitle, tag as subtitle_tag, workflow_sidecar_name,
+    workflow_sidecar_suffix,
 };
 
 pub(crate) fn bluray_files(root: &Path) -> Result<Vec<PathBuf>> {

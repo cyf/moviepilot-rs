@@ -5,7 +5,10 @@ use crate::{
     models::{Job, LibraryItem, LocalizedMessage, WorkflowRun},
     models::{Media, MetadataProviderKind, ReleaseRecognition},
     naming::{self, RenderContext, Renderer},
-    organize::{subtitle_folder, subtitle_tag, workflow_sidecar_name, workflow_sidecar_suffix},
+    organize::{
+        subtitle_folder, subtitle_tag, supported_subtitle, workflow_sidecar_name,
+        workflow_sidecar_suffix,
+    },
     providers::ArtworkProvider,
     recognize::episode_format::{recommendation, EpisodeFormat},
     scrape::{fetch_image, image_extension, movie_artwork},
@@ -50,6 +53,7 @@ pub(crate) struct StorageRecognition<'a> {
     pub category_folders: Option<bool>,
     pub skip_success: bool,
     pub skip_tv_extras: bool,
+    pub standalone_subtitles: HashSet<(String, String)>,
 }
 
 #[derive(Deserialize, Serialize)]
@@ -455,6 +459,13 @@ impl Engine {
             None
         };
         let recognition = StorageRecognition {
+            standalone_subtitles: std::iter::once(&primary)
+                .chain(&additional)
+                .filter(|entry| {
+                    !entry.directory && supported_subtitle(Path::new(&entry.source.path))
+                })
+                .map(|entry| (entry.source.root_id.clone(), entry.source.path.clone()))
+                .collect(),
             episode_format: episode_format.as_ref(),
             media: media.as_ref(),
             history: history.as_ref(),
@@ -1855,6 +1866,82 @@ impl Engine {
         }))
     }
 
+    async fn selected_subtitle_videos(
+        self: &Arc<Self>,
+        files: &[StorageFileDownloadRequest],
+        selection: &StorageRecognition<'_>,
+        exclusions: &[fancy_regex::Regex],
+        cancelled: &AtomicBool,
+    ) -> Result<HashMap<usize, Option<StorageFileDownloadRequest>>> {
+        let mut folders = HashMap::new();
+        let mut owners = HashMap::new();
+        for (index, subtitle) in files.iter().enumerate().filter(|(_, file)| {
+            selection
+                .standalone_subtitles
+                .contains(&(file.root_id.clone(), file.path.clone()))
+        }) {
+            let parent = subtitle
+                .path
+                .rsplit_once('/')
+                .map_or("", |(parent, _)| parent);
+            let page = match folders.entry((&subtitle.root_id, parent)) {
+                std::collections::hash_map::Entry::Occupied(entry) => entry.into_mut(),
+                std::collections::hash_map::Entry::Vacant(entry) => entry.insert(
+                    self.list_workflow_storage(
+                        StorageListRequest {
+                            root_id: subtitle.root_id.clone(),
+                            path: parent.into(),
+                            show_hidden: false,
+                        },
+                        cancelled,
+                    )
+                    .await?,
+                ),
+            };
+            if page.truncated {
+                return Err(scan_limit());
+            }
+            if page.root.id != subtitle.root_id || page.root.revision != subtitle.root_revision {
+                return Err(AppError::new(
+                    "storage_changed",
+                    "The subtitle folder changed. Scan again.",
+                ));
+            }
+            let path = Path::new(&subtitle.path);
+            let mut candidates = page
+                .entries
+                .iter()
+                .filter_map(|entry| {
+                    let video = Path::new(&entry.path);
+                    if !matches!(entry.kind, StorageEntryKind::File)
+                        || entry.revision.is_empty()
+                        || !crate::library::supported(video)
+                        || crate::organize::bluray_root(video).is_some()
+                    {
+                        return None;
+                    }
+                    workflow_sidecar_suffix(path, video).map(|(score, _, _)| (score, entry))
+                })
+                .collect::<Vec<_>>();
+            candidates.sort_unstable_by_key(|(score, _)| std::cmp::Reverse(*score));
+            let owner = match candidates.as_slice() {
+                [(score, entry), rest @ ..]
+                    if rest.first().is_none_or(|(next, _)| next < score)
+                        && !crate::organize::exclusions::blocked(exclusions, &entry.path)? =>
+                {
+                    Some(StorageFileDownloadRequest {
+                        path: entry.path.clone(),
+                        revision: entry.revision.clone(),
+                        ..subtitle.clone()
+                    })
+                }
+                _ => None,
+            };
+            owners.insert(index, owner);
+        }
+        Ok(owners)
+    }
+
     async fn plan_storage_organization(
         self: &Arc<Self>,
         run_id: Option<&str>,
@@ -1927,8 +2014,24 @@ impl Engine {
                 !completed
             });
         }
+        let subtitle_owners = match manual {
+            Some(selection) => {
+                self.selected_subtitle_videos(&files, selection, &exclusions, cancelled)
+                    .await?
+            }
+            None => HashMap::new(),
+        };
+        let mut recognition_files = files.clone();
+        for owner in subtitle_owners.values().flatten() {
+            if !recognition_files
+                .iter()
+                .any(|file| file.root_id == owner.root_id && file.path == owner.path)
+            {
+                recognition_files.push(owner.clone());
+            }
+        }
         let recognized = self
-            .recognize_storage_files(run_id, &files, manual, false, cancelled)
+            .recognize_storage_files(run_id, &recognition_files, manual, false, cancelled)
             .await?;
         let settings = self.settings()?;
         let policy = self.classification_library()?.state.policy;
@@ -1942,6 +2045,7 @@ impl Engine {
         let mut unavailable = Vec::new();
         let mut scrape_sources = HashMap::new();
         let mut library_sources = HashMap::new();
+        let mut matched_subtitles = HashSet::new();
         let multiple_files = recognized
             .matches
             .iter()
@@ -2049,60 +2153,84 @@ impl Engine {
                 directory,
                 name: name.into(),
             };
-            let video = requests.len();
-            if manual.is_some_and(|selection| selection.scrape) {
-                scrape_sources.insert(video, (media.clone(), item.recognition.clone()));
-            }
-            if (run_id.is_some() || target.root_id == "library" || is_remote_root(&target.root_id))
-                && !matches!(mode, StorageTransferMode::Softlink)
+            let video = if files
+                .iter()
+                .any(|file| file.root_id == item.file.root_id && file.path == item.file.path)
             {
-                library_sources.insert(
-                    video,
-                    OrganizationVideo {
-                        media: media.clone(),
-                        recognition: item.recognition.clone(),
-                        classification,
-                        bluray: item.bluray,
+                let index = requests.len();
+                if manual.is_some_and(|selection| selection.scrape) {
+                    scrape_sources.insert(index, (media.clone(), item.recognition.clone()));
+                }
+                if (run_id.is_some()
+                    || target.root_id == "library"
+                    || is_remote_root(&target.root_id))
+                    && !matches!(mode, StorageTransferMode::Softlink)
+                {
+                    library_sources.insert(
+                        index,
+                        OrganizationVideo {
+                            media: media.clone(),
+                            recognition: item.recognition.clone(),
+                            classification,
+                            bluray: item.bluray,
+                        },
+                    );
+                }
+                requests.push((
+                    None,
+                    StorageTransferRequest {
+                        source: item.file.clone(),
+                        mode,
+                        target: target.clone(),
                     },
-                );
-            }
-            requests.push((
-                None,
-                StorageTransferRequest {
-                    source: item.file.clone(),
-                    mode,
-                    target: target.clone(),
-                },
-            ));
+                ));
+                Some(index)
+            } else {
+                None
+            };
             if item.bluray {
                 continue;
             }
-            for subtitle in files.iter().filter(|file| {
+            for (index, subtitle) in files.iter().enumerate().filter(|(_, file)| {
                 file.root_id == item.file.root_id && file.root_revision == item.file.root_revision
             }) {
                 let subtitle_path = Path::new(&subtitle.path);
-                let language = &settings.subtitle_default_language;
-                let Some(subtitle_name) = workflow_sidecar_name(
-                    subtitle_path,
-                    Path::new(&item.file.path),
-                    name,
-                    language,
-                ) else {
-                    continue;
+                let video_path = Path::new(&item.file.path);
+                let explicit = subtitle_owners.get(&index);
+                let owns_subtitle = match explicit {
+                    Some(Some(owner)) => {
+                        owner.path == item.file.path && owner.revision == item.file.revision
+                    }
+                    Some(None) => video.is_some() && subtitle_path.parent() != video_path.parent(),
+                    None => video.is_some(),
                 };
-                if files.iter().chain(&previously_organized).any(|other| {
-                    other.root_id == item.file.root_id
-                        && other.root_revision == item.file.root_revision
-                        && competing_subtitle_video(
-                            subtitle_path,
-                            Path::new(&item.file.path),
-                            Path::new(&other.path),
-                        )
-                }) {
+                if !owns_subtitle {
                     continue;
                 }
+                let language = &settings.subtitle_default_language;
+                let Some(subtitle_name) =
+                    workflow_sidecar_name(subtitle_path, video_path, name, language)
+                else {
+                    continue;
+                };
+                if explicit.and_then(Option::as_ref).is_none()
+                    && files.iter().chain(&previously_organized).any(|other| {
+                        other.root_id == item.file.root_id
+                            && other.root_revision == item.file.root_revision
+                            && competing_subtitle_video(
+                                subtitle_path,
+                                video_path,
+                                Path::new(&other.path),
+                            )
+                    })
+                {
+                    continue;
+                }
+                if explicit.is_some() {
+                    matched_subtitles.insert(index);
+                }
                 requests.push((
-                    Some(video),
+                    video,
                     StorageTransferRequest {
                         source: subtitle.clone(),
                         mode,
@@ -2192,7 +2320,26 @@ impl Engine {
             previously_organized,
             previous_destinations,
             unavailable,
-            unrecognized: recognized.unrecognized.into_iter().cloned().collect(),
+            unrecognized: recognized
+                .unrecognized
+                .into_iter()
+                .filter(|video| {
+                    files
+                        .iter()
+                        .any(|file| file.root_id == video.root_id && file.path == video.path)
+                })
+                .cloned()
+                .chain(
+                    files
+                        .iter()
+                        .enumerate()
+                        .filter(|(index, _)| {
+                            subtitle_owners.contains_key(index)
+                                && !matched_subtitles.contains(index)
+                        })
+                        .map(|(_, file)| file.clone()),
+                )
+                .collect(),
             below_minimum: recognized.below_minimum,
             scrape,
             videos,

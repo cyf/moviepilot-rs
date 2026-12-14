@@ -5,7 +5,7 @@ use crate::recognize::{normalized_title, words::Words};
 use std::collections::{HashMap, HashSet};
 
 pub(super) const MAX_BYTES: u64 = 256 * 1024 * 1024;
-pub(super) fn supported(path: &Path) -> bool {
+pub(crate) fn supported(path: &Path) -> bool {
     path.extension()
         .and_then(|v| v.to_str())
         .is_some_and(|ext| {
