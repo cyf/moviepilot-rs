@@ -10,8 +10,9 @@ use crate::{
     service::{id, lock, now, source_signature},
     AppError, Engine, Result,
 };
+use futures_util::FutureExt;
 pub(crate) use location::{item_root, root_identity, trusted_root};
-use notify::{RecursiveMode, Watcher};
+use notify::{Event, EventKind, RecommendedWatcher, RecursiveMode, Watcher};
 use sha2::{Digest, Sha256};
 use std::{
     collections::{HashMap, HashSet},
@@ -21,8 +22,12 @@ use std::{
         atomic::{AtomicBool, Ordering},
         Arc,
     },
+    time::Duration,
 };
-use tokio::sync::mpsc;
+use tokio::{
+    sync::Notify,
+    time::{Instant, MissedTickBehavior},
+};
 
 pub(crate) struct ScanProgress<'a> {
     pub(crate) library_path: &'a str,
@@ -214,92 +219,89 @@ impl Walker<'_> {
 impl Engine {
     /// Keep the durable inventory synchronized with an opted-in library root.
     pub async fn run_library_watcher(self: Arc<Self>) {
-        let (events, mut incoming) = mpsc::channel(256);
-        let callback = move |event| {
-            let _ = events.try_send(event);
-        };
-        let mut watcher = match notify::recommended_watcher(callback) {
-            Ok(watcher) => watcher,
-            Err(error) => {
-                tracing::warn!(%error, "Library watcher could not start");
-                return;
-            }
-        };
-        let mut watched: Option<std::path::PathBuf> = None;
-        let mut configuration_tick = tokio::time::interval(std::time::Duration::from_secs(2));
-        let fallback_interval = std::time::Duration::from_secs(30);
-        let mut reconcile_at = tokio::time::Instant::now() + fallback_interval;
+        let wake = Arc::new(Notify::new());
+        let events = wake.clone();
+        let watcher =
+            match notify::recommended_watcher(move |event: notify::Result<Event>| match event {
+                Ok(event) if !matches!(event.kind, EventKind::Access(_)) => events.notify_one(),
+                Err(error) => {
+                    tracing::debug!(%error, "Library watcher reported a filesystem error")
+                }
+                _ => {}
+            }) {
+                Ok(watcher) => Some(watcher),
+                Err(error) => {
+                    tracing::warn!(%error, "Library watcher unavailable; using periodic scans");
+                    None
+                }
+            };
+        self.monitor_library(watcher, &wake, Duration::from_secs(30))
+            .await;
+    }
+
+    async fn monitor_library(
+        self: &Arc<Self>,
+        mut watcher: Option<RecommendedWatcher>,
+        wake: &Notify,
+        fallback_interval: Duration,
+    ) {
+        let mut configured: Option<PathBuf> = None;
+        let mut watching = false;
+        let mut configuration_tick = tokio::time::interval(Duration::from_secs(2));
+        configuration_tick.set_missed_tick_behavior(MissedTickBehavior::Skip);
+        let mut reconcile_at = Instant::now();
         loop {
-            configuration_tick.tick().await;
+            let changed = tokio::select! {
+                _ = configuration_tick.tick() => false,
+                _ = tokio::time::sleep_until(reconcile_at), if configured.is_some() => false,
+                _ = wake.notified(), if watching => {
+                    tokio::time::sleep(Duration::from_millis(750)).await;
+                    let _ = wake.notified().now_or_never();
+                    true
+                }
+            };
             let settings = match self.settings() {
                 Ok(settings) => settings,
                 Err(error) => {
                     tracing::warn!(code=%error.code, "Library watcher settings unavailable");
+                    reconcile_at = Instant::now() + fallback_interval;
                     continue;
                 }
             };
-            let requested = if settings.library_watch_enabled && !settings.library_path.is_empty() {
-                Some(std::path::PathBuf::from(settings.library_path))
-            } else {
-                None
-            };
-            if requested != watched {
-                if let Some(previous) = watched.take() {
-                    if let Err(error) = watcher.unwatch(&previous) {
+            let requested = (settings.library_watch_enabled && !settings.library_path.is_empty())
+                .then(|| PathBuf::from(settings.library_path));
+            if requested != configured {
+                if let (true, Some(watcher), Some(previous)) =
+                    (watching, watcher.as_mut(), configured.as_deref())
+                {
+                    if let Err(error) = watcher.unwatch(previous) {
                         tracing::debug!(%error, path=%previous.display(), "Library watcher unwatch deferred");
                     }
                 }
-                if let Some(path) = requested {
-                    match watcher.watch(&path, RecursiveMode::Recursive) {
-                        Ok(()) => {
-                            tracing::info!(path=%path.display(), "Library watcher enabled");
-                            watched = Some(path);
-                            if let Err(error) = self.scan_library().await {
-                                tracing::warn!(code=%error.code, "Initial automatic library reconciliation deferred");
-                            }
-                            reconcile_at = tokio::time::Instant::now() + fallback_interval;
-                        }
-                        Err(error) => {
-                            tracing::warn!(%error, path=%path.display(), "Library watcher could not watch library path");
-                        }
+                configured = requested;
+                watching = false;
+                reconcile_at = Instant::now();
+            }
+            let Some(path) = configured.as_deref() else {
+                continue;
+            };
+            if !changed && Instant::now() < reconcile_at {
+                continue;
+            }
+            if let (false, Some(watcher)) = (watching, watcher.as_mut()) {
+                match watcher.watch(path, RecursiveMode::Recursive) {
+                    Ok(()) => watching = true,
+                    Err(error) => {
+                        tracing::debug!(%error, path=%path.display(), "Library watch registration deferred");
                     }
                 }
             }
-            if watched.is_none() {
-                continue;
-            }
-            // Some network filesystems do not emit reliable recursive
-            // notifications. Keep a bounded safety reconciliation without
-            // turning every idle daemon into a full-library scanner.
-            let event = tokio::select! {
-                event = incoming.recv() => event,
-                _ = configuration_tick.tick() => continue,
-                _ = tokio::time::sleep_until(reconcile_at) => {
-                    if let Err(error) = self.scan_library().await {
-                        if error.code != "busy" {
-                            tracing::warn!(code=%error.code, "Periodic library reconciliation deferred");
-                        }
-                    }
-                    reconcile_at = tokio::time::Instant::now() + fallback_interval;
-                    continue;
-                }
-            };
-            let Some(event) = event else {
-                return;
-            };
-            if let Err(error) = event {
-                tracing::debug!(%error, "Library watcher reported a filesystem event error");
-                continue;
-            }
-            // Coalesce bursts from editors, downloaders, and filesystem moves.
-            tokio::time::sleep(std::time::Duration::from_millis(750)).await;
-            while incoming.try_recv().is_ok() {}
             if let Err(error) = self.scan_library().await {
                 if error.code != "busy" {
                     tracing::warn!(code=%error.code, "Automatic library reconciliation deferred");
                 }
             }
-            reconcile_at = tokio::time::Instant::now() + fallback_interval;
+            reconcile_at = Instant::now() + fallback_interval;
         }
     }
 
@@ -716,3 +718,7 @@ fn absent_file(mut file: LibraryFile, checked_at: &str) -> LibraryFile {
     file.checked_at = checked_at.into();
     file
 }
+
+#[cfg(test)]
+#[path = "../../tests/unit/library/watch.rs"]
+mod watch_tests;
