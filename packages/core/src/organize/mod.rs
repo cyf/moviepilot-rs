@@ -63,7 +63,7 @@ pub(crate) fn recognize_movie_source(
         if auxiliary {
             recognized.title = std::mem::take(&mut folder.title);
             recognized.tmdb_ids = recognized.tmdb_ids.or(folder.tmdb_ids.take());
-            if let Some(disc) = numbered_disc_label(name) {
+            if let Some(disc) = numbered_disc_label(name).or_else(|| disc_directory_number(file)) {
                 recognized.part = Some(format!("CD{disc}"));
             }
         }
@@ -88,15 +88,20 @@ fn movie_release_folder(
     }
     let name = recognition_name(file);
     let title = crate::recognize::normalized_title(&recognized.title);
+    let disc_directory = disc_directory_number(file);
     for (depth, parent) in file.ancestors().skip(1).take(2).enumerate() {
         let Some(parent) = parent.file_name().and_then(|name| name.to_str()) else {
             continue;
         };
+        if depth == 0 && disc_directory.is_some() {
+            continue;
+        }
         let folder = words.recognize(parent)?;
-        let numbered_disc = numbered_disc_label(name).is_some()
+        let at_release_root = depth == usize::from(disc_directory.is_some());
+        let numbered_disc = (disc_directory.is_some() || numbered_disc_label(name).is_some())
             && !folder.title.is_empty()
             && (folder.year.is_some() || folder.tmdb_ids.is_some());
-        let auxiliary = depth == 0
+        let auxiliary = at_release_root
             && (numbered_disc
                 || ((recognized.title.is_empty() || recognized.title == name)
                     && crate::recognize::auxiliary_filename_uses_parent(name, parent)));
@@ -392,16 +397,29 @@ fn numbered_disc_label(name: &str) -> Option<u32> {
         .and_then(|_| disc_number(name))
 }
 
+fn disc_directory_number(video: &Path) -> Option<u32> {
+    let directory = video.parent()?.file_name()?.to_str()?;
+    let number = numbered_disc_label(directory)?;
+    let stem = video.file_stem()?.to_str()?;
+    let name = crate::recognize::normalized_title(stem);
+    (matches!(name.as_str(), "movie" | "video" | "feature" | "main")
+        || numbered_disc_label(stem) == Some(number))
+    .then_some(number)
+}
+
 pub(crate) fn numbered_movie_disc(video: &Path, parent: &Path) -> bool {
     let (disc, name) = match bluray_root(video) {
         Some(disc) => (disc, disc.file_name()),
         None => (video, video.file_stem()),
     };
-    disc.parent() == Some(parent)
+    (disc.parent() == Some(parent)
         && name
             .and_then(|name| name.to_str())
             .and_then(numbered_disc_label)
-            .is_some()
+            .is_some())
+        || (disc == video
+            && video.parent().and_then(Path::parent) == Some(parent)
+            && disc_directory_number(video).is_some())
 }
 fn season_disc(value: &str) -> Option<u32> {
     static SEASON_DISC: std::sync::LazyLock<Option<regex::Regex>> =

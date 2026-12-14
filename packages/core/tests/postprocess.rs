@@ -862,18 +862,27 @@ async fn unassigned_bluray_discs_use_the_release_folder_and_check_each_sidecar()
 
 #[tokio::test]
 async fn unassigned_numbered_movie_files_use_the_release_folder() {
-    for conflicting_sidecar in [false, true] {
+    for (nested, conflicting_sidecar) in
+        [(false, false), (false, true), (true, false), (true, true)]
+    {
         let root = tempdir().unwrap();
         let server = MockServer::start().await;
         let source = root.path().join("A.Film.2026.1080p");
         fs::create_dir(&source).unwrap();
-        for name in ["CD1.mkv", "Disc.2.mkv"] {
-            fs::write(source.join(name), name).unwrap();
+        let paths = if nested {
+            ["CD1/Feature.mkv", "Disc 2/Video.mkv"]
+        } else {
+            ["CD1.mkv", "Disc.2.mkv"]
+        };
+        for name in paths {
+            let file = source.join(name);
+            fs::create_dir_all(file.parent().unwrap()).unwrap();
+            fs::write(file, name).unwrap();
         }
-        fs::write(source.join("CD1.en.srt"), b"subtitle").unwrap();
+        fs::write(source.join(paths[0]).with_extension("en.srt"), b"subtitle").unwrap();
         if conflicting_sidecar {
             fs::write(
-                source.join("Disc.2.nfo"),
+                source.join(paths[1]).with_extension("nfo"),
                 "<movie><title>Another Movie</title><tmdbid>43</tmdbid></movie>",
             )
             .unwrap();
@@ -904,7 +913,7 @@ async fn unassigned_numbered_movie_files_use_the_release_folder() {
         } else {
             assert_eq!(record.state, PostprocessState::Completed, "{record:?}");
             assert_eq!(items.len(), 2);
-            for (disc, name) in [(1, "CD1.mkv"), (2, "Disc.2.mkv")] {
+            for (disc, name) in (1..=2).zip(paths) {
                 let item = items
                     .iter()
                     .find(|item| {
@@ -930,7 +939,7 @@ async fn unassigned_numbered_movie_files_use_the_release_folder() {
                 }
             }
         }
-        for name in ["CD1.mkv", "Disc.2.mkv"] {
+        for name in paths {
             assert_eq!(fs::read(source.join(name)).unwrap(), name.as_bytes());
         }
     }
