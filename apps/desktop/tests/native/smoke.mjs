@@ -2493,7 +2493,7 @@ try {
     await writeFile(join(pluginSource, 'manifest.json'), JSON.stringify(packageManifest))
     await page.getByRole('textbox', { name: '本地插件包目录', exact: true }).fill(pluginSource)
     await page.getByRole('button', { name: '核对插件包', exact: true }).click()
-    await pluginPreview.getByRole('button', { name: '更新插件', exact: true }).click()
+    await page.getByRole('button', { name: '更新插件', exact: true }).click()
     await pluginCard.getByText(/v2\.0\.0 · SDK 1/).waitFor()
     const savedPluginConfiguration = await page.evaluate(() =>
       window.__TAURI_INTERNALS__.invoke('execute', {
