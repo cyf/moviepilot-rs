@@ -332,3 +332,71 @@ async fn movie_title_fallback_checks_imdb_ids_missing_from_tmdb_search_results()
     assert_eq!(result[0]["id"], 44);
     assert_eq!(result[0]["imdb_id"], "tt0000042");
 }
+
+#[tokio::test]
+async fn alternate_movie_titles_can_resolve_a_same_year_match() {
+    let server = MockServer::start().await;
+    let mut movie = title("movie");
+    movie["title"] = json!("Festival Title");
+    movie["original_title"] = json!("");
+    Mock::given(path("/movie/42"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(&movie))
+        .expect(1)
+        .mount(&server)
+        .await;
+    Mock::given(path("/search/movie"))
+        .and(query_param("query", "Festival Title"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+            "page": 1, "total_pages": 1, "total_results": 4,
+            "results": [
+                {"id": 43, "title": "Festival Title", "release_date": "2025-05-01"},
+                {"id": 44, "title": "Theatrical Title", "release_date": "2026-02-01"},
+                {"id": 45, "title": "Unrelated Title", "release_date": "2026-03-01"},
+                {"id": 46, "title": "Older Film", "release_date": "2001-01-01"}
+            ]
+        })))
+        .expect(1)
+        .mount(&server)
+        .await;
+    for (id, name, alias) in [
+        (44, "Theatrical Title", "Festival Title"),
+        (45, "Unrelated Title", "Different Festival Title"),
+    ] {
+        Mock::given(path(format!("/movie/{id}")))
+            .and(query_param(
+                "append_to_response",
+                "external_ids,alternative_titles,translations",
+            ))
+            .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+                "id": id, "title": name, "release_date": "2026-02-01",
+                "alternative_titles": {"titles": [{"title": alias}]}
+            })))
+            .expect(1)
+            .mount(&server)
+            .await;
+    }
+    Mock::given(path("/movie/46"))
+        .respond_with(ResponseTemplate::new(500))
+        .expect(0)
+        .mount(&server)
+        .await;
+    let root = tempfile::tempdir().unwrap();
+    let engine = Engine::with_vault(root.path(), Arc::new(TmdbVault)).unwrap();
+    let mut settings = engine.settings().unwrap();
+    settings.douban_url = server.uri();
+    settings.tmdb_url = server.uri();
+    engine.save_settings(settings).unwrap();
+    let selected = serde_json::from_value(json!({
+        "id":42,"provider":"douban","kind":"movie","title":"Festival Title",
+        "original_title":"","year":"2026","overview":"","rating":0,
+    }))
+    .unwrap();
+    let result = engine
+        .execute(CommandRequest::FindTmdbIdentity { media: selected })
+        .await
+        .unwrap();
+    assert_eq!(result.as_array().unwrap().len(), 1);
+    assert_eq!(result[0]["id"], 44);
+    assert_eq!(result[0]["aliases"], json!(["Festival Title"]));
+    server.verify().await;
+}

@@ -767,6 +767,16 @@ impl Engine {
         let movie_year = (source.kind == "movie")
             .then(|| source.year.parse::<u32>().ok())
             .flatten();
+        let same_title = |candidate: &Media| {
+            [&candidate.title, &candidate.original_title]
+                .into_iter()
+                .chain(&candidate.aliases)
+                .map(|title| crate::recognize::normalized_title(title))
+                .any(|title| names.iter().any(|(_, name)| *name == title))
+        };
+        let movie_year_distance =
+            |candidate: &Media| Some(movie_year?.abs_diff(candidate.year.parse::<u32>().ok()?));
+        let mut alternate_title_candidates = Vec::new();
         for (title, _) in &names {
             let request = BrowseRequest {
                 kind: source.kind.clone(),
@@ -775,12 +785,13 @@ impl Engine {
                 ..Default::default()
             };
             for mut candidate in tmdb.browse(&request, language).await?.items {
-                let same_title = [&candidate.title, &candidate.original_title]
-                    .into_iter()
-                    .chain(&candidate.aliases)
-                    .map(|title| crate::recognize::normalized_title(title))
-                    .any(|title| names.iter().any(|(_, name)| *name == title));
-                if !same_title || !seen.insert(candidate.id) {
+                if !same_title(&candidate) {
+                    if let Some(distance @ 0..=1) = movie_year_distance(&candidate) {
+                        alternate_title_candidates.push((distance, candidate.id));
+                    }
+                    continue;
+                }
+                if !seen.insert(candidate.id) {
                     continue;
                 }
                 let matching_year = if let Some(season) = season {
@@ -795,12 +806,7 @@ impl Engine {
                 } else {
                     source.year.is_empty() || candidate.year == source.year
                 };
-                let nearby_year = movie_year.is_some_and(|year| {
-                    candidate
-                        .year
-                        .parse::<u32>()
-                        .is_ok_and(|other| year.abs_diff(other) == 1)
-                });
+                let nearby_year = movie_year_distance(&candidate) == Some(1);
                 if !(matching_year || nearby_year) {
                     continue;
                 }
@@ -823,6 +829,40 @@ impl Engine {
                     matches.push(candidate);
                 } else {
                     nearby.push(candidate);
+                }
+            }
+        }
+        if matches.is_empty() {
+            alternate_title_candidates.sort_by_key(|&(distance, _)| distance);
+            let candidates = alternate_title_candidates
+                .into_iter()
+                .filter_map(|(_, id)| seen.insert(id).then_some(id))
+                .take(6);
+            let mut details = stream::iter(candidates)
+                .map(|id| tmdb.details(id, "movie", language))
+                .buffered(3);
+            while let Some(result) = details.next().await {
+                let candidate = match result {
+                    Ok(candidate) => candidate,
+                    Err(error) => {
+                        tracing::debug!(code=%error.code, "Movie title lookup deferred");
+                        continue;
+                    }
+                };
+                if !same_title(&candidate)
+                    || expected_imdb.is_some_and(|expected| {
+                        candidate
+                            .imdb_id
+                            .as_deref()
+                            .is_some_and(|id| id != expected)
+                    })
+                {
+                    continue;
+                }
+                match movie_year_distance(&candidate) {
+                    Some(0) => matches.push(candidate),
+                    Some(1) => nearby.push(candidate),
+                    _ => {}
                 }
             }
         }
