@@ -193,7 +193,7 @@ pub(super) async fn manual(
             files.len() > 1 || files.iter().any(|file| file.kind.as_deref() == Some("dir"));
         let mut selected = Vec::new();
         let mut seen_files = std::collections::HashSet::new();
-        let mut standalone_subtitles = HashSet::new();
+        let mut standalone_sidecars = HashSet::new();
         let mut seen_directories = std::collections::HashSet::new();
         let cancelled = std::sync::atomic::AtomicBool::new(false);
         for file in files {
@@ -261,8 +261,8 @@ pub(super) async fn manual(
                 })
                 .filter(|_| !page.truncated)
                 .ok_or_else(invalid)?;
-            if crate::organize::supported_subtitle(Path::new(&entry.path)) {
-                standalone_subtitles.insert((page.root.id.clone(), entry.path.clone()));
+            if crate::organize::supported_sidecar(Path::new(&entry.path)) {
+                standalone_sidecars.insert((page.root.id.clone(), entry.path.clone()));
             }
             if seen_files.insert((page.root.id.clone(), entry.path.clone())) {
                 selected.push(StorageFileDownloadRequest {
@@ -366,7 +366,7 @@ pub(super) async fn manual(
             category_folders: None,
             skip_success: request.skip_success,
             skip_tv_extras,
-            standalone_subtitles,
+            standalone_sidecars,
         };
         engine
             .organize_storage_selection(

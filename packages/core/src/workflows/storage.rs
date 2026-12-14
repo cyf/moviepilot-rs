@@ -6,8 +6,8 @@ use crate::{
     models::{Media, MetadataProviderKind, ReleaseRecognition},
     naming::{self, RenderContext, Renderer},
     organize::{
-        subtitle_folder, subtitle_tag, supported_subtitle, workflow_sidecar_name,
-        workflow_sidecar_suffix,
+        subtitle_folder, subtitle_tag, supported_sidecar, supported_subtitle,
+        workflow_sidecar_name, workflow_sidecar_suffix,
     },
     providers::ArtworkProvider,
     recognize::episode_format::{recommendation, EpisodeFormat},
@@ -53,7 +53,7 @@ pub(crate) struct StorageRecognition<'a> {
     pub category_folders: Option<bool>,
     pub skip_success: bool,
     pub skip_tv_extras: bool,
-    pub standalone_subtitles: HashSet<(String, String)>,
+    pub standalone_sidecars: HashSet<(String, String)>,
 }
 
 #[derive(Deserialize, Serialize)]
@@ -217,11 +217,11 @@ fn scan_limit() -> AppError {
     )
 }
 
-fn competing_subtitle_video(subtitle: &Path, selected: &Path, other: &Path) -> bool {
+fn competing_sidecar_video(sidecar: &Path, selected: &Path, other: &Path) -> bool {
     other != selected
         && crate::library::supported(other)
-        && workflow_sidecar_suffix(subtitle, other)
-            .zip(workflow_sidecar_suffix(subtitle, selected))
+        && workflow_sidecar_suffix(sidecar, other)
+            .zip(workflow_sidecar_suffix(sidecar, selected))
             .is_some_and(|(other, selected)| other.0 >= selected.0)
 }
 
@@ -459,10 +459,10 @@ impl Engine {
             None
         };
         let recognition = StorageRecognition {
-            standalone_subtitles: std::iter::once(&primary)
+            standalone_sidecars: std::iter::once(&primary)
                 .chain(&additional)
                 .filter(|entry| {
-                    !entry.directory && supported_subtitle(Path::new(&entry.source.path))
+                    !entry.directory && supported_sidecar(Path::new(&entry.source.path))
                 })
                 .map(|entry| (entry.source.root_id.clone(), entry.source.path.clone()))
                 .collect(),
@@ -757,7 +757,7 @@ impl Engine {
                             && !other.revision.is_empty()
                             && !crate::organize::exclusions::ignored_name(other.name.as_ref())
                     })
-                    .any(|other| competing_subtitle_video(subtitle, video, Path::new(&other.path)))
+                    .any(|other| competing_sidecar_video(subtitle, video, Path::new(&other.path)))
             {
                 continue;
             }
@@ -1866,7 +1866,7 @@ impl Engine {
         }))
     }
 
-    async fn selected_subtitle_videos(
+    async fn selected_sidecar_videos(
         self: &Arc<Self>,
         files: &[StorageFileDownloadRequest],
         selection: &StorageRecognition<'_>,
@@ -1875,31 +1875,31 @@ impl Engine {
     ) -> Result<HashMap<usize, Option<StorageFileDownloadRequest>>> {
         let mut folders = HashMap::new();
         let mut owners = HashMap::new();
-        for (index, subtitle) in files.iter().enumerate().filter(|(_, file)| {
+        for (index, sidecar) in files.iter().enumerate().filter(|(_, file)| {
             selection
-                .standalone_subtitles
+                .standalone_sidecars
                 .contains(&(file.root_id.clone(), file.path.clone()))
         }) {
-            let path = Path::new(&subtitle.path);
+            let path = Path::new(&sidecar.path);
             let parent = path.parent().unwrap_or_else(|| Path::new(""));
             let directories = std::iter::once(parent).chain(
                 parent
                     .ancestors()
                     .take(2)
-                    .filter(|folder| subtitle_folder(folder))
+                    .filter(|folder| supported_subtitle(path) && subtitle_folder(folder))
                     .filter_map(Path::parent),
             );
             let mut candidates = Vec::new();
             for directory in directories {
                 let directory = directory.to_str().ok_or_else(|| {
-                    AppError::new("storage_path", "The subtitle folder path is invalid.")
+                    AppError::new("storage_path", "The source folder path is invalid.")
                 })?;
-                let page = match folders.entry((&subtitle.root_id, directory)) {
+                let page = match folders.entry((&sidecar.root_id, directory)) {
                     std::collections::hash_map::Entry::Occupied(entry) => entry.into_mut(),
                     std::collections::hash_map::Entry::Vacant(entry) => entry.insert(
                         self.list_workflow_storage(
                             StorageListRequest {
-                                root_id: subtitle.root_id.clone(),
+                                root_id: sidecar.root_id.clone(),
                                 path: directory.into(),
                                 show_hidden: false,
                             },
@@ -1911,11 +1911,10 @@ impl Engine {
                 if page.truncated {
                     return Err(scan_limit());
                 }
-                if page.root.id != subtitle.root_id || page.root.revision != subtitle.root_revision
-                {
+                if page.root.id != sidecar.root_id || page.root.revision != sidecar.root_revision {
                     return Err(AppError::new(
                         "storage_changed",
-                        "The subtitle folder changed. Scan again.",
+                        "The source folder changed. Scan again.",
                     ));
                 }
                 candidates.extend(page.entries.iter().filter_map(|entry| {
@@ -1933,7 +1932,7 @@ impl Engine {
                         StorageFileDownloadRequest {
                             path: entry.path.clone(),
                             revision: entry.revision.clone(),
-                            ..subtitle.clone()
+                            ..sidecar.clone()
                         },
                     ))
                 }));
@@ -2026,15 +2025,15 @@ impl Engine {
                 !completed
             });
         }
-        let subtitle_owners = match manual {
+        let sidecar_owners = match manual {
             Some(selection) => {
-                self.selected_subtitle_videos(&files, selection, &exclusions, cancelled)
+                self.selected_sidecar_videos(&files, selection, &exclusions, cancelled)
                     .await?
             }
             None => HashMap::new(),
         };
         let mut recognition_files = files.clone();
-        for owner in subtitle_owners.values().flatten() {
+        for owner in sidecar_owners.values().flatten() {
             if !recognition_files
                 .iter()
                 .any(|file| file.root_id == owner.root_id && file.path == owner.path)
@@ -2057,7 +2056,7 @@ impl Engine {
         let mut unavailable = Vec::new();
         let mut scrape_sources = HashMap::new();
         let mut library_sources = HashMap::new();
-        let mut matched_subtitles = HashSet::new();
+        let mut matched_sidecars = HashSet::new();
         let multiple_files = recognized
             .matches
             .iter()
@@ -2203,25 +2202,25 @@ impl Engine {
             if item.bluray {
                 continue;
             }
-            for (index, subtitle) in files.iter().enumerate().filter(|(_, file)| {
+            for (index, sidecar) in files.iter().enumerate().filter(|(_, file)| {
                 file.root_id == item.file.root_id && file.root_revision == item.file.root_revision
             }) {
-                let subtitle_path = Path::new(&subtitle.path);
+                let sidecar_path = Path::new(&sidecar.path);
                 let video_path = Path::new(&item.file.path);
-                let explicit = subtitle_owners.get(&index);
-                let owns_subtitle = match explicit {
+                let explicit = sidecar_owners.get(&index);
+                let owns_sidecar = match explicit {
                     Some(Some(owner)) => {
                         owner.path == item.file.path && owner.revision == item.file.revision
                     }
-                    Some(None) => video.is_some() && subtitle_path.parent() != video_path.parent(),
+                    Some(None) => video.is_some() && sidecar_path.parent() != video_path.parent(),
                     None => video.is_some(),
                 };
-                if !owns_subtitle {
+                if !owns_sidecar {
                     continue;
                 }
                 let language = &settings.subtitle_default_language;
-                let Some(subtitle_name) =
-                    workflow_sidecar_name(subtitle_path, video_path, name, language)
+                let Some(sidecar_name) =
+                    workflow_sidecar_name(sidecar_path, video_path, name, language)
                 else {
                     continue;
                 };
@@ -2229,8 +2228,8 @@ impl Engine {
                     && files.iter().chain(&previously_organized).any(|other| {
                         other.root_id == item.file.root_id
                             && other.root_revision == item.file.root_revision
-                            && competing_subtitle_video(
-                                subtitle_path,
+                            && competing_sidecar_video(
+                                sidecar_path,
                                 video_path,
                                 Path::new(&other.path),
                             )
@@ -2239,15 +2238,15 @@ impl Engine {
                     continue;
                 }
                 if explicit.is_some() {
-                    matched_subtitles.insert(index);
+                    matched_sidecars.insert(index);
                 }
                 requests.push((
                     video,
                     StorageTransferRequest {
-                        source: subtitle.clone(),
+                        source: sidecar.clone(),
                         mode,
                         target: StorageTransferTarget {
-                            name: subtitle_name,
+                            name: sidecar_name,
                             ..target.clone()
                         },
                     },
@@ -2346,8 +2345,7 @@ impl Engine {
                         .iter()
                         .enumerate()
                         .filter(|(index, _)| {
-                            subtitle_owners.contains_key(index)
-                                && !matched_subtitles.contains(index)
+                            sidecar_owners.contains_key(index) && !matched_sidecars.contains(index)
                         })
                         .map(|(_, file)| file.clone()),
                 )

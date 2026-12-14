@@ -17,6 +17,10 @@ pub(crate) use subtitles::{
     workflow_sidecar_suffix,
 };
 
+pub(crate) fn supported_sidecar(path: &Path) -> bool {
+    supported_subtitle(path) || audio_track(path)
+}
+
 pub(crate) fn bluray_files(root: &Path) -> Result<Vec<PathBuf>> {
     subtitles::Inventory::disc_files(root)
 }
