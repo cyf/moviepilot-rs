@@ -22,6 +22,7 @@ struct Advanced {
     apply_failed: bool,
     delay: Option<String>,
     engine: Option<Weak<Engine>>,
+    fail_checkpoint_after: Option<String>,
     directory: Option<(String, bool)>,
     update_content_path: bool,
 }
@@ -45,6 +46,7 @@ impl Default for Advanced {
             apply_failed: false,
             delay: None,
             engine: None,
+            fail_checkpoint_after: None,
             directory: None,
             update_content_path: true,
         }
@@ -118,6 +120,13 @@ impl Advanced {
                             _ => panic!("unexpected write {name}"),
                         }
                     );
+                    if self.fail_checkpoint_after.as_deref() == Some(name) {
+                        app.db
+                            .inject_failure(Some(moviepilot_core::db::WriteFailure {
+                                reject_put: Some(("torrent_settings".into(), Some(record.id))),
+                                ..Default::default()
+                            }));
+                    }
                 }
                 let failed = self.fail.as_deref() == Some(name);
                 if !failed || self.apply_failed {
@@ -675,34 +684,25 @@ async fn a_failed_preparation_checkpoint_stops_before_activation_and_recovers_in
     let vault = Arc::new(MemoryVault::default());
     let app = engine(root.path(), &server, vault.clone());
     let plan = review(&app, patch()).await;
-    state.lock().unwrap().delay = Some("throttle.up".into());
-    let worker = app.clone();
-    let review_id = plan.id.clone();
-    let handle =
-        tokio::spawn(async move { worker.confirm_torrent_settings(&review_id, false).await });
-    tokio::time::timeout(Duration::from_secs(5), async {
-        while state.lock().unwrap().writes.is_empty() {
-            tokio::time::sleep(Duration::from_millis(10)).await;
-        }
-    })
-    .await
-    .unwrap();
-    app.db
-        .inject_failure(Some(moviepilot_core::db::WriteFailure {
-            reject_put: Some(("torrent_settings".into(), None)),
-            ..Default::default()
-        }));
-    handle.abort();
-    let _ = handle.await;
+    {
+        let mut fixture = state.lock().unwrap();
+        fixture.engine = Some(Arc::downgrade(&app));
+        fixture.fail_checkpoint_after = Some("throttle.up".into());
+    }
+    let error = app
+        .confirm_torrent_settings(&plan.id, false)
+        .await
+        .unwrap_err();
+    assert_eq!(error.code, "database");
     app.db.inject_failure(None);
-    // Aborting is asynchronous: a request already prepared before the failure
-    // may have reached the mock. Recovery must still not replay any intent.
-    let before_restart = state.lock().unwrap().writes.len();
+    assert_eq!(state.lock().unwrap().writes.len(), 2);
     drop(app);
     let app = Engine::with_vault(root.path(), vault).unwrap();
     let result = app.check_torrent_settings(&plan.id).await.unwrap();
     assert_eq!(result.operations[0].state, TorrentOperationState::Accepted);
     assert_eq!(result.operations[1].state, TorrentOperationState::Review);
     assert_eq!(result.operations[2].state, TorrentOperationState::Skipped);
-    assert_eq!(state.lock().unwrap().writes.len(), before_restart);
+    let fixture = state.lock().unwrap();
+    assert_eq!(fixture.writes.len(), 2);
+    assert_eq!(fixture.names[HASH], "shared");
 }
