@@ -714,6 +714,37 @@ async fn library_coverage_uses_actual_files_even_before_a_reconciliation_scan() 
 }
 
 #[test]
+fn bracketed_release_keeps_the_title_and_technical_metadata_together() {
+    let name = "[The.Last.Train.2026.1080p.BluRay.x264-GROUP][中文字幕][末班车][4.5 GB]";
+    let movie = recognize::recognize(name);
+    assert_eq!(movie.title, "The Last Train");
+    assert_eq!(movie.year, Some(2026));
+    assert_eq!(movie.resolution, 1080);
+    assert_eq!(movie.source, ReleaseSource::Bluray);
+    assert_eq!(movie.video_codec.as_deref(), Some("x264"));
+    assert_eq!(movie.release_group.as_deref(), Some("GROUP"));
+
+    let mut sub = subscription();
+    sub.media.kind = "movie".into();
+    sub.media.title = "The Last Train".into();
+    sub.media.original_title = sub.media.title.clone();
+    sub.season = None;
+    assert_eq!(
+        automation::scope(&sub, &movie),
+        Some(AcquisitionScope::Movie)
+    );
+
+    let episode = recognize::recognize("[A.Show.2026.S01E02.1080p.WEB-DL][03][中文字幕]");
+    assert_eq!(episode.title, "A Show");
+    assert_eq!(episode.season, Some(1));
+    assert_eq!(episode.episodes, [2]);
+
+    let separate = recognize::recognize("[A Show][2026][1080p][02]");
+    assert_eq!(separate.title, "A Show");
+    assert_eq!(separate.episodes, [2]);
+}
+
+#[test]
 fn release_recognition_covers_episode_ranges_sources_and_identifiers() {
     for (name, season, episodes) in [
         (

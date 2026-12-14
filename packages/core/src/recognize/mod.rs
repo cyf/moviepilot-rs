@@ -1363,6 +1363,13 @@ fn recognize_with_groups(
             }
         }
     }
+    if let Some((wrapped, _)) = text.strip_prefix('[').and_then(|tail| tail.split_once(']')) {
+        if !wrapped.contains('[')
+            && release_year(wrapped).is_some_and(|(year, _)| QUALITY.is_match(&wrapped[year..]))
+        {
+            text = wrapped;
+        }
+    }
     let lower = text.to_lowercase();
     let mut result = ReleaseRecognition {
         tmdb_ids: (!tags.ids.is_empty()).then_some(tags.ids),
