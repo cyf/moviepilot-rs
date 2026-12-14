@@ -648,7 +648,7 @@ impl Engine {
                 }
                 files
             } else {
-                self.storage_file_with_subtitles(source, page, cancelled)
+                self.storage_file_with_sidecars(source, page, cancelled)
                     .await?
             };
             for file in selected {
@@ -672,7 +672,7 @@ impl Engine {
         Ok(files)
     }
 
-    async fn storage_file_with_subtitles(
+    pub(crate) async fn storage_file_with_sidecars(
         self: &Arc<Self>,
         source: StorageFileDownloadRequest,
         page: &StoragePage,

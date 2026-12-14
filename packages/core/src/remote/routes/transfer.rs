@@ -264,13 +264,21 @@ pub(super) async fn manual(
             if crate::organize::supported_sidecar(Path::new(&entry.path)) {
                 standalone_sidecars.insert((page.root.id.clone(), entry.path.clone()));
             }
-            if seen_files.insert((page.root.id.clone(), entry.path.clone())) {
-                selected.push(StorageFileDownloadRequest {
-                    root_id: page.root.id.clone(),
-                    root_revision: page.root.revision.clone(),
-                    path: entry.path.clone(),
-                    revision: entry.revision.clone(),
-                });
+            let source = StorageFileDownloadRequest {
+                root_id: page.root.id.clone(),
+                root_revision: page.root.revision.clone(),
+                path: entry.path.clone(),
+                revision: entry.revision.clone(),
+            };
+            if !seen_files.contains(&(source.root_id.clone(), source.path.clone())) {
+                for companion in engine
+                    .storage_file_with_sidecars(source, page, &cancelled)
+                    .await?
+                {
+                    if seen_files.insert((companion.root_id.clone(), companion.path.clone())) {
+                        selected.push(companion);
+                    }
+                }
             }
             if selected.len() > 100 {
                 return Err(invalid());

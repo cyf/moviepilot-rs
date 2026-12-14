@@ -163,6 +163,111 @@ async fn torrent_file_rest_endpoints_check_authentication_and_apply_a_reviewed_s
 }
 
 #[tokio::test]
+async fn manual_rest_transfer_includes_matching_sidecars_for_a_selected_video() {
+    use wiremock::{matchers::path, Mock, MockServer, ResponseTemplate};
+
+    let metadata = MockServer::start().await;
+    Mock::given(path("/movie/42"))
+        .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+            "id":42,"title":"Reviewed Film","original_title":"Reviewed Film","release_date":"2025-01-01"
+        })))
+        .expect(1..=2)
+        .mount(&metadata)
+        .await;
+    let profile = tempfile::tempdir().unwrap();
+    let library = tempfile::tempdir().unwrap();
+    let sources: [(&str, &[u8]); 4] = [
+        ("Film.mkv", b"video"),
+        ("Film.en.srt", b"subtitle"),
+        ("Film.commentary.dts", b"audio"),
+        ("Other.en.srt", b"unrelated"),
+    ];
+    let incoming = library.path().join("Incoming");
+    std::fs::create_dir(&incoming).unwrap();
+    for (name, bytes) in sources {
+        std::fs::write(incoming.join(name), bytes).unwrap();
+    }
+
+    let token = "f".repeat(64);
+    let engine = Engine::with_vault(profile.path(), Arc::new(TokenVault(token.clone()))).unwrap();
+    let mut settings = engine.settings().unwrap();
+    settings.library_path = library.path().to_str().unwrap().into();
+    settings.tmdb_url = metadata.uri();
+    settings.naming.movie = "Movies/{{ title }}{{ fileExt }}".into();
+    settings.subtitle_default_language = "en".into();
+    engine.save_settings(settings).unwrap();
+    let library_path = engine.storage_roots().unwrap().remove(0).path;
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let address = listener.local_addr().unwrap();
+    let port = address.port();
+    let stored = Stored {
+        config: McpConfig {
+            enabled: true,
+            port,
+            ..Default::default()
+        },
+        token_revision: Some("test-token".into()),
+    };
+    engine.db.put("mcp", "server", &stored).unwrap();
+    engine.mcp_runtime.lock().unwrap().port = Some(port);
+    let events = EventHub::new("transfer-fixture".into(), Arc::new(AtomicBool::new(true)));
+    let app = router(Arc::downgrade(&engine), port, events);
+    let server = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+    let client = reqwest::Client::builder()
+        .no_proxy()
+        .timeout(Duration::from_secs(15))
+        .build()
+        .unwrap();
+    let target = library.path().join("Movies");
+    let expected: [(&str, &[u8]); 3] = [
+        ("Reviewed Film.mkv", b"video"),
+        ("Reviewed Film.default.en.srt", b"subtitle"),
+        ("Reviewed Film.commentary.dts", b"audio"),
+    ];
+    for preview in [true, false] {
+        let response: Value = client
+            .post(format!("http://{address}/api/v1/transfer/manual"))
+            .bearer_auth(&token)
+            .json(&json!({
+                "fileitem": {"path": format!("{library_path}/Incoming/Film.mkv")},
+                "target_path": library_path,
+                "media_id": "42",
+                "type_name": "movie",
+                "preview": preview
+            }))
+            .send()
+            .await
+            .unwrap()
+            .error_for_status()
+            .unwrap()
+            .json()
+            .await
+            .unwrap();
+        assert_eq!(response["success"], true, "{response}");
+        let items = response["data"]["items"].as_array().unwrap();
+        assert_eq!(items.len(), expected.len(), "{response}");
+        for (name, bytes) in expected {
+            assert!(
+                items
+                    .iter()
+                    .any(|item| item["target"] == format!("Movies/{name}")),
+                "{response}"
+            );
+            if preview {
+                assert!(!target.join(name).exists());
+            } else {
+                assert_eq!(std::fs::read(target.join(name)).unwrap(), bytes);
+            }
+        }
+    }
+    for (name, bytes) in sources {
+        assert_eq!(std::fs::read(incoming.join(name)).unwrap(), bytes);
+    }
+    metadata.verify().await;
+    server.abort();
+}
+
+#[tokio::test]
 async fn http2_multiplexes_rest_and_mcp_while_an_event_poll_waits() {
     let root = tempfile::tempdir().unwrap();
     let token = "a".repeat(64);
