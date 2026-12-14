@@ -1880,38 +1880,45 @@ impl Engine {
                 .standalone_subtitles
                 .contains(&(file.root_id.clone(), file.path.clone()))
         }) {
-            let parent = subtitle
-                .path
-                .rsplit_once('/')
-                .map_or("", |(parent, _)| parent);
-            let page = match folders.entry((&subtitle.root_id, parent)) {
-                std::collections::hash_map::Entry::Occupied(entry) => entry.into_mut(),
-                std::collections::hash_map::Entry::Vacant(entry) => entry.insert(
-                    self.list_workflow_storage(
-                        StorageListRequest {
-                            root_id: subtitle.root_id.clone(),
-                            path: parent.into(),
-                            show_hidden: false,
-                        },
-                        cancelled,
-                    )
-                    .await?,
-                ),
-            };
-            if page.truncated {
-                return Err(scan_limit());
-            }
-            if page.root.id != subtitle.root_id || page.root.revision != subtitle.root_revision {
-                return Err(AppError::new(
-                    "storage_changed",
-                    "The subtitle folder changed. Scan again.",
-                ));
-            }
             let path = Path::new(&subtitle.path);
-            let mut candidates = page
-                .entries
-                .iter()
-                .filter_map(|entry| {
+            let parent = path.parent().unwrap_or_else(|| Path::new(""));
+            let directories = std::iter::once(parent).chain(
+                parent
+                    .ancestors()
+                    .take(2)
+                    .filter(|folder| subtitle_folder(folder))
+                    .filter_map(Path::parent),
+            );
+            let mut candidates = Vec::new();
+            for directory in directories {
+                let directory = directory.to_str().ok_or_else(|| {
+                    AppError::new("storage_path", "The subtitle folder path is invalid.")
+                })?;
+                let page = match folders.entry((&subtitle.root_id, directory)) {
+                    std::collections::hash_map::Entry::Occupied(entry) => entry.into_mut(),
+                    std::collections::hash_map::Entry::Vacant(entry) => entry.insert(
+                        self.list_workflow_storage(
+                            StorageListRequest {
+                                root_id: subtitle.root_id.clone(),
+                                path: directory.into(),
+                                show_hidden: false,
+                            },
+                            cancelled,
+                        )
+                        .await?,
+                    ),
+                };
+                if page.truncated {
+                    return Err(scan_limit());
+                }
+                if page.root.id != subtitle.root_id || page.root.revision != subtitle.root_revision
+                {
+                    return Err(AppError::new(
+                        "storage_changed",
+                        "The subtitle folder changed. Scan again.",
+                    ));
+                }
+                candidates.extend(page.entries.iter().filter_map(|entry| {
                     let video = Path::new(&entry.path);
                     if !matches!(entry.kind, StorageEntryKind::File)
                         || entry.revision.is_empty()
@@ -1920,20 +1927,25 @@ impl Engine {
                     {
                         return None;
                     }
-                    workflow_sidecar_suffix(path, video).map(|(score, _, _)| (score, entry))
-                })
-                .collect::<Vec<_>>();
+                    let (score, _, _) = workflow_sidecar_suffix(path, video)?;
+                    Some((
+                        score,
+                        StorageFileDownloadRequest {
+                            path: entry.path.clone(),
+                            revision: entry.revision.clone(),
+                            ..subtitle.clone()
+                        },
+                    ))
+                }));
+            }
             candidates.sort_unstable_by_key(|(score, _)| std::cmp::Reverse(*score));
-            let owner = match candidates.as_slice() {
-                [(score, entry), rest @ ..]
-                    if rest.first().is_none_or(|(next, _)| next < score)
+            let mut ranked = candidates.into_iter();
+            let owner = match ranked.next() {
+                Some((score, entry))
+                    if ranked.next().is_none_or(|(next, _)| next < score)
                         && !crate::organize::exclusions::blocked(exclusions, &entry.path)? =>
                 {
-                    Some(StorageFileDownloadRequest {
-                        path: entry.path.clone(),
-                        revision: entry.revision.clone(),
-                        ..subtitle.clone()
-                    })
+                    Some(entry)
                 }
                 _ => None,
             };

@@ -1345,19 +1345,41 @@ async fn local_storage_organization_keeps_the_episode_group_declared_in_the_show
 
 #[tokio::test]
 async fn reviewed_movie_title_organizes_the_remote_video_and_its_subtitle() {
-    organize_reviewed_movie_files(false, false).await;
+    organize_reviewed_movie_files(false, false, "").await;
 }
 
 #[tokio::test]
 async fn selected_subtitle_uses_sibling_video_without_transferring_it() {
-    organize_reviewed_movie_files(true, false).await;
-    organize_reviewed_movie_files(true, true).await;
+    organize_reviewed_movie_files(true, false, "").await;
+    organize_reviewed_movie_files(true, true, "").await;
 }
 
-async fn organize_reviewed_movie_files(subtitle_only: bool, local: bool) {
+#[tokio::test]
+async fn selected_subtitle_in_a_named_folder_uses_the_video_above_it() {
+    organize_reviewed_movie_files(true, false, "Subtitles/Unsorted.S01E03").await;
+    organize_reviewed_movie_files(true, true, "Subtitles/Unsorted.S01E03").await;
+}
+
+#[tokio::test]
+async fn selected_subtitle_in_a_shared_language_folder_skips_ambiguous_videos() {
+    organize_reviewed_movie_files(true, true, "Subtitles/en").await;
+}
+
+async fn organize_reviewed_movie_files(subtitle_only: bool, local: bool, subtitle_folder: &str) {
     let server = MockServer::start().await;
     let name = "Unsorted.S01E03.mkv";
-    let subtitle_name = "Unsorted.S01E03.en.srt";
+    let nested = !subtitle_folder.is_empty();
+    let ambiguous = subtitle_folder == "Subtitles/en";
+    let subtitle_name = if nested {
+        "English.srt"
+    } else {
+        "Unsorted.S01E03.en.srt"
+    };
+    let subtitle_path = if nested {
+        format!("/dav/{subtitle_folder}/{subtitle_name}")
+    } else {
+        format!("/dav/{subtitle_name}")
+    };
     let remote_path = format!("/dav/{name}");
     let xml = format!(
         r#"<d:multistatus xmlns:d="DAV:">
@@ -1369,6 +1391,19 @@ async fn organize_reviewed_movie_files(subtitle_only: bool, local: bool) {
         </d:multistatus>"#
     );
     listing(&server, &xml).await;
+    if nested && !local {
+        Mock::given(method("PROPFIND"))
+            .and(path(format!("/dav/{subtitle_folder}/")))
+            .respond_with(ResponseTemplate::new(207).set_body_string(format!(
+                r#"<d:multistatus xmlns:d="DAV:">
+                <d:response><d:href>/dav/{subtitle_folder}/</d:href><d:propstat><d:prop><d:resourcetype><d:collection/></d:resourcetype></d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response>
+                <d:response><d:href>{subtitle_path}</d:href><d:propstat><d:prop><d:getcontentlength>12</d:getcontentlength><d:getetag>&quot;subtitle&quot;</d:getetag></d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response>
+                </d:multistatus>"#
+            )))
+            .with_priority(1)
+            .mount(&server)
+            .await;
+    }
     Mock::given(method("GET"))
         .and(path(&remote_path))
         .respond_with(
@@ -1380,7 +1415,7 @@ async fn organize_reviewed_movie_files(subtitle_only: bool, local: bool) {
         .mount(&server)
         .await;
     Mock::given(method("GET"))
-        .and(path("/dav/Unsorted.S01E03.en.srt"))
+        .and(path(&subtitle_path))
         .respond_with(
             ResponseTemplate::new(200)
                 .insert_header("etag", "\"subtitle\"")
@@ -1410,13 +1445,21 @@ async fn organize_reviewed_movie_files(subtitle_only: bool, local: bool) {
     engine.set_secret("tmdb_token", "workflow-fixture").unwrap();
     let page = if local {
         let incoming = library.path().join("Incoming");
-        std::fs::create_dir(&incoming).unwrap();
+        let subtitle_directory = incoming.join(subtitle_folder);
+        std::fs::create_dir_all(&subtitle_directory).unwrap();
         std::fs::write(incoming.join(name), b"fixture mkv\n").unwrap();
-        std::fs::write(incoming.join(subtitle_name), b"fixture srt\n").unwrap();
+        if ambiguous {
+            std::fs::write(incoming.join("Unsorted.S01E04.mkv"), b"second video").unwrap();
+        }
+        std::fs::write(subtitle_directory.join(subtitle_name), b"fixture srt\n").unwrap();
         engine
             .storage_list(StorageListRequest {
                 root_id: "library".into(),
-                path: "Incoming".into(),
+                path: if nested {
+                    format!("Incoming/{subtitle_folder}")
+                } else {
+                    "Incoming".into()
+                },
                 show_hidden: false,
             })
             .unwrap()
@@ -1425,7 +1468,7 @@ async fn organize_reviewed_movie_files(subtitle_only: bool, local: bool) {
         engine
             .storage_remote_list(StorageRemoteListRequest {
                 connection_id,
-                path: String::new(),
+                path: subtitle_folder.into(),
             })
             .await
             .unwrap()
@@ -1474,6 +1517,12 @@ async fn organize_reviewed_movie_files(subtitle_only: bool, local: bool) {
         })
         .await
         .unwrap();
+    if ambiguous {
+        assert!(review.transfers.is_empty());
+        assert_eq!(review.skipped_paths, ["Incoming/Subtitles/en/English.srt"]);
+        server.verify().await;
+        return;
+    }
     let (video, subtitle) = match (subtitle_only, review.transfers.as_slice()) {
         (true, [subtitle]) => (None, subtitle),
         (false, [video, subtitle]) => (Some(video), subtitle),
