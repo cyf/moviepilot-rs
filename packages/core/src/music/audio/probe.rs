@@ -11,6 +11,7 @@ use crate::{AppError, Result};
 use lofty::{
     ape::ApeFile,
     config::{apply_global_options, GlobalOptions, ParseOptions, ParsingMode},
+    error::{AllocationError, FileParseError, TooMuchDataError},
     file::{AudioFile, FileType, TaggedFile, TaggedFileExt},
     flac::FlacFile,
     id3::v2::{Frame, Id3v2Tag},
@@ -20,7 +21,7 @@ use lofty::{
     },
     mp4::{Mp4Codec, Mp4File},
     mpeg::{Layer, MpegFile},
-    ogg::{OpusFile, VorbisComments, VorbisFile},
+    ogg::{tag::VorbisComments, OpusFile, VorbisFile},
     probe::Probe,
     properties::FileProperties,
     tag::{ItemKey, ItemValue, Tag, TagItem, TagType},
@@ -28,6 +29,7 @@ use lofty::{
 use std::{
     cell::Cell,
     collections::HashSet,
+    error::Error,
     fs::File,
     io::{self, Read, Seek, SeekFrom},
     path::Path,
@@ -37,7 +39,7 @@ use std::{
 
 // Bump the application revision when evidence interpretation changes even if
 // the dependency version stays fixed, so saved bindings can detect old probes.
-pub const PARSER_VERSION: &str = "moviepilot-audio/2 (lofty 0.24.0)";
+pub const PARSER_VERSION: &str = "moviepilot-audio/2 (lofty 0.26.0)";
 const MAX_READ_BYTES: u64 = 32 * 1024 * 1024;
 const MAX_OPERATIONS: usize = 100_000;
 const MAX_ALLOCATION: usize = 2 * 1024 * 1024;
@@ -67,13 +69,15 @@ enum ParsedTags {
     Dsd(Vec<Tag>),
 }
 
-fn parse_failure(error: lofty::error::LoftyError) -> ParseFailure {
-    match error.kind() {
-        lofty::error::ErrorKind::TooMuchData | lofty::error::ErrorKind::Alloc(_) => {
-            ParseFailure::Limit
+fn parse_failure(error: FileParseError) -> ParseFailure {
+    let mut cause = error.source();
+    while let Some(current) = cause {
+        if current.is::<TooMuchDataError>() || current.is::<AllocationError>() {
+            return ParseFailure::Limit;
         }
-        _ => ParseFailure::Invalid,
+        cause = current.source();
     }
+    ParseFailure::Invalid
 }
 
 struct BoundedReader<'a, R> {
@@ -438,8 +442,8 @@ fn parse_stream<R: Read + Seek>(
                 return Ok(None);
             }
             let codec = match properties.codec() {
-                Mp4Codec::AAC if properties.audio_object_type().is_some() => AudioCodec::Aac,
-                Mp4Codec::ALAC => AudioCodec::Alac,
+                Some(Mp4Codec::AAC) if properties.audio_object_type().is_some() => AudioCodec::Aac,
+                Some(Mp4Codec::ALAC) => AudioCodec::Alac,
                 _ => return Ok(None),
             };
             let stream = FileProperties::from(properties.clone());

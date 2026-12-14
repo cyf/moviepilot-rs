@@ -468,7 +468,7 @@ fn offsets(bytes: &[u8], start: usize, length: usize) -> Result<&[u8]> {
         .ok_or_else(|| failure("music_tagging_format"))
 }
 
-fn validate_vorbis(bytes: &[u8], allow_pictures: bool, framing_bit: bool) -> Result<()> {
+fn validate_vorbis(bytes: &[u8], ogg: bool, framing_bit: bool) -> Result<()> {
     fn length(bytes: &[u8], position: &mut usize) -> Result<usize> {
         let value = bytes
             .get(*position..*position + 4)
@@ -512,7 +512,7 @@ fn validate_vorbis(bytes: &[u8], allow_pictures: bool, framing_bit: bool) -> Res
                 .any(|b| !(0x20..=0x7d).contains(&b) || b == b'=')
             || key.eq_ignore_ascii_case("COVERART")
             || key.eq_ignore_ascii_case("COVERARTMIME")
-            || picture_key && !allow_pictures
+            || picture_key && !ogg
         {
             return Err(failure("music_tagging_legacy"));
         }
@@ -520,7 +520,8 @@ fn validate_vorbis(bytes: &[u8], allow_pictures: bool, framing_bit: bool) -> Res
     if framing_bit && bytes.get(position) == Some(&1) {
         position += 1;
     }
-    if position != bytes.len() {
+    let trailing = &bytes[position..];
+    if !trailing.is_empty() && (!ogg || trailing.iter().any(|&byte| byte != 0)) {
         return Err(failure("music_tagging_legacy"));
     }
     Ok(())
