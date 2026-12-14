@@ -277,11 +277,12 @@ pub(super) fn rewrite_v23(
         .into_iter()
         .filter_map(|frame| match frame {
             Frame::KeyValue(value) if value.id().as_str() == "TMCL" => {
-                Some(value.key_value_pairs.clone())
+                Some(value.key_value_pairs.iter())
             }
             _ => None,
         })
         .flatten()
+        .cloned()
         .collect();
     let mut people = Vec::new();
     let mut original_people = false;
