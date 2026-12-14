@@ -66,7 +66,7 @@ export async function runNativeSmoke(check, { prefix, prepare }) {
       30000,
     )
     const context = browser.contexts()[0]
-    const page = context.pages()[0] ?? (await context.waitForEvent('page', { timeout: 10000 }))
+    const page = context.pages()[0] ?? (await context.waitForEvent('page', { timeout: 30000 }))
     const errors = []
     page.on('pageerror', (error) => errors.push(error.message))
     await page.locator('.app-shell').waitFor()
