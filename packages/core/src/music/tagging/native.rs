@@ -35,7 +35,7 @@ use std::{
 
 pub(super) enum Native {
     Flac(FlacFile),
-    Mp3(MpegFile),
+    Mp3(Box<MpegFile>),
     Iff(Id3v2Tag),
     Dsd(Id3v2Tag),
     Ape(ApeTag),
@@ -99,7 +99,9 @@ impl Native {
                 } else {
                     options
                 };
-                Self::Mp3(MpegFile::read_from(&mut input, options).map_err(parser_error)?)
+                Self::Mp3(Box::new(
+                    MpegFile::read_from(&mut input, options).map_err(parser_error)?,
+                ))
             }
             Some(FileType::Mp4) => {
                 Self::Mp4(Mp4File::read_from(&mut input, options).map_err(parser_error)?)
