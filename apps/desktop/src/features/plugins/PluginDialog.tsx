@@ -1,17 +1,6 @@
-import {
-  Button,
-  Dialog,
-  DialogActions,
-  DialogBody,
-  DialogContent,
-  DialogSurface,
-  DialogTitle,
-  MessageBar,
-  MessageBarActions,
-  MessageBarBody,
-} from '@fluentui/react-components'
+import { Button, MessageBar, MessageBarActions, MessageBarBody } from '@fluentui/react-components'
 import { DismissRegular } from '@fluentui/react-icons'
-import type { CSSProperties, ReactNode } from 'react'
+import { type CSSProperties, type ReactNode, useId, useLayoutEffect, useRef } from 'react'
 import './plugins.css'
 
 export type Translate = (key: string, options?: Record<string, string | number>) => string
@@ -84,52 +73,60 @@ export function PluginDialog({
   className?: string
   t: Translate
 }) {
-  const header = (
-    <DialogTitle
-      action={
-        alert ? undefined : (
+  const label = useId()
+  const dialog = useRef<HTMLDialogElement>(null)
+  useLayoutEffect(() => {
+    const surface = dialog.current
+    if (!open || !surface) return
+    surface.showModal()
+    return () => surface.close()
+  }, [open])
+
+  if (!open) return null
+  const body = (
+    <>
+      <header className="fluent-plugin-dialog-title">
+        <h2 id={label}>{title}</h2>
+        {!alert && (
           <Button
+            type="button"
             appearance="subtle"
             icon={<DismissRegular />}
             aria-label={t('close')}
             disabled={busy}
             onClick={close}
           />
-        )
-      }
-    >
-      {title}
-    </DialogTitle>
-  )
-  const body = (
-    <>
-      {header}
-      <DialogContent className="fluent-plugin-dialog-content">{children}</DialogContent>
-      <DialogActions>{actions}</DialogActions>
+        )}
+      </header>
+      <div className="fluent-plugin-dialog-content">{children}</div>
+      <div className="fluent-plugin-dialog-actions">{actions}</div>
     </>
   )
   return (
-    <Dialog
-      open={open}
-      modalType={alert ? 'alert' : 'modal'}
-      onOpenChange={(_, data) => {
-        if (!data.open && !busy && data.type !== 'backdropClick') close()
+    <dialog
+      ref={dialog}
+      aria-labelledby={label}
+      role={alert ? 'alertdialog' : undefined}
+      className={className ? `fluent-plugin-dialog ${className}` : 'fluent-plugin-dialog'}
+      style={style}
+      onCancel={(event) => {
+        event.preventDefault()
+        if (!busy) close()
       }}
     >
-      <DialogSurface className={className ? `fluent-plugin-dialog ${className}` : 'fluent-plugin-dialog'} style={style}>
-        {submit ? (
-          <form
-            onSubmit={(event) => {
-              event.preventDefault()
-              submit()
-            }}
-          >
-            <DialogBody>{body}</DialogBody>
-          </form>
-        ) : (
-          <DialogBody>{body}</DialogBody>
-        )}
-      </DialogSurface>
-    </Dialog>
+      {submit ? (
+        <form
+          className="fluent-plugin-dialog-body"
+          onSubmit={(event) => {
+            event.preventDefault()
+            submit()
+          }}
+        >
+          {body}
+        </form>
+      ) : (
+        <div className="fluent-plugin-dialog-body">{body}</div>
+      )}
+    </dialog>
   )
 }

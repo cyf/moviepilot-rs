@@ -30,6 +30,7 @@ for (const language of ['en', 'zh-Hans'] as const) {
     const review = page.getByRole('dialog', { name: c.pluginReviewTitle, exact: true })
     await expect(review).toContainText(c.pluginNewHint)
     await expect(review).toContainText(`SHA-256: ${'a'.repeat(64)}`)
+    await page.screenshot({ path: `test-results/ui/plugin-review-${language}.png`, animations: 'disabled' })
     await review.getByRole('button', { name: c.cancel, exact: true }).click()
     await expect.poll(() => page.evaluate(() => window.pluginFixture.discards.length)).toBe(1)
     await page.getByRole('button', { name: c.pluginReviewPackage, exact: true }).click()

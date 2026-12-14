@@ -4,8 +4,8 @@ import { mkdir, mkdtemp, rm } from 'node:fs/promises'
 import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { isAbsolute, join } from 'node:path'
-import { chromium } from '@playwright/test'
 import { workspaceRoot } from '../../../../tools/workspace/paths.mjs'
+import { connectToCef } from './cef.mjs'
 import { stopDaemon, terminateGui } from './interfaces.mjs'
 
 // Focused native drivers share the full harness's isolated GUI/daemon lifecycle.
@@ -41,32 +41,23 @@ export async function runNativeSmoke(check, { prefix, prepare }) {
   app.on('error', (error) => {
     spawnError = error
   })
+  function checkProcess() {
+    if (spawnError) throw spawnError
+    if (!guiStopped && (app.exitCode !== null || app.signalCode !== null)) throw new Error(`Desktop exited: ${output}`)
+  }
   const waitForNative = async (predicate, description, timeout = 20000) => {
     const deadline = Date.now() + timeout
     while (Date.now() < deadline) {
-      if (spawnError) throw spawnError
-      if (!guiStopped && (app.exitCode !== null || app.signalCode !== null))
-        throw new Error(`Desktop exited: ${output}`)
+      checkProcess()
       if (await predicate()) return
       await new Promise((resolve) => setTimeout(resolve, 50))
     }
     throw new Error(description)
   }
   try {
-    await waitForNative(
-      async () => {
-        try {
-          browser = await chromium.connectOverCDP(`http://127.0.0.1:${port}`, { timeout: 500 })
-          return true
-        } catch {
-          return false
-        }
-      },
-      'CEF debugging endpoint did not start',
-      30000,
-    )
-    const context = browser.contexts()[0]
-    const page = context.pages()[0] ?? (await context.waitForEvent('page', { timeout: 30000 }))
+    const connection = await connectToCef(port, checkProcess)
+    browser = connection.browser
+    const { page } = connection
     const errors = []
     page.on('pageerror', (error) => errors.push(error.message))
     await page.locator('.app-shell').waitFor()

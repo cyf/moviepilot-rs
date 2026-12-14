@@ -2,8 +2,8 @@ import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { createServer } from 'node:net'
 import { isAbsolute, join } from 'node:path'
-import { chromium } from '@playwright/test'
 import { workspaceRoot } from '../../../../tools/workspace/paths.mjs'
+import { connectToCef } from './cef.mjs'
 import { smokeIntakeDaemonLifetime } from './intake.mjs'
 
 // Every helper uses an explicit test profile. Lifecycle inspection/stop never starts a daemon.
@@ -314,23 +314,13 @@ export async function smokeDaemonClientLifetime(profile, executable, original, w
       spawnError = error
       output += error.message
     })
-    await waitForNative(
-      async () => {
-        if (spawnError) throw spawnError
-        if (app.exitCode !== null || app.signalCode !== null) throw new Error(`Reconnecting GUI exited: ${output}`)
-        try {
-          browser = await chromium.connectOverCDP(`http://127.0.0.1:${port}`, { timeout: 500 })
-          return true
-        } catch {
-          return false
-        }
-      },
-      `CEF debugging endpoint did not start after reconnecting: ${output}`,
-      30000,
-    )
+    const connection = await connectToCef(port, () => {
+      if (spawnError) throw spawnError
+      if (app.exitCode !== null || app.signalCode !== null) throw new Error(`Reconnecting GUI exited: ${output}`)
+    })
+    browser = connection.browser
     assert.notEqual(app.pid, original.pid)
-    const context = browser.contexts()[0]
-    const page = context.pages()[0] || (await context.waitForEvent('page', { timeout: 10000 }))
+    const { page } = connection
     await page.waitForFunction(() => window.__TAURI_INTERNALS__?.invoke && document.querySelector('.app-shell'))
     const restored = await page.evaluate(async (runId) => {
       const invoke = window.__TAURI_INTERNALS__.invoke

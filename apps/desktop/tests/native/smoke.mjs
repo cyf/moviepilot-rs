@@ -6,13 +6,13 @@ import { createServer as createHttpServer } from 'node:http'
 import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { dirname, isAbsolute, join } from 'node:path'
-import { chromium } from '@playwright/test'
 import { workspaceRoot } from '../../../../tools/workspace/paths.mjs'
 import { smokeArtwork } from './artwork.mjs'
 import { smokeAssistant } from './assistant.mjs'
 import { smokeDatabaseBackups } from './backups.mjs'
 import { smokeCallbacks } from './callbacks.mjs'
 import { smokeCatalogFilters } from './catalog-filters.mjs'
+import { connectToCef } from './cef.mjs'
 import { smokeClassificationAnalysis } from './classification-analysis.mjs'
 import { smokeCookieCloud } from './cookiecloud.mjs'
 import { smokeDownloadRemoval } from './download-removal.mjs'
@@ -103,22 +103,13 @@ async function cleanup(description, action) {
 }
 const rtorrentSockets = new Set()
 try {
-  const deadline = Date.now() + 30000
-  while (Date.now() < deadline) {
+  const connection = await connectToCef(port, () => {
     if (spawnError) throw spawnError
     if (app.exitCode !== null || app.signalCode !== null)
       throw new Error(`Desktop exited with ${app.exitCode ?? app.signalCode}: ${output}`)
-    try {
-      browser = await chromium.connectOverCDP(`http://127.0.0.1:${port}`, { timeout: 500 })
-      break
-    } catch {
-      await new Promise((resolve) => setTimeout(resolve, 250))
-    }
-  }
-  assert(browser, 'CEF debugging endpoint did not start')
-  const context = browser.contexts()[0]
-  page = context.pages()[0]
-  if (!page) page = await context.waitForEvent('page', { timeout: 10000 })
+  })
+  browser = connection.browser
+  page = connection.page
   page.on('pageerror', (error) => console.error('Native renderer error:', error.message, error.stack ?? ''))
   await page.getByRole('heading', { name: 'Overview' }).waitFor()
   console.log('Native frontend origin:', new URL(page.url()).origin)

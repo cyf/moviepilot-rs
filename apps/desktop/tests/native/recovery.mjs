@@ -5,7 +5,7 @@ import { copyFile, cp, mkdir, readFile, rename, writeFile } from 'node:fs/promis
 import { createServer } from 'node:net'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { chromium } from '@playwright/test'
+import { connectToCef } from './cef.mjs'
 import { runNativeSmoke } from './harness.mjs'
 import { cliExecutable, daemonStatus, runMpc, stopDaemon, terminateGui } from './interfaces.mjs'
 
@@ -115,22 +115,12 @@ export async function smokeOfflineRecovery(page, root, executable, stopOriginal,
     output += error.message
   })
   try {
-    await waitForNative(
-      async () => {
-        if (spawnError) throw spawnError
-        if (app.exitCode !== null || app.signalCode !== null) throw Error(`Restored desktop exited: ${output}`)
-        try {
-          browser = await chromium.connectOverCDP(`http://127.0.0.1:${port}`, { timeout: 500 })
-          return true
-        } catch {
-          return false
-        }
-      },
-      'CEF debugging endpoint did not start for the restored profile',
-      30000,
-    )
-    const context = browser.contexts()[0]
-    const restoredPage = context.pages()[0] || (await context.waitForEvent('page', { timeout: 10000 }))
+    const connection = await connectToCef(port, () => {
+      if (spawnError) throw spawnError
+      if (app.exitCode !== null || app.signalCode !== null) throw Error(`Restored desktop exited: ${output}`)
+    })
+    browser = connection.browser
+    const { page: restoredPage } = connection
     const alert = restoredPage.locator('.startup').getByRole('alert')
     await alert.waitFor({ timeout: 10000 })
     assert.match(await alert.textContent(), /database recovery is incomplete|数据库恢复尚未完成/i)
