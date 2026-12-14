@@ -51,30 +51,45 @@ fn same_target(a: &ScrapeEntry, b: &ScrapeEntry) -> bool {
     path_key(Path::new(&a.path)) == path_key(Path::new(&b.path))
 }
 fn shared(a: &ScrapePlan, left: &ScrapeEntry, b: &ScrapePlan, right: &ScrapeEntry) -> bool {
-    a.media.kind == "tv"
-        && b.media.kind == "tv"
-        && a.media.id == b.media.id
-        && a.media.provider == b.media.provider
-        && a.media.same_episode_order(&b.media)
-        && [
-            "show_nfo",
-            "season_nfo",
-            "poster",
-            "fanart",
-            "banner",
-            "clearart",
-            "media_thumb",
-            "logo",
-            "landscape",
-            "season_poster",
-            "season_banner",
-            "season_thumb",
-            "season_landscape",
-        ]
-        .contains(&left.kind.as_str())
-        && left.kind == right.kind
-        && left.nfo_text == right.nfo_text
-        && left.image_url == right.image_url
+    if a.media.kind != b.media.kind
+        || a.media.id != b.media.id
+        || a.media.provider != b.media.provider
+        || left.kind != right.kind
+        || left.nfo_text != right.nfo_text
+        || left.image_url != right.image_url
+    {
+        return false;
+    }
+    match a.media.kind.as_str() {
+        "movie" => {
+            left.disposition == right.disposition
+                && left.backup_path == right.backup_path
+                && crate::organize::bluray_root(Path::new(&a.source)).is_some_and(|disc| {
+                    crate::organize::bluray_root(Path::new(&b.source))
+                        .is_some_and(|other| path_key(disc) == path_key(other))
+                })
+        }
+        "tv" => {
+            a.media.same_episode_order(&b.media)
+                && [
+                    "show_nfo",
+                    "season_nfo",
+                    "poster",
+                    "fanart",
+                    "banner",
+                    "clearart",
+                    "media_thumb",
+                    "logo",
+                    "landscape",
+                    "season_poster",
+                    "season_banner",
+                    "season_thumb",
+                    "season_landscape",
+                ]
+                .contains(&left.kind.as_str())
+        }
+        _ => false,
+    }
 }
 impl Engine {
     pub fn scrape_batches(&self) -> Result<Vec<ScrapeBatch>> {

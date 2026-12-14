@@ -1099,7 +1099,7 @@ impl Engine {
             }
             let destination = Path::new(&entry.path);
             checked_directory(&root, sidecar_parent(destination)?)?;
-            if entry.disposition == SidecarDisposition::Replace {
+            let backup = if entry.disposition == SidecarDisposition::Replace {
                 let backup = entry.backup_path.as_deref().ok_or_else(|| {
                     AppError::new(
                         "invalid_data",
@@ -1108,19 +1108,10 @@ impl Engine {
                 })?;
                 let backup = Path::new(backup);
                 checked_directory(&root, backup.parent().unwrap_or(backup))?;
-                if !exists(destination)? {
-                    return Err(AppError::new(
-                        "destination_changed",
-                        "A sidecar selected for replacement was removed. Generate a new preview.",
-                    ));
-                }
-                if exists(backup)? {
-                    return Err(AppError::new(
-                        "collision",
-                        "A sidecar backup appeared after preview. Generate a new preview.",
-                    ));
-                }
-            }
+                Some(backup)
+            } else {
+                None
+            };
             if let Some(journal) = self.db.get::<ArtifactJournal>(
                 "scrape_artifacts",
                 &format!("{}:{}", saved.plan.id, entry.id),
@@ -1128,6 +1119,9 @@ impl Engine {
                 if exists(destination)? {
                     checked_file(&root, destination)?;
                     if file_matches(destination, &journal)? {
+                        if let Some(backup) = backup {
+                            checked_file(&root, backup)?;
+                        }
                         continue;
                     }
                     return Err(AppError::new(
@@ -1141,11 +1135,25 @@ impl Engine {
                         "A sidecar written by this preview was removed. Generate a new preview.",
                     ));
                 }
-            } else if entry.disposition != SidecarDisposition::Replace && exists(destination)? {
+            } else if backup.is_none() && exists(destination)? {
                 return Err(AppError::new(
                     "collision",
                     "A sidecar appeared after preview. Generate a new preview.",
                 ));
+            }
+            if let Some(backup) = backup {
+                if !exists(destination)? {
+                    return Err(AppError::new(
+                        "destination_changed",
+                        "A sidecar selected for replacement was removed. Generate a new preview.",
+                    ));
+                }
+                if exists(backup)? {
+                    return Err(AppError::new(
+                        "collision",
+                        "A sidecar backup appeared after preview. Generate a new preview.",
+                    ));
+                }
             }
             let bytes = if let Some(text) = &entry.nfo_text {
                 text.as_bytes().to_vec()

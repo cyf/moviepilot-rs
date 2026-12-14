@@ -131,6 +131,82 @@ async fn wait_job(engine: &Engine, kind: &str) -> String {
 }
 
 #[tokio::test]
+async fn streams_from_one_movie_disc_share_metadata_and_backups() {
+    for replace in [false, true] {
+        let root = tempdir().unwrap();
+        let server = MockServer::start().await;
+        let engine = setup(root.path(), &server);
+        let disc = root.path().join("Media/Film.2026");
+        let a = item(
+            &engine,
+            "a",
+            "Film.2026/BDMV/STREAM/00001.m2ts",
+            42,
+            "movie",
+        );
+        let b = item(
+            &engine,
+            "b",
+            "Film.2026/BDMV/STREAM/00002.m2ts",
+            42,
+            "movie",
+        );
+        let other = item(
+            &engine,
+            "other",
+            "Film.2026/BDMV/STREAM/00003.m2ts",
+            43,
+            "movie",
+        );
+        metadata(&server, 42, "movie", true).await;
+        metadata(&server, 43, "movie", true).await;
+        let nfo = disc.join("movie.nfo");
+        if replace {
+            fs::write(&nfo, b"previous metadata").unwrap();
+        }
+        let requests = [&a, &b, &other]
+            .map(|item| ScrapeBatchRequest {
+                replace_existing: replace,
+                ..request(item, None)
+            })
+            .to_vec();
+        let batch = engine
+            .preview_scrape_batch(requests, true, true)
+            .await
+            .unwrap();
+        assert_eq!(selected(&batch), ["a", "b"]);
+        assert_eq!(
+            batch.entries[2].error.as_ref().unwrap().code,
+            "scrape_batch_collision"
+        );
+        let images = Images::default();
+        let completed = engine
+            .execute_scrape_batch_using(&batch.id, selected(&batch), &images)
+            .await
+            .unwrap();
+        assert!(completed.completed_at.is_some(), "{:?}", completed.entries);
+        assert_eq!(images.0.load(Ordering::SeqCst), 2);
+        assert!(fs::read_to_string(&nfo).unwrap().contains("电影 42"));
+        for source in [&a.path, &b.path, &other.path] {
+            assert_eq!(fs::read(source).unwrap(), b"preserved source");
+            assert!(!Path::new(source).with_extension("nfo").exists());
+        }
+        if replace {
+            let plan = completed.entries[0].plan.as_ref().unwrap();
+            let entry = plan
+                .entries
+                .iter()
+                .find(|entry| entry.kind == "movie_nfo")
+                .unwrap();
+            assert_eq!(
+                fs::read(entry.backup_path.as_ref().unwrap()).unwrap(),
+                b"previous metadata"
+            );
+        }
+    }
+}
+
+#[tokio::test]
 async fn exact_tv_batches_share_show_and_season_sidecars_and_refresh_once() {
     for (kind, series_match) in [("jellyfin", false), ("emby", true), ("emby", false)] {
         assert_tv_batch_refresh(kind, series_match, None).await;
