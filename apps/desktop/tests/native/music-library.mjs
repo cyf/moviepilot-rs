@@ -58,12 +58,23 @@ export async function smokeMusicLibrary(page, waitForNative) {
       await page.getByRole('tab', { name: en ? 'Local library' : '本地音乐库', exact: true }).click()
       const library = page.getByRole('region', { name: en ? 'Local library' : '本地音乐库', exact: true })
       const directory = library.getByRole('textbox', { name: en ? 'Music directory' : '音乐目录', exact: true })
-      await directory.fill(root)
-      const previous = (await execute({ type: 'music_library', args: { page: 1 } })).last_scan?.revision
+      const previous = (await execute({ type: 'music_library', args: { page: 1 } })).last_scan
+      if (en) await directory.fill(root)
+      else {
+        const savedDirectory = previous.root.replace('\\\\?\\', '')
+        await waitForNative(
+          () => directory.inputValue().then((value) => value === savedDirectory),
+          'Saved audio directory did not load for the second scan',
+        )
+      }
       await library.getByRole('button', { name: en ? 'Scan directory' : '扫描目录', exact: true }).click()
       await waitForNative(async () => {
         const state = await execute({ type: 'music_library', args: { page: 1 } })
-        return state.scan?.state === 'completed' && state.last_scan?.revision !== previous && state.total === 5
+        const error = library.getByRole('alert').first()
+        if (await error.isVisible()) assert.fail(`Native audio scan failed: ${await error.innerText()}`)
+        return (
+          state.scan?.state === 'completed' && state.last_scan?.revision !== previous?.revision && state.total === 5
+        )
       }, 'Native audio scan did not publish its inventory')
       const groups = await execute({ type: 'music_library_groups', args: { page: 1 } })
       assert(groups.total > 0)
