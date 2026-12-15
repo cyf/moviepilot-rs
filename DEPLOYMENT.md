@@ -1,0 +1,55 @@
+# Deploy MoviePilot
+
+[简体中文](DEPLOYMENT.zh-Hans.md) · [Project overview](README.md)
+
+## Docker
+
+Images are built and uploaded after the same commit passes Checks and CodeQL on `main`.
+
+| Tag on `ghcr.io/cyf/moviepilot-rs` | Image                                                             |
+| ---------------------------------- | ----------------------------------------------------------------- |
+| `latest`, `stable`                 | Latest stable release                                             |
+| `beta`                             | Latest beta release                                               |
+| `nightly`                          | Newest checked commit on `main` with a successful container build |
+| `v1.2.3`                           | Specific stable release                                           |
+| `v1.2.3-beta.1`                    | Specific beta release                                             |
+| `sha-abcdef0`                      | Specific commit                                                   |
+
+For a release, apply a Git tag to a checked commit on `main`. Use `vX.Y.Z` for stable and `vX.Y.Z-beta` or `vX.Y.Z-beta.N` for beta.
+
+Persist `/data` across container replacements. The profile is at `/data/profile`. A bind mount must be writable by UID 1000. Mount the downloader and library directories inside the container, then configure the paths MoviePilot can see. For a remote downloader, map each remote download path to its mounted path.
+
+For offline maintenance, stop the container and run `mpd` in a temporary container with the same image and data and key mounts. Pass `--profile /data/profile` to the maintenance command.
+
+## Remote access
+
+The HTTP listener is off by default. Enable it in settings or inspect its configuration with `mpc describe save_mcp_config`. For Docker, set the listener to `0.0.0.0` and publish port `33261` where your HTTPS reverse proxy can reach it.
+
+Remote desktop users sign in with a MoviePilot username and password. REST and HTTP MCP use separate, revocable bearer tokens scoped to the operations or tools allowed by the account role. Manage accounts and tokens in the desktop settings or use `mpc accounts --input -` locally. Local CLI, desktop, and MCP over stdio use the daemon's operating-system account. Point a local MCP client at `mpd mcp`. [OpenAPI specification](packages/core/assets/openapi.yaml)
+
+## Credential Vault
+
+Generate an independent random 32-byte master key and keep it outside the profile and database. A key file may contain 32 raw bytes or 64 hexadecimal characters.
+
+| Deployment                   | Key source                                                                                                                                                                              |
+| ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Desktop or standalone daemon | Set `MOVIEPILOT_VAULT_KEY_FILE` to a protected file. Use mode `0400` or `0600` on Unix. On Windows, grant access to the daemon account and the administrators responsible for recovery. |
+| Docker                       | Mount a secret at `/run/secrets/moviepilot-vault-key`. Give the daemon UID access and restrict permissions on a file-backed secret at its source.                                       |
+| systemd                      | Set `LoadCredentialEncrypted=moviepilot-vault-key:/path/to/encrypted-credential`. Use the same credential in an offline maintenance unit, or supply a protected key file.               |
+| Secret manager               | Inject the hexadecimal key through `MOVIEPILOT_VAULT_KEY` if file provisioning is unavailable.                                                                                          |
+
+Stop the daemon and configure the key source before running `mpd --profile /path/to/profile vault init`. Start the daemon with the same key. For a profile with an older Vault, run `mpd --profile /path/to/profile vault migrate` with the new key configured.
+
+### Backup and recovery
+
+Keep a matching database snapshot and encrypted Vault backup. Retain the key for each Vault backup separately. Use `mpd --profile /path/to/profile recovery --help` for database recovery.
+
+Run Vault maintenance with the daemon stopped and the active key configured.
+
+```sh
+mpd --profile /path/to/profile vault backup /path/to/vault.backup
+mpd --profile /path/to/profile vault rotate --new-key-file /secure/path/next-key
+mpd --profile /path/to/profile vault restore /path/to/vault.backup --backup-key-file /secure/path/backup-key
+```
+
+After rotating, point the daemon at the new key before restarting. Supply `--backup-key-file` when the backup was encrypted with a different key. Add `--replace` when restoring over an existing Vault.

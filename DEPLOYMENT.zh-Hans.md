@@ -1,0 +1,55 @@
+# 部署 MoviePilot
+
+[English](DEPLOYMENT.md) · [项目概述](README.zh-Hans.md)
+
+## Docker
+
+同一提交在 `main` 上通过 Checks 和 CodeQL 后，才会构建并上传镜像。
+
+| `ghcr.io/cyf/moviepilot-rs` 标签 | 镜像                                      |
+| -------------------------------- | ----------------------------------------- |
+| `latest`、`stable`               | 最新稳定版                                |
+| `beta`                           | 最新 Beta                                 |
+| `nightly`                        | `main` 上通过检查且容器构建成功的最新提交 |
+| `v1.2.3`                         | 指定稳定版本                              |
+| `v1.2.3-beta.1`                  | 指定 Beta 版本                            |
+| `sha-abcdef0`                    | 指定提交                                  |
+
+发布时在 `main` 上已通过检查的提交打 Git 标签。稳定版使用 `vX.Y.Z`，Beta 使用 `vX.Y.Z-beta` 或 `vX.Y.Z-beta.N`。
+
+更换容器时保留 `/data`，配置目录位于 `/data/profile`。绑定挂载时请让 UID 1000 可写。将下载目录和媒体库目录挂载到容器中，并在设置里填写容器内的路径。使用远程下载器时，将下载器所见的下载路径映射到挂载后的路径。
+
+离线维护时先停止容器，再用相同镜像启动一个临时容器，挂载相同的数据和密钥，并运行 `mpd --profile /data/profile` 下的维护命令。
+
+## 远程访问
+
+HTTP 监听默认关闭。可在设置中启用，或通过 `mpc describe save_mcp_config` 查看配置字段。在 Docker 中将监听地址设为 `0.0.0.0`，并向 HTTPS 反向代理发布 `33261` 端口。
+
+远程桌面使用 MoviePilot 用户名和密码登录。REST 和 HTTP MCP 分别使用可撤销的 Bearer 令牌，令牌的操作或工具范围受账号角色限制。在桌面设置或本机的 `mpc accounts --input -` 管理账号和令牌。本机 CLI、桌面和 stdio MCP 通过后台服务所属的操作系统账号访问。将本机 MCP 客户端配置为运行 `mpd mcp`。[OpenAPI 规范](packages/core/assets/openapi.yaml)
+
+## 凭据库
+
+独立生成一个 32 字节随机主密钥，存放在配置目录和数据库之外。密钥文件可包含 32 字节原始数据或 64 个十六进制字符。
+
+| 部署方式           | 密钥来源                                                                                                                                       |
+| ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| 桌面或独立后台服务 | 将 `MOVIEPILOT_VAULT_KEY_FILE` 指向受保护的文件。Unix 下使用 `0400` 或 `0600` 权限。Windows 下仅授予后台服务账号和负责恢复的管理员访问权限。   |
+| Docker             | 将 Secret 挂载到 `/run/secrets/moviepilot-vault-key`。确保后台服务 UID 可读，并限制文件型 Secret 的源文件权限。                                |
+| systemd            | 设置 `LoadCredentialEncrypted=moviepilot-vault-key:/path/to/encrypted-credential`。离线维护使用配置了同一凭据的 unit，或提供受保护的密钥文件。 |
+| 密钥管理器         | 文件方式不可用时，通过 `MOVIEPILOT_VAULT_KEY` 注入十六进制密钥。                                                                               |
+
+先停止后台服务并配置密钥来源，再运行 `mpd --profile /path/to/profile vault init`。使用同一密钥启动服务。如果配置目录已有旧版凭据库，配置新密钥后运行 `mpd --profile /path/to/profile vault migrate`。
+
+### 备份与恢复
+
+保留相互对应的数据库快照和加密凭据库备份，并单独保管每份备份所用的主密钥。用 `mpd --profile /path/to/profile recovery --help` 查看数据库恢复命令。
+
+维护凭据库时，停止后台服务并配置当前主密钥。
+
+```sh
+mpd --profile /path/to/profile vault backup /path/to/vault.backup
+mpd --profile /path/to/profile vault rotate --new-key-file /secure/path/next-key
+mpd --profile /path/to/profile vault restore /path/to/vault.backup --backup-key-file /secure/path/backup-key
+```
+
+轮换完成后，先更新后台服务的密钥来源再重启。备份使用不同的主密钥时，指定 `--backup-key-file`。恢复并覆盖现有凭据库时，添加 `--replace`。
