@@ -145,8 +145,8 @@ fn main() -> ExitCode {
     if stdio {
         return match result {
             Ok(_) => ExitCode::SUCCESS,
-            Err(error) => {
-                eprintln!("MoviePilot MCP exited with error code {}.", error.code);
+            Err(_) => {
+                eprintln!("MoviePilot MCP could not start or complete its request.");
                 ExitCode::from(2)
             }
         };

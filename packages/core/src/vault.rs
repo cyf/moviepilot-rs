@@ -9,7 +9,10 @@ use ml_kem::{
     ml_kem_768::{Ciphertext, DecapsulationKey},
     Decapsulate, Encapsulate, Seed,
 };
-use rand::{rngs::SysRng, TryRng};
+use rand::{
+    rngs::{StdRng, SysRng},
+    RngExt, SeedableRng,
+};
 use sha2::{Digest, Sha256};
 use std::{
     collections::BTreeMap,
@@ -421,15 +424,11 @@ fn open_vault(bytes: &[u8], key: &MasterKey) -> Result<(SealedVault, Credentials
 }
 
 fn decode_fixed<const N: usize>(encoded: &str) -> Result<[u8; N]> {
-    let mut bytes = [0; N];
-    let len = STANDARD
-        .decode_slice(encoded, &mut bytes)
-        .map_err(|_| store_error())?;
-    if len == N {
-        Ok(bytes)
-    } else {
-        Err(store_error())
-    }
+    STANDARD
+        .decode(encoded)
+        .map_err(|_| store_error())?
+        .try_into()
+        .map_err(|_| store_error())
 }
 
 fn write_atomic(destination: &Path, bytes: &[u8], replace: bool) -> Result<()> {
@@ -459,11 +458,9 @@ fn vault_error(code: &str, message: &str) -> AppError {
 }
 
 fn random_bytes<const N: usize>() -> Result<[u8; N]> {
-    let mut bytes = [0; N];
-    SysRng
-        .try_fill_bytes(&mut bytes)
-        .map_err(|_| store_error())?;
-    Ok(bytes)
+    Ok(StdRng::try_from_rng(&mut SysRng)
+        .map_err(|_| store_error())?
+        .random())
 }
 
 fn create_private_directory(path: &Path) -> Result<()> {

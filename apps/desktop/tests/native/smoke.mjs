@@ -68,8 +68,8 @@ async function waitForNative(predicate, description, timeout = 10000) {
   throw Error(description)
 }
 const root = await mkdtemp(join(tmpdir(), 'moviepilot-native-smoke-'))
-await initializeVault(root)
 prepareMessaging(root)
+await initializeVault(root)
 const socket = createServer()
 await new Promise((resolve) => socket.listen(0, '127.0.0.1', resolve))
 const port = socket.address().port

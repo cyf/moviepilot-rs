@@ -18,8 +18,8 @@ export async function runNativeSmoke(check, { prefix, prepare }) {
   const explicitProfile = process.env.MOVIEPILOT_NATIVE_PROFILE
   if (explicitProfile) assert(isAbsolute(explicitProfile), 'MOVIEPILOT_NATIVE_PROFILE must be absolute')
   const profile = explicitProfile ?? (await mkdtemp(join(tmpdir(), `moviepilot-${prefix}-profile-`)))
-  await initializeVault(profile)
   await prepare?.(profile)
+  await initializeVault(profile)
   const socket = createServer()
   await new Promise((resolve) => socket.listen(0, '127.0.0.1', resolve))
   const port = socket.address().port
