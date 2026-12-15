@@ -14,8 +14,8 @@ export function runMpc(profile, args, input = '', timeoutMs = 15000) {
   return runCommand(cliExecutable, profile, args, input, timeoutMs)
 }
 
-export function runMpd(profile, args, input = '') {
-  return runCommand(daemonExecutable, profile, args, input, 15000)
+export function runMpd(profile, args, input = '', timeoutMs = 15000) {
+  return runCommand(daemonExecutable, profile, args, input, timeoutMs)
 }
 
 function runCommand(executable, profile, args, input, timeoutMs) {
@@ -333,9 +333,18 @@ export async function smokeDaemonClientLifetime(profile, executable, original, w
     const restored = await page.evaluate(async (runId) => {
       const invoke = window.__TAURI_INTERNALS__.invoke
       return {
-        settings: await invoke('execute', { command: { type: 'get_settings' } }),
-        backup: await invoke('execute', { command: { type: 'database_backup_state' } }),
-        workflow: await invoke('execute', { command: { type: 'workflow_run', args: { id: runId } } }),
+        settings: await invoke('execute', {
+          generation: (await window.__TAURI_INTERNALS__.invoke('server_selection')).session.generation,
+          command: { type: 'get_settings' },
+        }),
+        backup: await invoke('execute', {
+          generation: (await window.__TAURI_INTERNALS__.invoke('server_selection')).session.generation,
+          command: { type: 'database_backup_state' },
+        }),
+        workflow: await invoke('execute', {
+          generation: (await window.__TAURI_INTERNALS__.invoke('server_selection')).session.generation,
+          command: { type: 'workflow_run', args: { id: runId } },
+        }),
       }
     }, run.id)
     assert.deepEqual(restored.settings, settings)

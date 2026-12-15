@@ -43,12 +43,12 @@ async fn execute(
 }
 
 #[tauri::command]
-fn server_selection(
+async fn server_selection(
     window: WebviewWindow,
     backend: tauri::State<'_, Arc<Backend>>,
 ) -> Result<Selection, AppError> {
     main_window(&window)?;
-    Ok(backend.selection())
+    Ok(backend.selection().await)
 }
 
 #[tauri::command]
@@ -155,7 +155,10 @@ fn run() -> tauri::Result<()> {
         })
         .on_window_event(|window, event| {
             if let tauri::WindowEvent::CloseRequested { api, .. } = event {
-                if window.label() == "main" && window.state::<Arc<Backend>>().connected() {
+                if window.label() == "main"
+                    && window.state::<Arc<Backend>>().connected()
+                    && window.app_handle().tray_by_id("desktop").is_some()
+                {
                     api.prevent_close();
                     let _ = window.hide();
                 }
@@ -234,7 +237,7 @@ fn setup_tray(app: &AppHandle, backend: Arc<Backend>) -> tauri::Result<()> {
             });
         }
     }
-    TrayIconBuilder::new()
+    let tray = TrayIconBuilder::with_id("desktop")
         .icon(tauri::image::Image::new_owned(pixels, 32, 32))
         .tooltip("MoviePilot Desktop")
         .menu(&menu)
@@ -275,7 +278,10 @@ fn setup_tray(app: &AppHandle, backend: Arc<Backend>) -> tauri::Result<()> {
             }
             _ => {}
         })
-        .build(app)?;
+        .build(app);
+    if let Err(error) = tray {
+        tracing::warn!(%error, "Desktop tray is unavailable");
+    }
 
     let handle = app.clone();
     let forward_events = async move {

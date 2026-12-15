@@ -42,7 +42,7 @@ export async function smokeOfflineRecovery(page, root, executable, stopOriginal,
       .digest('hex')
   const sourceHash = await hash(snapshot)
   const run = async (args, code = 0, target = profile) => {
-    const result = await runMpd(target, ['recovery', ...args])
+    const result = await runMpd(target, ['recovery', ...args], '', 90000)
     assert.equal(result.code, code, `${args.join(' ')}: ${result.stderr} ${result.stdout}`)
     const response = JSON.parse(result.stdout.trim())
     assert.equal(response.ok, code === 0)

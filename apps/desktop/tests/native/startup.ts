@@ -158,7 +158,7 @@ async function waitForDaemon(): Promise<DaemonStatus> {
 
 async function stopDesktop() {
   if (!app?.pid || app.exitCode !== null || app.signalCode !== null) return
-  assert(app.kill(), 'Could not stop the test desktop process.')
+  assert(app.kill('SIGKILL'), 'Could not stop the test desktop process.')
   await Promise.race([
     exit,
     delay(10000, undefined, { ref: false }).then(() => {
@@ -173,14 +173,15 @@ try {
   if (first)
     try {
       const chooser = first.page.locator('.startup')
-      await chooser.getByRole('radio', { name: 'Local' }).waitFor()
+      await chooser.getByRole('radio', { name: /^(Local|本地)$/ }).waitFor()
       assert.equal((await command<DaemonStatus>('daemon', 'status')).state, 'stopped')
-      await chooser.getByRole('radio', { name: 'Remote' }).check()
-      await chooser.getByRole('textbox', { name: 'Server URL' }).fill('http://127.0.0.1:1')
+      const remote = chooser.getByRole('radio', { name: /^(Remote|远程)$/ })
+      await remote.check()
+      await chooser.getByRole('textbox', { name: /^(Server URL|服务器 URL)$/ }).fill('http://127.0.0.1:1')
       await chooser.locator('input[type=password]').fill('a'.repeat(64))
-      await chooser.getByRole('button', { name: 'Connect to server' }).click()
+      await chooser.getByRole('button', { name: /^(Connect to server|连接到服务器)$/ }).click()
       await chooser.getByRole('alert').waitFor()
-      assert(await chooser.getByRole('radio', { name: 'Remote' }).isChecked())
+      assert(await remote.isChecked())
       assert.equal((await command<DaemonStatus>('daemon', 'status')).state, 'stopped')
       await selectLocalServer(first.page)
       await first.page.locator('.app-shell').waitFor()

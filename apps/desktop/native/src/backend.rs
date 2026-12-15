@@ -104,8 +104,27 @@ impl Backend {
         }
     }
 
-    pub fn selection(&self) -> Selection {
+    pub async fn selection(&self) -> Selection {
+        let active = self.active.borrow().clone();
+        let refreshed = if let Some(active) = active {
+            let settings = active.connection.settings().await;
+            settings
+                .ok()
+                .map(|settings| (active.session.generation, settings))
+        } else {
+            None
+        };
         let saved = self.preference();
+        let mut session = self
+            .active
+            .borrow()
+            .as_ref()
+            .map(|active| active.session.clone());
+        if let (Some(session), Some((generation, settings))) = (&mut session, refreshed) {
+            if session.generation == generation {
+                session.settings = settings;
+            }
+        }
         Selection {
             // An existing remote configuration predates explicit selection.
             target: saved.target.unwrap_or(if saved.endpoint.is_some() {
@@ -114,11 +133,7 @@ impl Backend {
                 Target::Local
             }),
             endpoint: saved.endpoint,
-            session: self
-                .active
-                .borrow()
-                .as_ref()
-                .map(|active| active.session.clone()),
+            session,
         }
     }
 

@@ -970,8 +970,16 @@ try {
         rss_feed_ids: null,
       },
     }
-    await invoke('execute', { command: { type: 'save_subscription', args: { subscription } } })
-    return (await invoke('execute', { command: { type: 'subscriptions' } })).find((sub) => sub.id === 'movie:987654')
+    await invoke('execute', {
+      generation: (await window.__TAURI_INTERNALS__.invoke('server_selection')).session.generation,
+      command: { type: 'save_subscription', args: { subscription } },
+    })
+    return (
+      await invoke('execute', {
+        generation: (await window.__TAURI_INTERNALS__.invoke('server_selection')).session.generation,
+        command: { type: 'subscriptions' },
+      })
+    ).find((sub) => sub.id === 'movie:987654')
   })
   assert.equal(manualSearchSubscription.interval_minutes, null)
   await page.reload()
@@ -1021,8 +1029,12 @@ try {
   await writeFile(libraryFile, 'native smoke media fixture')
   await page.evaluate(async (libraryPath) => {
     const invoke = window.__TAURI_INTERNALS__.invoke
-    const settings = await invoke('execute', { command: { type: 'get_settings' } })
+    const settings = await invoke('execute', {
+      generation: (await window.__TAURI_INTERNALS__.invoke('server_selection')).session.generation,
+      command: { type: 'get_settings' },
+    })
     await invoke('execute', {
+      generation: (await window.__TAURI_INTERNALS__.invoke('server_selection')).session.generation,
       command: { type: 'save_settings', args: { settings: { ...settings, library_path: libraryPath } } },
     })
   }, libraryRoot)
@@ -1463,15 +1475,25 @@ try {
   await page.evaluate(
     async ({ local, hash }) => {
       const invoke = window.__TAURI_INTERNALS__.invoke
-      const settings = await invoke('execute', { command: { type: 'get_settings' } })
+      const settings = await invoke('execute', {
+        generation: (await window.__TAURI_INTERNALS__.invoke('server_selection')).session.generation,
+        command: { type: 'get_settings' },
+      })
       await invoke('execute', {
+        generation: (await window.__TAURI_INTERNALS__.invoke('server_selection')).session.generation,
         command: {
           type: 'save_settings',
           args: { settings: { ...settings, path_mappings: [{ remote: '/remote-downloads', local }] } },
         },
       })
-      await invoke('execute', { command: { type: 'reconcile_downloads' } })
-      await invoke('execute', { command: { type: 'control_download', args: { hash, action: 'pause' } } })
+      await invoke('execute', {
+        generation: (await window.__TAURI_INTERNALS__.invoke('server_selection')).session.generation,
+        command: { type: 'reconcile_downloads' },
+      })
+      await invoke('execute', {
+        generation: (await window.__TAURI_INTERNALS__.invoke('server_selection')).session.generation,
+        command: { type: 'control_download', args: { hash, action: 'pause' } },
+      })
     },
     { local: transmissionRoot, hash: transmissionHash },
   )
@@ -2019,15 +2041,25 @@ try {
   await page.evaluate(
     async ({ local, hash }) => {
       const invoke = window.__TAURI_INTERNALS__.invoke,
-        settings = await invoke('execute', { command: { type: 'get_settings' } })
+        settings = await invoke('execute', {
+          generation: (await window.__TAURI_INTERNALS__.invoke('server_selection')).session.generation,
+          command: { type: 'get_settings' },
+        })
       await invoke('execute', {
+        generation: (await window.__TAURI_INTERNALS__.invoke('server_selection')).session.generation,
         command: {
           type: 'save_settings',
           args: { settings: { ...settings, path_mappings: [{ remote: '/rt-downloads', local }] } },
         },
       })
-      await invoke('execute', { command: { type: 'reconcile_downloads' } })
-      await invoke('execute', { command: { type: 'control_download', args: { hash, action: 'pause' } } })
+      await invoke('execute', {
+        generation: (await window.__TAURI_INTERNALS__.invoke('server_selection')).session.generation,
+        command: { type: 'reconcile_downloads' },
+      })
+      await invoke('execute', {
+        generation: (await window.__TAURI_INTERNALS__.invoke('server_selection')).session.generation,
+        command: { type: 'control_download', args: { hash, action: 'pause' } },
+      })
     },
     { local: rtorrentRoot, hash: rtorrentHash },
   )
@@ -2355,8 +2387,12 @@ try {
     ])
     const eventPlan = await page.evaluate(async (hash) => {
       const invoke = window.__TAURI_INTERNALS__.invoke
-      await invoke('execute', { command: { type: 'reconcile_downloads' } })
+      await invoke('execute', {
+        generation: (await window.__TAURI_INTERNALS__.invoke('server_selection')).session.generation,
+        command: { type: 'reconcile_downloads' },
+      })
       const plan = await invoke('execute', {
+        generation: (await window.__TAURI_INTERNALS__.invoke('server_selection')).session.generation,
         command: {
           type: 'preview_organization',
           args: {
@@ -2375,7 +2411,10 @@ try {
           },
         },
       })
-      await invoke('execute', { command: { type: 'execute_organization', args: { plan_id: plan.id } } })
+      await invoke('execute', {
+        generation: (await window.__TAURI_INTERNALS__.invoke('server_selection')).session.generation,
+        command: { type: 'execute_organization', args: { plan_id: plan.id } },
+      })
       return plan
     }, eventHash)
     assert.equal(await readFile(eventSource, 'utf8'), 'native plugin event')
@@ -2421,6 +2460,7 @@ try {
     const completionSubscription = await page.evaluate(async () => {
       const invoke = window.__TAURI_INTERNALS__.invoke
       await invoke('execute', {
+        generation: (await window.__TAURI_INTERNALS__.invoke('server_selection')).session.generation,
         command: {
           type: 'save_subscription',
           args: {
@@ -2449,7 +2489,12 @@ try {
           },
         },
       })
-      return (await invoke('execute', { command: { type: 'subscriptions' } })).find((sub) => sub.id === 'movie:46')
+      return (
+        await invoke('execute', {
+          generation: (await window.__TAURI_INTERNALS__.invoke('server_selection')).session.generation,
+          command: { type: 'subscriptions' },
+        })
+      ).find((sub) => sub.id === 'movie:46')
     })
     await navigate(page, '订阅')
     const completionProgress = await page.evaluate(async () =>
@@ -2587,6 +2632,7 @@ try {
     const pluginRun = await page.evaluate(async () => {
       const invoke = window.__TAURI_INTERNALS__.invoke
       const definition = await invoke('execute', {
+        generation: (await window.__TAURI_INTERNALS__.invoke('server_selection')).session.generation,
         command: {
           type: 'save_workflow',
           args: {
@@ -2619,7 +2665,10 @@ try {
           },
         },
       })
-      return invoke('execute', { command: { type: 'start_workflow', args: { id: definition.id } } })
+      return invoke('execute', {
+        generation: (await window.__TAURI_INTERNALS__.invoke('server_selection')).session.generation,
+        command: { type: 'start_workflow', args: { id: definition.id } },
+      })
     })
     const sdkDeadline = Date.now() + 10000
     let sdkResult
