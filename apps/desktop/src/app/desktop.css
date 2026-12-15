@@ -21,7 +21,7 @@
 .server-dialog { max-width: min(460px, calc(100% - 32px)); }
 .server-selection { display: grid; grid-column: 1 / -1; gap: 16px; }
 .server-selection .startup-actions { justify-content: flex-end; margin-top: 4px; }
-.server-selection .fui-MessageBarBody { overflow-wrap: anywhere; }
+.server-selection .fui-MessageBarBody { white-space: normal; overflow-wrap: anywhere; }
 .startup-card .fui-Spinner { justify-content: flex-start; }
 .startup-card .fui-MessageBarBody { overflow-wrap: anywhere; }
 .startup-card .fui-MessageBarTitle { display: block; }

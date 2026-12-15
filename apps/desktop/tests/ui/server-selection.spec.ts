@@ -20,6 +20,7 @@ declare global {
     serverFixture: {
       attempts: Target[]
       rejectRemote: boolean
+      recoveryPending: boolean
       libraryCount: number
       emit: (generation: number) => void
     }
@@ -58,6 +59,7 @@ function install({
   window.serverFixture = {
     attempts: [],
     rejectRemote: !session,
+    recoveryPending: false,
     libraryCount: session?.target === 'remote' ? 25 : 15,
     emit: (generation) => {
       for (const id of listeners) {
@@ -84,6 +86,9 @@ function install({
             window.serverFixture.attempts.push(target)
             if (target === 'remote' && window.serverFixture.rejectRemote) {
               throw { code: 'remote_version', message: 'Wrong version' }
+            }
+            if (target === 'local' && window.serverFixture.recoveryPending) {
+              throw { code: 'restore_pending', message: 'Database recovery is incomplete.' }
             }
             window.serverFixture.libraryCount = target === 'remote' ? 25 : 15
             session = {
@@ -136,6 +141,44 @@ for (const [language, theme] of [
   ['en', 'light'],
   ['zh-Hans', 'dark'],
 ] as const) {
+  test(`startup recovery alert and actions fit the card in ${language}`, async ({ page }) => {
+    const t = language === 'en' ? en : zhHans
+    await page.setViewportSize({ width: 360, height: 780 })
+    await page.addInitScript(install, { language, theme, endpoint })
+    await page.goto('/')
+    const card = page.locator('.startup-card')
+    await page.evaluate(() => {
+      window.serverFixture.recoveryPending = true
+    })
+    await card.getByRole('radio', { name: t.serverLocal, exact: true }).check()
+    await card.getByRole('button', { name: t.remoteConnectionConnect, exact: true }).click()
+    const alert = card.getByRole('alert')
+    await expect(alert).toHaveText(t.errorRestorePending)
+    for (const width of [360, 806]) {
+      await page.setViewportSize({ width, height: 780 })
+      await expect
+        .poll(() =>
+          card.evaluate((card) => {
+            const bounds = card.getBoundingClientRect()
+            return (
+              document.documentElement.scrollWidth <= window.innerWidth &&
+              bounds.left >= 0 &&
+              bounds.right <= window.innerWidth &&
+              [...card.querySelectorAll('[role="alert"], .startup-actions button')].every((element) => {
+                const rect = element.getBoundingClientRect()
+                return rect.left >= bounds.left && rect.right <= bounds.right
+              })
+            )
+          }),
+        )
+        .toBe(true)
+      await page.screenshot({
+        path: `test-results/ui/server-recovery-${language}-${theme}-${width}.png`,
+        animations: 'disabled',
+      })
+    }
+  })
+
   test(`server selection, switching and narrow navigation in ${language}`, async ({ page }) => {
     const errors: string[] = []
     page.on('pageerror', (error) => errors.push(error.message))
