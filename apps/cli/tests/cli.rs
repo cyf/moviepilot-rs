@@ -68,11 +68,41 @@ impl CapturedOutput for Command {
 }
 
 fn cli() -> Command {
-    Command::new(env!("CARGO_BIN_EXE_mpc"))
+    fixture_command(env!("CARGO_BIN_EXE_mpc"))
 }
 
 fn daemon() -> Command {
-    Command::new(env!("CARGO_BIN_EXE_mpd"))
+    fixture_command(env!("CARGO_BIN_EXE_mpd"))
+}
+
+fn fixture_command(executable: &str) -> Command {
+    static KEY: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+    let mut command = Command::new(executable);
+    command
+        .env_remove("MOVIEPILOT_VAULT_KEY_FILE")
+        .env_remove("CREDENTIALS_DIRECTORY")
+        .env(
+            "MOVIEPILOT_VAULT_KEY",
+            KEY.get_or_init(|| {
+                format!(
+                    "{}{}",
+                    uuid::Uuid::new_v4().simple(),
+                    uuid::Uuid::new_v4().simple()
+                )
+            }),
+        );
+    command
+}
+
+fn init_vault(profile: &std::path::Path) {
+    let result = envelope(
+        daemon()
+            .arg("--profile")
+            .arg(profile)
+            .args(["vault", "init"])
+            .captured_output(),
+    );
+    assert_eq!(result["ok"], true, "{result}");
 }
 
 fn output(args: &[&str]) -> Output {
@@ -194,7 +224,8 @@ impl Drop for Host {
 impl Host {
     fn start() -> Self {
         let root = tempfile::tempdir().unwrap();
-        let child = Command::new(env!("CARGO_BIN_EXE_mpd"))
+        init_vault(root.path());
+        let child = daemon()
             .arg("--profile")
             .arg(root.path())
             .stdin(Stdio::null())
@@ -473,9 +504,9 @@ struct DaemonFixture {
 }
 impl DaemonFixture {
     fn new() -> Self {
-        Self {
-            root: tempfile::tempdir().unwrap(),
-        }
+        let root = tempfile::tempdir().unwrap();
+        init_vault(root.path());
+        Self { root }
     }
     fn command(&self, args: &[&str]) -> Value {
         envelope(
@@ -755,4 +786,115 @@ fn stopping_the_daemon_cancels_a_durable_workflow_without_replaying_it_on_restar
     );
     assert_eq!(recovered["nodes"][0]["attempts"], 1);
     assert_eq!(recovered["resumes"], 0);
+}
+
+#[test]
+fn vault_lifecycle_preserves_secrets_across_rotation_restart_and_restore() {
+    let fixture = DaemonFixture::new();
+    let external = tempfile::tempdir().unwrap();
+    let source = external.path().join("vault.backup");
+    let next = external.path().join("next.key");
+    let original = external.path().join("original.key");
+    let key_command = fixture_command(env!("CARGO_BIN_EXE_mpd"));
+    let key = key_command
+        .get_envs()
+        .find(|(name, _)| *name == "MOVIEPILOT_VAULT_KEY")
+        .and_then(|(_, value)| value)
+        .unwrap();
+    let next_value = format!(
+        "{}{}",
+        uuid::Uuid::new_v4().simple(),
+        uuid::Uuid::new_v4().simple()
+    );
+    for (path, value) in [
+        (&original, key.to_str().unwrap()),
+        (&next, next_value.as_str()),
+    ] {
+        let mut options = std::fs::OpenOptions::new();
+        options.create_new(true).write(true);
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::OpenOptionsExt;
+            options.mode(0o600);
+        }
+        options
+            .open(path)
+            .unwrap()
+            .write_all(value.as_bytes())
+            .unwrap();
+    }
+    let run_vault = |args: &[&std::ffi::OsStr]| {
+        envelope(
+            daemon()
+                .arg("--profile")
+                .arg(fixture.root.path())
+                .arg("vault")
+                .args(args)
+                .captured_output(),
+        )
+    };
+    let set = fixture.command(&[
+        "call",
+        "set_secret",
+        "--args",
+        r#"{"key":"tmdb_token","value":"fixture-token"}"#,
+    ]);
+    assert_eq!(set["ok"], true);
+    assert_eq!(
+        run_vault(&["backup".as_ref(), source.as_os_str()])["error"]["code"],
+        "engine_running"
+    );
+    assert_eq!(fixture.command(&["daemon", "stop"])["ok"], true);
+    let backed_up = run_vault(&["backup".as_ref(), source.as_os_str()]);
+    assert_eq!(backed_up["data"]["state"], "backed_up");
+    let rotated = run_vault(&[
+        "rotate".as_ref(),
+        "--new-key-file".as_ref(),
+        next.as_os_str(),
+    ]);
+    assert_eq!(rotated["data"]["state"], "rotated");
+    assert_ne!(rotated["data"]["key_id"], backed_up["data"]["key_id"]);
+    let invalid = envelope(
+        daemon()
+            .arg("--profile")
+            .arg(fixture.root.path())
+            .captured_output(),
+    );
+    assert_eq!(invalid["error"]["code"], "vault_key_mismatch");
+    let new_client = |args: &[&str]| {
+        envelope(
+            cli()
+                .arg("--profile")
+                .arg(fixture.root.path())
+                .env("MOVIEPILOT_VAULT_KEY_FILE", &next)
+                .args(args)
+                .captured_output(),
+        )
+    };
+    assert_eq!(
+        new_client(&["call", "secret_status"])["data"]["tmdb_token"],
+        true
+    );
+    assert_eq!(new_client(&["daemon", "stop"])["ok"], true);
+    let restore_args = [
+        "vault".as_ref(),
+        "restore".as_ref(),
+        source.as_os_str(),
+        "--backup-key-file".as_ref(),
+        original.as_os_str(),
+        "--replace".as_ref(),
+    ];
+    let restored = envelope(
+        daemon()
+            .arg("--profile")
+            .arg(fixture.root.path())
+            .env("MOVIEPILOT_VAULT_KEY_FILE", &next)
+            .args(restore_args)
+            .captured_output(),
+    );
+    assert_eq!(restored["data"]["key_id"], rotated["data"]["key_id"]);
+    assert_eq!(
+        new_client(&["call", "secret_status"])["data"]["tmdb_token"],
+        true
+    );
 }

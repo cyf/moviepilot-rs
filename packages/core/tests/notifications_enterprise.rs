@@ -473,13 +473,15 @@ async fn dingtalk_signed_and_unsigned_requests_preserve_webhook_queries_and_jour
     for signed in [true, false] {
         let (root, engine, vault) = setup();
         let server = MockServer::start().await;
+        let signing_secret = uuid::Uuid::new_v4().to_string();
         let mut secret = credential(NotificationChannelKind::DingTalk, &server.uri());
-        if !signed {
-            secret.signing_secret.clear();
-        } else {
+        if signed {
+            secret.signing_secret.clone_from(&signing_secret);
             secret
                 .webhook_url
                 .push_str("&sign=STALE&timestamp=0&extra=a%2Bb%26c");
+        } else {
+            secret.signing_secret.clear();
         }
         engine
             .save_notification_channel(config(NotificationChannelKind::DingTalk, ""), Some(secret))
@@ -518,8 +520,8 @@ async fn dingtalk_signed_and_unsigned_requests_preserve_webhook_queries_and_jour
                     let timestamp = timestamps[0].1.parse::<i64>().unwrap();
                     assert!((chrono::Utc::now().timestamp_millis() - timestamp).abs() < 5000);
                     let mut mac =
-                        Hmac::<Sha256>::new_from_slice(b"PRIVATE_SIGNING_SECRET").unwrap();
-                    mac.update(format!("{timestamp}\nPRIVATE_SIGNING_SECRET").as_bytes());
+                        Hmac::<Sha256>::new_from_slice(signing_secret.as_bytes()).unwrap();
+                    mac.update(format!("{timestamp}\n{signing_secret}").as_bytes());
                     assert_eq!(
                         signatures[0].1,
                         STANDARD.encode(mac.finalize().into_bytes())

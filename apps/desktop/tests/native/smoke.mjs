@@ -22,6 +22,7 @@ import { smokeIntake } from './intake.mjs'
 import {
   callMpc,
   daemonStatus,
+  initializeVault,
   smokeDaemonClientLifetime,
   smokeInterfaces,
   stopDaemon,
@@ -67,6 +68,7 @@ async function waitForNative(predicate, description, timeout = 10000) {
   throw Error(description)
 }
 const root = await mkdtemp(join(tmpdir(), 'moviepilot-native-smoke-'))
+await initializeVault(root)
 prepareMessaging(root)
 const socket = createServer()
 await new Promise((resolve) => socket.listen(0, '127.0.0.1', resolve))

@@ -1,6 +1,8 @@
 #[path = "daemon/mcp.rs"]
 mod mcp;
 mod recovery;
+#[path = "daemon/vault.rs"]
+mod vault;
 
 use clap::{Parser, Subcommand};
 use moviepilot_core::{control::Response, Result};
@@ -21,6 +23,11 @@ struct Arguments {
 
 #[derive(Subcommand)]
 enum Command {
+    /// Initialize, migrate, rotate, back up or restore a stopped profile Vault
+    Vault {
+        #[command(subcommand)]
+        command: vault::Command,
+    },
     /// Inspect or restore a stopped profile database
     Recovery {
         #[command(subcommand)]
@@ -93,6 +100,12 @@ fn service_command(command: ServiceCommand) -> Result<Value> {
 fn run(arguments: Arguments) -> Result<Value> {
     let service_aware = arguments.profile.is_none();
     match arguments.command {
+        Some(Command::Vault { command }) => {
+            let profile = arguments
+                .profile
+                .map_or_else(runtime::default_profile, Ok)?;
+            vault::run(&profile, command)
+        }
         Some(Command::Recovery { command }) => recovery::run(arguments.profile.as_deref(), command),
         Some(Command::Service { command }) => service_command(command),
         Some(Command::Mcp { allow }) => {
@@ -133,7 +146,7 @@ fn main() -> ExitCode {
         return match result {
             Ok(_) => ExitCode::SUCCESS,
             Err(error) => {
-                eprintln!("{}: {}", error.code, error.message);
+                eprintln!("MoviePilot MCP exited with error code {}.", error.code);
                 ExitCode::from(2)
             }
         };

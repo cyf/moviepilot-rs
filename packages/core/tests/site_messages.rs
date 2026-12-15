@@ -242,7 +242,7 @@ async fn mteam_pages_unread_messages_without_changing_remote_read_state() {
     .account_statistics()
     .await
     .unwrap();
-    assert!(account.messages_complete, "{account:?}");
+    assert!(account.messages_complete);
     assert_eq!(account.unread_messages, Some(2));
     assert_eq!(account.messages.len(), 2);
     assert_eq!(account.messages[0].body, "Hello 影迷");

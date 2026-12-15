@@ -8,7 +8,6 @@ use interprocess::local_socket::{
     GenericNamespaced, ListenerOptions, Name, ToNsName,
 };
 use serde_json::Value;
-use sha2::{Digest, Sha256};
 use std::{
     sync::{
         atomic::{AtomicBool, Ordering},
@@ -34,15 +33,11 @@ const MAX_CONNECTIONS: usize = 64;
 
 #[tarpc::service]
 pub trait LocalControl {
-    async fn execute(token: String, command: Value) -> std::result::Result<Value, AppError>;
-    async fn status(token: String) -> std::result::Result<DaemonStatus, AppError>;
-    async fn stop(
-        token: String,
-        instance: String,
-        confirmed: bool,
-    ) -> std::result::Result<DaemonStatus, AppError>;
+    async fn execute(command: Value) -> std::result::Result<Value, AppError>;
+    async fn status() -> std::result::Result<DaemonStatus, AppError>;
+    async fn stop(instance: String, confirmed: bool)
+        -> std::result::Result<DaemonStatus, AppError>;
     async fn events(
-        token: String,
         cursor: Option<String>,
         wait_seconds: u32,
     ) -> std::result::Result<EventPage, AppError>;
@@ -51,7 +46,6 @@ pub trait LocalControl {
 #[derive(Clone)]
 pub(super) struct State {
     pub(super) engine: Arc<Engine>,
-    pub(super) token: Arc<str>,
     pub(super) accepting: Arc<AtomicBool>,
     pub(super) lifecycle: Lifecycle,
     pub(super) requests: Arc<Semaphore>,
@@ -61,19 +55,6 @@ pub(super) struct State {
 
 fn rejected(code: &str, message: &str) -> AppError {
     AppError::new(code, message)
-}
-
-fn secure_equal(candidate: &str, expected: &str) -> bool {
-    if candidate.len() != expected.len() {
-        return false;
-    }
-    let candidate = Sha256::digest(candidate.as_bytes());
-    let expected = Sha256::digest(expected.as_bytes());
-    candidate
-        .iter()
-        .zip(expected)
-        .fold(0_u8, |diff, (left, right)| diff | (left ^ right))
-        == 0
 }
 
 pub(super) fn socket_name(raw: &str) -> Result<Name<'static>> {
@@ -95,16 +76,39 @@ pub(super) fn socket_name(raw: &str) -> Result<Name<'static>> {
 }
 
 pub(super) fn listener(name: &Name<'_>) -> Result<SocketListener> {
-    ListenerOptions::new()
-        .name(name.borrow())
-        .create_tokio()
-        .map_err(AppError::from)
+    let options = ListenerOptions::new().name(name.borrow());
+    #[cfg(windows)]
+    let options = {
+        use interprocess::os::windows::{
+            local_socket::ListenerOptionsExt, security_descriptor::SecurityDescriptor,
+        };
+        use widestring::u16cstr;
+        let descriptor = SecurityDescriptor::deserialize(u16cstr!("D:P(A;;GA;;;OW)"))?;
+        options.security_descriptor(descriptor)
+    };
+    options.create_tokio().map_err(AppError::from)
+}
+
+#[cfg(unix)]
+fn authorize_peer(stream: &SocketStream) -> Result<()> {
+    // SAFETY: geteuid has no arguments, returns the effective UID, and cannot fail.
+    let uid = unsafe { libc::geteuid() };
+    if stream.peer_creds()?.euid() == Some(uid) {
+        Ok(())
+    } else {
+        Err(rejected(
+            "control_permissions",
+            "The local socket belongs to another account.",
+        ))
+    }
 }
 
 pub(super) async fn connect(name: &Name<'_>) -> Result<LocalControlClient> {
     let stream = SocketStream::connect(name.borrow())
         .await
         .map_err(|_| super::unavailable())?;
+    #[cfg(unix)]
+    authorize_peer(&stream)?;
     let framed = LengthDelimitedCodec::builder()
         .max_frame_length(MAX_RPC_FRAME_BYTES)
         .new_framed(stream);
@@ -165,27 +169,8 @@ async fn serve_connection(stream: SocketStream, state: State) {
     }
 }
 
-impl State {
-    fn authorize(&self, token: &str) -> Result<()> {
-        if secure_equal(token, &self.token) {
-            Ok(())
-        } else {
-            Err(rejected(
-                "control_authentication",
-                "The local runtime credential is missing or stale. Reconnect to the current engine.",
-            ))
-        }
-    }
-}
-
 impl LocalControl for State {
-    async fn execute(
-        self,
-        _: Context,
-        token: String,
-        command: Value,
-    ) -> std::result::Result<Value, AppError> {
-        self.authorize(&token)?;
+    async fn execute(self, _: Context, command: Value) -> std::result::Result<Value, AppError> {
         if !self.accepting.load(Ordering::Acquire) {
             return Err(rejected(
                 "control_stopped",
@@ -230,23 +215,16 @@ impl LocalControl for State {
         Ok(value)
     }
 
-    async fn status(
-        self,
-        _: Context,
-        token: String,
-    ) -> std::result::Result<DaemonStatus, AppError> {
-        self.authorize(&token)?;
+    async fn status(self, _: Context) -> std::result::Result<DaemonStatus, AppError> {
         Ok(self.lifecycle.status())
     }
 
     async fn stop(
         self,
         _: Context,
-        token: String,
         instance: String,
         confirmed: bool,
     ) -> std::result::Result<DaemonStatus, AppError> {
-        self.authorize(&token)?;
         if instance != self.lifecycle.instance {
             return Err(rejected(
                 "daemon_changed",
@@ -274,11 +252,9 @@ impl LocalControl for State {
     async fn events(
         self,
         _: Context,
-        token: String,
         cursor: Option<String>,
         wait_seconds: u32,
     ) -> std::result::Result<EventPage, AppError> {
-        self.authorize(&token)?;
         if wait_seconds > 25 || cursor.as_ref().is_some_and(|cursor| cursor.len() > 128) {
             return Err(rejected(
                 "daemon_arguments",

@@ -396,7 +396,7 @@ async fn public_commands_jobs_database_and_debug_output_exclude_keys_passwords_a
         "session=",
         "old=credential",
     ] {
-        assert!(!public.contains(secret), "{secret}");
+        assert!(!public.contains(secret), "credential material was exposed");
     }
     let persisted = {
         let mut bodies = String::new();
@@ -421,7 +421,10 @@ async fn public_commands_jobs_database_and_debug_output_exclude_keys_passwords_a
         "fixture-session",
         "old=credential",
     ] {
-        assert!(!persisted.contains(secret), "{secret}");
+        assert!(
+            !persisted.contains(secret),
+            "credential material was exposed"
+        );
     }
 }
 

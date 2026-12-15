@@ -25,6 +25,7 @@ use tokio::{
     task::JoinHandle,
 };
 
+const DISCOVERY_VERSION: u32 = 3;
 const DISCOVERY_FILE: &str = "control.json";
 pub const MAX_REQUEST_BYTES: usize = 16 * 1024 * 1024;
 pub const MAX_RESPONSE_BYTES: usize = 16 * 1024 * 1024;
@@ -64,7 +65,6 @@ struct Discovery {
     version: u32,
     name: String,
     port: u16,
-    token: String,
 }
 
 #[derive(Clone)]
@@ -112,13 +112,13 @@ impl Discovery {
     }
 }
 
-/// Publish only the address; the control-plane credential is never returned.
+/// Publish the address of the loopback webhook listener.
 pub(crate) fn webhook_endpoint(profile: &Path, webhook_id: &str) -> Option<String> {
     let discovery: Discovery = serde_json::from_slice(
         &files::read_private(&profile.join("run").join(DISCOVERY_FILE)).ok()?,
     )
     .ok()?;
-    (discovery.version == 2 && discovery.port != 0)
+    (discovery.version == DISCOVERY_VERSION && discovery.port != 0)
         .then(|| discovery.endpoint(&format!("/webhooks/{webhook_id}")))
 }
 
@@ -235,11 +235,6 @@ pub async fn start(engine: Arc<Engine>, lease: &RuntimeLease) -> Result<ControlS
 async fn start_inner(engine: Arc<Engine>, lease: &RuntimeLease) -> Result<ControlServer> {
     let listener = TcpListener::bind((std::net::Ipv4Addr::LOCALHOST, 0)).await?;
     let port = listener.local_addr()?.port();
-    let token = format!(
-        "{}{}",
-        uuid::Uuid::new_v4().simple(),
-        uuid::Uuid::new_v4().simple()
-    );
     let accepting = Arc::new(AtomicBool::new(true));
     let instance = uuid::Uuid::new_v4().to_string();
     let event_hub = events::EventHub::new(instance.clone(), accepting.clone());
@@ -255,7 +250,6 @@ async fn start_inner(engine: Arc<Engine>, lease: &RuntimeLease) -> Result<Contro
     let rpc_listener = rpc::listener(&name)?;
     let rpc_state = rpc::State {
         engine: engine.clone(),
-        token: token.clone().into(),
         accepting: accepting.clone(),
         lifecycle: lifecycle.clone(),
         requests: Arc::new(tokio::sync::Semaphore::new(16)),
@@ -272,10 +266,9 @@ async fn start_inner(engine: Arc<Engine>, lease: &RuntimeLease) -> Result<Contro
     files::publish(
         &discovery,
         &serde_json::to_vec(&Discovery {
-            version: 2,
+            version: DISCOVERY_VERSION,
             name: socket_name,
             port,
-            token,
         })?,
     )?;
     let (stop, receiver) = oneshot::channel();
@@ -377,10 +370,8 @@ impl Client {
             return Err(unavailable());
         }
         let discovery: Discovery = serde_json::from_slice(&bytes).map_err(|_| unavailable())?;
-        if discovery.version != 2
+        if discovery.version != DISCOVERY_VERSION
             || discovery.port == 0
-            || discovery.token.len() != 64
-            || !discovery.token.bytes().all(|b| b.is_ascii_hexdigit())
             || rpc::socket_name(&discovery.name).is_err()
         {
             return Err(unavailable());
@@ -403,10 +394,7 @@ impl Client {
         let client = self.rpc_client().await?;
         let mut context = tarpc::context::current();
         context.deadline = Instant::now() + Duration::from_secs(24 * 60 * 60);
-        match client
-            .execute(context, self.discovery.token.clone(), command.clone())
-            .await
-        {
+        match client.execute(context, command.clone()).await {
             Ok(Ok(value)) => Ok(value),
             Ok(Err(error)) => Err(error),
             Err(error) => Err(self.rpc_failed(error).await),
@@ -418,7 +406,7 @@ impl Client {
         let client = self.rpc_client().await?;
         let mut context = tarpc::context::current();
         context.deadline = Instant::now() + Duration::from_secs(5);
-        match client.status(context, self.discovery.token.clone()).await {
+        match client.status(context).await {
             Ok(Ok(status)) => Ok(status),
             Ok(Err(error)) => Err(error),
             Err(error) => Err(self.rpc_failed(error).await),
@@ -431,15 +419,7 @@ impl Client {
         let client = self.rpc_client().await?;
         let mut context = tarpc::context::current();
         context.deadline = Instant::now() + Duration::from_secs(5);
-        match client
-            .stop(
-                context,
-                self.discovery.token.clone(),
-                status.instance,
-                confirmed,
-            )
-            .await
-        {
+        match client.stop(context, status.instance, confirmed).await {
             Ok(Ok(status)) => Ok(status),
             Ok(Err(error)) => Err(error),
             Err(error) => Err(self.rpc_failed(error).await),
@@ -452,12 +432,7 @@ impl Client {
         let mut context = tarpc::context::current();
         context.deadline = Instant::now() + rpc::deadline(wait_seconds);
         match client
-            .events(
-                context,
-                self.discovery.token.clone(),
-                cursor.map(str::to_owned),
-                wait_seconds,
-            )
+            .events(context, cursor.map(str::to_owned), wait_seconds)
             .await
         {
             Ok(Ok(page)) => Ok(page),
@@ -475,10 +450,9 @@ impl Client {
         if !files::engine_running(&self.profile).map_err(|_| unavailable())? {
             return Err(unavailable());
         }
-        if current.version != 2
+        if current.version != DISCOVERY_VERSION
             || current.name != self.discovery.name
             || current.port != self.discovery.port
-            || current.token != self.discovery.token
         {
             return Err(AppError::new(
                 "engine_changed",

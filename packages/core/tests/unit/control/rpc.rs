@@ -24,7 +24,6 @@ fn state() -> (tempfile::TempDir, State) {
         root,
         State {
             engine,
-            token: "a".repeat(64).into(),
             accepting,
             lifecycle: Lifecycle {
                 instance: "instance".into(),
@@ -39,33 +38,19 @@ fn state() -> (tempfile::TempDir, State) {
 }
 
 #[tokio::test]
-async fn lifecycle_methods_require_the_current_token_and_instance() {
+async fn lifecycle_stop_requires_the_current_instance() {
     let (_root, state) = state();
     assert_eq!(
         state
             .clone()
-            .status(Context::current(), "b".repeat(64))
-            .await
-            .unwrap_err()
-            .code,
-        "control_authentication"
-    );
-    assert_eq!(
-        state
-            .clone()
-            .stop(
-                Context::current(),
-                "a".repeat(64),
-                "stale-instance".into(),
-                true,
-            )
+            .stop(Context::current(), "stale-instance".into(), true,)
             .await
             .unwrap_err()
             .code,
         "daemon_changed"
     );
     let stopped = state
-        .stop(Context::current(), "a".repeat(64), "instance".into(), true)
+        .stop(Context::current(), "instance".into(), true)
         .await
         .unwrap();
     assert_eq!(stopped.state, "stopping");

@@ -14,6 +14,9 @@ concurrency:
 env:
   CARGO_BUILD_JOBS: "2"
 
+permissions:
+  contents: read
+
 jobs:
   lint:
     runs-on: ubuntu-26.04
@@ -94,7 +97,11 @@ jobs:
           python-version: "3.x"
           check-latest: true
       - run: cargo clippy --workspace --exclude moviepilot-desktop --all-targets -- -D warnings
-      - run: cargo test --workspace --exclude moviepilot-desktop --no-fail-fast
+      - name: Run workspace tests
+        shell: bash
+        run: |
+          export MOVIEPILOT_VAULT_KEY="$(python -c 'import secrets; print(secrets.token_hex(32))')"
+          cargo test --workspace --exclude moviepilot-desktop --no-fail-fast
 
   native:
     strategy:

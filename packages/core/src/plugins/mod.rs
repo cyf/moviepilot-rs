@@ -91,6 +91,9 @@ fn validate_python_version(interpreter: &Path, requirement: Option<&str>) -> Res
     };
     let constraints = python_requirement(requirement)?;
     let output = std::process::Command::new(interpreter)
+        .env_remove(crate::vault::VAULT_KEY_ENV)
+        .env_remove("MOVIEPILOT_VAULT_KEY_FILE")
+        .env_remove("CREDENTIALS_DIRECTORY")
         .arg("--version")
         .output()
         .map_err(|_| {
@@ -432,6 +435,10 @@ pub fn plugin_command(
             ));
         }
         let mut command = Command::new(interpreter);
+        command
+            .env_remove(crate::vault::VAULT_KEY_ENV)
+            .env_remove("MOVIEPILOT_VAULT_KEY_FILE")
+            .env_remove("CREDENTIALS_DIRECTORY");
         // -B and PYTHONDONTWRITEBYTECODE keep __pycache__ out of the reviewed
         // package; writing there would invalidate its integrity digest.
         command
@@ -453,7 +460,12 @@ pub fn plugin_command(
             "Executable escapes plugin directory.",
         ));
     }
-    Ok(Command::new(executable))
+    let mut command = Command::new(executable);
+    command
+        .env_remove(crate::vault::VAULT_KEY_ENV)
+        .env_remove("MOVIEPILOT_VAULT_KEY_FILE")
+        .env_remove("CREDENTIALS_DIRECTORY");
+    Ok(command)
 }
 
 fn python_shim_directory() -> Result<PathBuf> {
@@ -622,6 +634,10 @@ pub(crate) async fn invoke_with_context(
         ));
     }
     let mut command = Command::new(executable);
+    command
+        .env_remove(crate::vault::VAULT_KEY_ENV)
+        .env_remove("MOVIEPILOT_VAULT_KEY_FILE")
+        .env_remove("CREDENTIALS_DIRECTORY");
     if let Some(data) = data {
         command.env("MOVIEPILOT_PLUGIN_DATA_DIR", data);
     }

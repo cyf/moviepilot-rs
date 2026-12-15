@@ -133,7 +133,7 @@ async fn pterclub_navigation_headers_unmarked_pages_and_explicit_aggregates_are_
         .mount(&server)
         .await;
     let result = account(&server, NexusAccountTemplate::Pterclub).await;
-    assert_eq!(result.seeding, Some(470), "{result:?}");
+    assert_eq!(result.seeding, Some(470));
     assert_eq!(
         result.seeding_bytes,
         Some((5.522 * 1024f64.powi(4)).round() as u64)
@@ -663,7 +663,10 @@ async fn multilingual_pagination_and_rel_tokens_follow_only_the_next_account_pag
             .mount(&server)
             .await;
         let result = account(&server, NexusAccountTemplate::Standard).await;
-        assert!(result.seeding_complete, "{rel} {label}: {result:?}");
+        assert!(
+            result.seeding_complete,
+            "{rel} {label}: incomplete seeding statistics"
+        );
         assert_eq!(result.seeding, Some(2));
         assert_eq!(result.distribution.len(), 2);
         assert_eq!(server.received_requests().await.unwrap().len(), 4);

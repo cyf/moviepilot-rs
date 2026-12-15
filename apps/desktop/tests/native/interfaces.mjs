@@ -1,10 +1,13 @@
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
+import { randomBytes } from 'node:crypto'
 import { createServer } from 'node:net'
 import { isAbsolute, join } from 'node:path'
 import { workspaceRoot } from '../../../../tools/workspace/paths.mjs'
 import { connectToCef, selectLocalServer } from './cef.mjs'
 import { smokeIntakeDaemonLifetime } from './intake.mjs'
+
+process.env.MOVIEPILOT_VAULT_KEY ??= randomBytes(32).toString('hex')
 
 // Every helper uses an explicit test profile. Lifecycle inspection/stop never starts a daemon.
 export const cliExecutable = process.env.MOVIEPILOT_NATIVE_SMOKE_CLI ?? join(workspaceRoot, 'target/debug/mpc.exe')
@@ -12,6 +15,14 @@ const daemonExecutable = process.env.MOVIEPILOT_NATIVE_SMOKE_DAEMON ?? join(work
 
 export function runMpc(profile, args, input = '', timeoutMs = 15000) {
   return runCommand(cliExecutable, profile, args, input, timeoutMs)
+}
+
+export async function initializeVault(profile) {
+  const result = await runMpd(profile, ['vault', 'init'])
+  const response = JSON.parse(result.stdout)
+  if (!response.ok && response.error?.code !== 'vault_exists') {
+    throw new Error(response.error?.message ?? 'Could not initialize fixture Vault')
+  }
 }
 
 export function runMpd(profile, args, input = '', timeoutMs = 15000) {

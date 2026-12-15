@@ -64,7 +64,6 @@ struct Fixture {
     lease: RuntimeLease,
     engine: Arc<Engine>,
     server: Option<control::ControlServer>,
-    token: String,
 }
 
 impl Fixture {
@@ -77,15 +76,11 @@ impl Fixture {
         let lease = RuntimeLease::acquire(root.path()).unwrap();
         let engine = Engine::with_vault(root.path(), vault).unwrap();
         let server = control::start(engine.clone(), &lease).await.unwrap();
-        let discovery: Value =
-            serde_json::from_slice(&std::fs::read(root.path().join("run/control.json")).unwrap())
-                .unwrap();
         Self {
             root,
             lease,
             engine,
             server: Some(server),
-            token: discovery["token"].as_str().unwrap().into(),
         }
     }
 
@@ -240,7 +235,7 @@ async fn control_calls_the_same_engine_and_preserves_validation_errors() {
 }
 
 #[tokio::test]
-async fn control_rpc_requires_the_current_private_credential() {
+async fn control_rpc_uses_discovery_without_publishing_a_bearer_token() {
     let fixture = Fixture::new().await;
     let client = Client::connect(fixture.root.path()).unwrap();
     assert!(client
@@ -250,16 +245,13 @@ async fn control_rpc_requires_the_current_private_credential() {
 
     let mut discovery: Value =
         serde_json::from_slice(&std::fs::read(fixture.discovery()).unwrap()).unwrap();
-    discovery["token"] = json!("b".repeat(64));
+    assert!(discovery.get("token").is_none());
+    discovery["token"] = json!("invalid");
     std::fs::write(fixture.discovery(), serde_json::to_vec(&discovery).unwrap()).unwrap();
-    let forged = Client::connect(fixture.root.path()).unwrap();
-    let error = forged
-        .execute(&json!({"type":"get_settings"}))
-        .await
-        .unwrap_err();
-    assert_eq!(error.code, "control_authentication");
-    assert!(!error.message.contains(&"b".repeat(64)));
-    assert!(!error.message.contains(&fixture.token));
+    assert_eq!(
+        Client::connect(fixture.root.path()).err().unwrap().code,
+        "engine_unavailable"
+    );
 }
 
 #[tokio::test]
@@ -337,13 +329,11 @@ async fn runtime_lease_stops_a_second_owner_before_recovery_and_survives_listene
             .code,
         "engine_running"
     );
-    let old_token = fixture.token.clone();
     let restarted = control::start(fixture.engine.clone(), &fixture.lease)
         .await
         .unwrap();
     let discovery: Value =
         serde_json::from_slice(&std::fs::read(fixture.discovery()).unwrap()).unwrap();
-    assert_ne!(discovery["token"].as_str().unwrap(), old_token);
     assert_ne!(discovery["name"].as_str().unwrap(), old_name);
     drop(restarted);
     assert!(!fixture.discovery().exists());

@@ -148,7 +148,7 @@ async fn nexus_traffic_unicode_daily_history_and_distribution_exclude_private_pa
             "<table",
             "passkey",
         ] {
-            assert!(!saved.contains(secret), "{secret}");
+            assert!(!saved.contains(secret), "credential material was exposed");
         }
     }
 }

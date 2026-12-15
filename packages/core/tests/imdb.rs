@@ -225,8 +225,8 @@ async fn graphql_details_map_credits_and_reject_unsafe_adult_and_kind() {
 
 struct NoVault;
 impl moviepilot_core::vault::Vault for NoVault {
-    fn get(&self, key: &str) -> moviepilot_core::Result<String> {
-        panic!("IMDb discovery must not read credentials: {key}")
+    fn get(&self, _: &str) -> moviepilot_core::Result<String> {
+        panic!("IMDb discovery must not read credentials")
     }
     fn set(&self, _: &str, _: &str) -> moviepilot_core::Result<()> {
         panic!("IMDb discovery must not save credentials")

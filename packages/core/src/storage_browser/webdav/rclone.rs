@@ -44,6 +44,9 @@ impl Remote<'_> {
     fn command(&self) -> Command {
         let mut command = Command::new("rclone");
         command
+            .env_remove(crate::vault::VAULT_KEY_ENV)
+            .env_remove("MOVIEPILOT_VAULT_KEY_FILE")
+            .env_remove("CREDENTIALS_DIRECTORY")
             .stdin(Stdio::null())
             .stderr(Stdio::null())
             .kill_on_drop(true);

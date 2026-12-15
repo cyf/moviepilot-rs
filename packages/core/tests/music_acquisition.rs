@@ -641,7 +641,10 @@ async fn accepted_policy_and_evidence_are_journaled_before_submission_and_surviv
     );
     assert!(!history.items[0].target.tracks.is_empty());
     for secret in ["private-", "passkey", "magnet:", "downloadUrl"] {
-        assert!(!before.to_string().contains(secret), "{secret}");
+        assert!(
+            !before.to_string().contains(secret),
+            "credential material was exposed"
+        );
     }
 }
 

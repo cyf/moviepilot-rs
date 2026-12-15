@@ -18,7 +18,9 @@ uuid.workspace = true
 moka.workspace = true
 notify.workspace = true
 reqwest = { version = "0.13", default-features = false, features = ["rustls", "http2", "json", "cookies", "multipart", "stream", "socks", "query", "form"] }
-keyring = { version = "4", features = ["apple-native-keyring-store", "windows-native-keyring-store", "zbus-secret-service-keyring-store"] }
+hkdf = "0.13"
+ml-kem = { version = "0.3.8", features = ["getrandom", "zeroize"] }
+zeroize = "1"
 async-trait = "0.1"
 regex = "1"
 fancy-regex = "0.21"
@@ -64,6 +66,7 @@ qrcode = { version = "0.15", default-features = false }
 sysinfo = { version = "0.40.4", default-features = false, features = ["system", "network"] }
 
 [target.'cfg(windows)'.dependencies]
+widestring = "1"
 windows-sys = { version = "0.101", features = ["Win32_Foundation", "Win32_Security", "Win32_Security_Authorization", "Win32_Storage_FileSystem", "Win32_System_Memory"] }
 
 [target.'cfg(unix)'.dependencies]

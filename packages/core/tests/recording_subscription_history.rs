@@ -65,7 +65,7 @@ async fn archive_is_atomic_idempotent_sanitized_and_keeps_download_ledger() {
     ] {
         assert!(
             !body.to_string().contains(secret),
-            "payload leaked {secret}"
+            "payload exposed credential material"
         );
     }
     assert_eq!(f.tasks().len(), 1);

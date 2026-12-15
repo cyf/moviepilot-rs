@@ -8,7 +8,7 @@ MoviePilot 是运行在本机的电影、剧集和音乐应用。它发现作品
 
 ## 运行
 
-安装 Node.js 26、pnpm 和稳定版 Rust 工具链。桌面应用使用 Chromium Embedded Framework (CEF) 渲染，不需要系统 WebView。Windows 需要 MSVC C++ 生成工具。macOS 需要 Xcode Command Line Tools。Linux 需要 GTK 4、AppIndicator、librsvg、OpenSSL、D-Bus 和 CEF 运行库；具体 apt 包见 `.github/workflows/ci.yml`。无头服务把凭据保存在配置目录内的加密文件中，不需要 Secret Service。桌面客户端可以选择使用 Secret Service（例如 GNOME Keyring）保存它自己的远程服务器令牌。
+安装 Node.js 26、pnpm 和稳定版 Rust 工具链。桌面应用使用 Chromium Embedded Framework (CEF) 渲染，不需要系统 WebView。Windows 需要 MSVC C++ 生成工具。macOS 需要 Xcode Command Line Tools。Linux 需要 GTK 4、AppIndicator、librsvg、OpenSSL、D-Bus 和 CEF 运行库；具体 apt 包见 `.github/workflows/ci.yml`。桌面客户端通过系统凭据库保存远程访问令牌。保存集成凭据前，请为后台服务配置凭据库主密钥。
 
 ```sh
 pnpm install
@@ -33,7 +33,7 @@ docker run -d --name moviepilot \
   ghcr.io/<owner>/<repository>:latest
 ```
 
-配置目录位于 `/data`。命名卷会继承镜像中 `1000:1000` 的属主；使用绑定挂载时，请让 UID 1000 可写。下载目录和媒体库目录需要挂载到容器内的固定路径，并在设置中使用这些容器路径。后台服务把凭据保存在配置目录内的加密存储中，因此容器不需要 D-Bus 或密钥环守护进程。
+配置目录位于 `/data`。命名卷会继承镜像中 `1000:1000` 的属主；使用绑定挂载时，请让 UID 1000 可写。下载目录和媒体库目录需要挂载到容器内的固定路径，并在设置中使用这些容器路径。使用需要凭据的集成时，请将凭据库主密钥作为 Docker Secret 挂载。
 
 在运行中的容器内执行 `mpc`：
 
@@ -71,6 +71,28 @@ mpc daemon status
 `pnpm cli:build` 把 `mpc` 和 `mpd` 写到 `target/release/`。`mpd` 是后台服务。`mpd mcp` 把选定的操作提供给本机 MCP 客户端。已保存的远程 API 和 MCP 监听在后台服务启动时一并启动，未启用前保持关闭。
 
 `mpd service install` 可以为机器配置目录注册可选的开机服务。日常使用不会安装它。
+
+## 凭据库
+
+保存集成凭据前，先初始化凭据库。使用独立生成的 32 字节随机主密钥。
+
+- 将 `MOVIEPILOT_VAULT_KEY_FILE` 指向配置目录之外的受保护密钥文件。文件可包含 32 字节原始数据或 64 个十六进制字符。Unix 下使用 `0400` 或 `0600` 权限。Windows 下仅向后台服务账户和负责恢复的管理员授予访问权限。
+- 在容器中将 Docker Secret 挂载到 `/run/secrets/moviepilot-vault-key`，并设置为后台服务账户所有且仅该账户可读。
+- 在 systemd 服务中使用 `LoadCredentialEncrypted=moviepilot-vault-key:/path/to/encrypted-credential`。
+- 由密钥管理器向后台服务进程注入十六进制格式的 `MOVIEPILOT_VAULT_KEY`。
+
+在后台服务停止时运行以下命令，并为离线命令提供对应的密钥。
+
+```sh
+mpd --profile /path/to/profile vault init
+mpd --profile /path/to/profile vault backup /path/to/vault.backup
+mpd --profile /path/to/profile vault rotate --new-key-file /secure/path/next-key
+mpd --profile /path/to/profile vault restore /path/to/vault.backup --backup-key-file /secure/path/backup-key
+```
+
+升级时，先用已安装版本的 `mpc daemon stop` 停止服务，再运行 `mpd vault migrate`。轮换后先更新后台服务的密钥来源，再启动服务。需要覆盖现有凭据库时，为恢复命令添加 `--replace`。
+
+分别保存数据库快照、对应的凭据库备份和备份使用的主密钥。用 `mpd recovery` 恢复数据库，用 `mpd vault restore` 恢复凭据。
 
 ## 构建
 

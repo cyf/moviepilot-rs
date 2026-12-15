@@ -4,7 +4,6 @@ use moviepilot_core::{
     control::{Client, EventPage},
     models::Settings,
     remote::RemoteClient,
-    vault::{SystemVault, Vault},
     AppError, Result,
 };
 use moviepilot_runtime::{self as runtime, LaunchSpec};
@@ -14,6 +13,7 @@ use tokio::sync::{watch, Mutex};
 
 const REMOTE_FILE: &str = "remote-client.json";
 const REMOTE_TOKEN: &str = "remote_client_token";
+const KEYRING_SERVICE: &str = "rs.moviepilot";
 
 #[derive(Clone, Copy, Deserialize, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
@@ -204,19 +204,19 @@ impl Backend {
         saved.target = Some(target);
 
         let previous = if let (Target::Remote, Some(token)) = (target, token) {
-            let previous = match SystemVault.get(REMOTE_TOKEN) {
+            let previous = match get_remote_token() {
                 Ok(token) => token,
                 Err(error) if error.code == "credentials" => String::new(),
                 Err(error) => return Err(error),
             };
-            SystemVault.set(REMOTE_TOKEN, &token)?;
+            set_remote_token(&token)?;
             Some(previous)
         } else {
             None
         };
         if let Err(error) = save_preference(&self.root, &saved) {
             if let Some(previous) = previous {
-                if let Err(restore) = SystemVault.set(REMOTE_TOKEN, &previous) {
+                if let Err(restore) = set_remote_token(&previous) {
                     tracing::error!(code = %restore.code, "Could not restore the previous server credential");
                 }
             }
@@ -330,7 +330,7 @@ fn save_preference(root: &Path, saved: &Preference) -> Result<()> {
 }
 
 fn remote_token() -> Result<String> {
-    let token = SystemVault.get(REMOTE_TOKEN).map_err(|error| {
+    let token = get_remote_token().map_err(|error| {
         if error.code == "credentials" {
             AppError::new(
                 "remote_credentials",
@@ -348,4 +348,33 @@ fn remote_token() -> Result<String> {
             "Enter the access token for this server.",
         ))
     }
+}
+
+fn get_remote_token() -> Result<String> {
+    let entry = keyring::Entry::new(KEYRING_SERVICE, REMOTE_TOKEN).map_err(remote_vault_error)?;
+    entry.get_password().map_err(|error| match error {
+        keyring::Error::NoEntry => {
+            AppError::new("credentials", "Enter the access token for this server.")
+        }
+        error => remote_vault_error(error),
+    })
+}
+
+fn set_remote_token(token: &str) -> Result<()> {
+    let entry = keyring::Entry::new(KEYRING_SERVICE, REMOTE_TOKEN).map_err(remote_vault_error)?;
+    if token.is_empty() {
+        match entry.delete_credential() {
+            Ok(()) | Err(keyring::Error::NoEntry) => Ok(()),
+            Err(error) => Err(remote_vault_error(error)),
+        }
+    } else {
+        entry.set_password(token).map_err(remote_vault_error)
+    }
+}
+
+fn remote_vault_error(_: keyring::Error) -> AppError {
+    AppError::new(
+        "credential_store",
+        "Unlock the desktop credential store to use a saved access token.",
+    )
 }

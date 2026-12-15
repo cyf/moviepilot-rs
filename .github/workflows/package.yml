@@ -1,5 +1,8 @@
 name: Build unsigned desktop packages
 on: workflow_dispatch
+permissions:
+  contents: read
+
 jobs:
   package:
     env:

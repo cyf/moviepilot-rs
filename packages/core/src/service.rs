@@ -259,7 +259,9 @@ pub(crate) struct PluginSessionCall<'a> {
 
 impl Engine {
     pub fn open(root: &Path) -> Result<Arc<Self>> {
-        Self::with_vault(root, Arc::new(ProfileVault::new(root)))
+        let vault = ProfileVault::new(root);
+        vault.verify_on_open()?;
+        Self::with_vault(root, Arc::new(vault))
     }
     pub fn with_vault(root: &Path, vault: Arc<dyn Vault>) -> Result<Arc<Self>> {
         std::fs::create_dir_all(root)?;

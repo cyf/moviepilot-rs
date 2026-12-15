@@ -145,9 +145,9 @@ export async function smokeModelProtocols(page, waitForNative) {
         })
       }
       response.end()
-    } catch (error) {
+    } catch {
       response.statusCode = 500
-      response.end(JSON.stringify({ fixture_error: String(error) }))
+      response.end(JSON.stringify({ fixture_error: 'Fixture request failed' }))
     }
   })
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))

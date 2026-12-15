@@ -166,8 +166,8 @@ async fn graphql_errors_unsafe_images_and_unsupported_operations_are_actionable(
 
 struct NoVault;
 impl moviepilot_core::vault::Vault for NoVault {
-    fn get(&self, key: &str) -> moviepilot_core::Result<String> {
-        panic!("AniList discovery must not read credentials: {key}")
+    fn get(&self, _: &str) -> moviepilot_core::Result<String> {
+        panic!("AniList discovery must not read credentials")
     }
     fn set(&self, _: &str, _: &str) -> moviepilot_core::Result<()> {
         panic!("AniList discovery must not save credentials")

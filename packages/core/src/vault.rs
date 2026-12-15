@@ -1,21 +1,27 @@
 use crate::{AppError, Result};
 use aes_gcm::{
-    aead::{Aead, Payload},
+    aead::{Aead, AeadInOut, Payload},
     Aes256Gcm, KeyInit,
 };
 use base64::{engine::general_purpose::STANDARD, Engine as _};
+use hkdf::Hkdf;
+use ml_kem::{
+    ml_kem_768::{Ciphertext, DecapsulationKey},
+    Decapsulate, Encapsulate, Seed,
+};
 use rand::{rngs::SysRng, TryRng};
+use sha2::{Digest, Sha256};
 use std::{
     collections::BTreeMap,
-    fs::{self, OpenOptions},
+    fs,
     io::Write,
     path::{Path, PathBuf},
-    sync::{Mutex, OnceLock},
+    sync::Mutex,
 };
+use zeroize::Zeroizing;
 
-const SERVICE: &str = "rs.moviepilot";
 const VAULT_DIRECTORY: &str = "vault";
-const VAULT_KEY: &str = "key";
+const LEGACY_KEY: &str = "key";
 const VAULT_DATA: &str = "secrets.json";
 
 pub const SECRET_KEYS: [&str; 12] = [
@@ -36,230 +42,428 @@ pub trait Vault: Send + Sync {
     fn get(&self, key: &str) -> Result<String>;
     fn set(&self, key: &str, value: &str) -> Result<()>;
 }
-/// OS credential store access for the desktop client's own remote-server token.
-/// The desktop may require a Secret Service; the headless daemon never uses
-/// this vault and therefore has no keyring or D-Bus runtime dependency.
-pub struct SystemVault;
-impl Vault for SystemVault {
-    fn get(&self, key: &str) -> Result<String> {
-        validate(key)?;
-        keyring_get(key)
-    }
-    fn set(&self, key: &str, value: &str) -> Result<()> {
-        validate(key)?;
-        keyring_set(key, value)
-    }
-}
-
 fn configure(key: &str) -> AppError {
     AppError::new("credentials", format!("Configure {key} in Settings."))
-}
-
-fn keyring_get(key: &str) -> Result<String> {
-    let entry = keyring::Entry::new(SERVICE, key).map_err(vault_error)?;
-    let value = if binary_secret(key) {
-        entry.get_secret().and_then(|bytes| {
-            String::from_utf8(bytes).map_err(|err| keyring::Error::BadEncoding(err.into_bytes()))
-        })
-    } else {
-        entry.get_password()
-    };
-    match value {
-        Ok(value) => Ok(value),
-        Err(keyring::Error::NoEntry) => Err(configure(key)),
-        Err(error) => Err(vault_error(error)),
-    }
-}
-
-fn keyring_set(key: &str, value: &str) -> Result<()> {
-    let entry = keyring::Entry::new(SERVICE, key).map_err(vault_error)?;
-    if value.is_empty() {
-        match entry.delete_credential() {
-            Ok(()) | Err(keyring::Error::NoEntry) => Ok(()),
-            Err(error) => Err(vault_error(error)),
-        }
-    } else if binary_secret(key) {
-        entry.set_secret(value.as_bytes()).map_err(vault_error)
-    } else {
-        entry.set_password(value).map_err(vault_error)
-    }
 }
 
 fn store_error() -> AppError {
     AppError::new(
         "credential_store",
-        "The profile credential store is unavailable or corrupt.",
+        "The Vault could not be authenticated or read. Check the master key and restore a verified Vault backup if the file is damaged.",
     )
 }
 
-/// Encrypted profile-local secrets for the headless daemon. The random AES-256
-/// key lives beside the data with owner-only permissions; this matches the
-/// privacy of the profile database, which is not encrypted either. Unlike
-/// [`SystemVault`], this store works without a Secret Service or D-Bus.
+const VAULT_VERSION: u8 = 2;
+const VAULT_ALGORITHM: &str = "ML-KEM-768/HKDF-SHA256/AES-256-GCM";
+const VAULT_CONTEXT: &[u8] = b"MoviePilot vault v2";
+const VAULT_FILE_ENV: &str = "MOVIEPILOT_VAULT_KEY_FILE";
+pub const VAULT_KEY_ENV: &str = "MOVIEPILOT_VAULT_KEY";
+const VAULT_CREDENTIAL: &str = "moviepilot-vault-key";
+const DOCKER_KEY: &str = "/run/secrets/moviepilot-vault-key";
+
+type Credentials = BTreeMap<String, String>;
+type MasterKey = Zeroizing<[u8; 32]>;
+
+#[derive(serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SealedVault {
+    version: u8,
+    algorithm: String,
+    key_id: String,
+    salt: String,
+    encapsulation: String,
+    nonce: String,
+    ciphertext: String,
+    tag: String,
+}
+
 pub struct ProfileVault {
     root: PathBuf,
-    key: OnceLock<[u8; 32]>,
     gate: Mutex<()>,
 }
+
 impl ProfileVault {
     pub fn new(root: &Path) -> Self {
         Self {
             root: root.to_path_buf(),
-            key: OnceLock::new(),
             gate: Mutex::new(()),
         }
     }
+
+    pub(crate) fn verify_on_open(&self) -> Result<()> {
+        if self.legacy_path().try_exists()? {
+            return Err(vault_error(
+                "vault_legacy",
+                "Stop the daemon and run mpd vault migrate with the new master key configured.",
+            ));
+        }
+        if let Some(bytes) = self.read_bytes()? {
+            open_vault(&bytes, &self.master_key(None)?)?;
+        }
+        Ok(())
+    }
+
+    /// Offline operations require an exclusive runtime lease held by the caller.
+    pub fn initialize(&self) -> Result<String> {
+        if self.legacy_path().try_exists()? {
+            return Err(vault_error(
+                "vault_legacy",
+                "Run mpd vault migrate to convert the existing Vault.",
+            ));
+        }
+        let key = self.master_key(None)?;
+        self.publish(&Credentials::new(), &key, None, false)
+    }
+
+    pub fn migrate(&self) -> Result<String> {
+        let key = self.master_key(None)?;
+        let path = self.legacy_path();
+        let legacy =
+            Zeroizing::new(fs::read(&path).map_err(|_| {
+                vault_error("vault_legacy", "The legacy Vault key could not be read.")
+            })?);
+        let id = match self.read_bytes()? {
+            Some(bytes) if serde_json::from_slice::<SealedVault>(&bytes).is_ok() => {
+                open_vault(&bytes, &key)?;
+                key_id(&key)
+            }
+            Some(bytes) => {
+                let records: Credentials =
+                    serde_json::from_slice(&bytes).map_err(|_| store_error())?;
+                let mut credentials = Credentials::new();
+                for (name, encoded) in records {
+                    let raw = STANDARD.decode(encoded).map_err(|_| store_error())?;
+                    let (nonce, ciphertext) = raw.split_at_checked(12).ok_or_else(store_error)?;
+                    let nonce: [u8; 12] = nonce.try_into().map_err(|_| store_error())?;
+                    let cipher = Aes256Gcm::new_from_slice(&legacy).map_err(|_| store_error())?;
+                    let plain = cipher
+                        .decrypt(
+                            (&nonce).into(),
+                            Payload {
+                                msg: ciphertext,
+                                aad: name.as_bytes(),
+                            },
+                        )
+                        .map_err(|_| store_error())?;
+                    credentials.insert(name, String::from_utf8(plain).map_err(|_| store_error())?);
+                }
+                self.publish(&credentials, &key, None, true)?
+            }
+            None => self.publish(&Credentials::new(), &key, None, false)?,
+        };
+        fs::remove_file(path).map_err(|_| vault_error("vault_legacy", "Encrypted Vault is ready. Remove the legacy key with mpd vault migrate before starting the daemon."))?;
+        Ok(id)
+    }
+
+    pub fn rotate(&self, next_key: &Path) -> Result<String> {
+        let current = self.master_key(None)?;
+        let next = self.master_key(Some(next_key))?;
+        if key_id(&current) == key_id(&next) {
+            return Err(vault_error(
+                "vault_key",
+                "Provide a new independent master key for rotation.",
+            ));
+        }
+        let (envelope, data) = open_vault(&self.existing_bytes()?, &current)?;
+        self.publish(&data, &next, Some(&envelope.nonce), true)
+    }
+
+    pub fn backup(&self, destination: &Path) -> Result<String> {
+        let bytes = self.existing_bytes()?;
+        let (envelope, _) = open_vault(&bytes, &self.master_key(None)?)?;
+        write_atomic(destination, &bytes, false)?;
+        Ok(envelope.key_id)
+    }
+
+    pub fn restore(
+        &self,
+        source: &Path,
+        backup_key: Option<&Path>,
+        replace: bool,
+    ) -> Result<String> {
+        if self.legacy_path().try_exists()? {
+            return Err(vault_error(
+                "vault_legacy",
+                "Migrate the legacy Vault before restoring a backup.",
+            ));
+        }
+        let key = self.master_key(None)?;
+        let source_key = backup_key
+            .map(|path| self.master_key(Some(path)))
+            .transpose()?;
+        let (envelope, data) = open_vault(&fs::read(source)?, source_key.as_ref().unwrap_or(&key))?;
+        self.publish(&data, &key, Some(&envelope.nonce), replace)
+    }
+
     fn directory(&self) -> PathBuf {
         self.root.join(VAULT_DIRECTORY)
     }
-    fn key_path(&self) -> PathBuf {
-        self.directory().join(VAULT_KEY)
-    }
+
     fn data_path(&self) -> PathBuf {
         self.directory().join(VAULT_DATA)
     }
-    fn read(&self, key: &str) -> Result<String> {
-        let Some(store_key) = self.read_key()? else {
-            return Err(configure(key));
-        };
-        let encoded = self
-            .read_data()?
-            .get(key)
-            .cloned()
-            .ok_or_else(|| configure(key))?;
-        let raw = STANDARD.decode(encoded).map_err(|_| store_error())?;
-        let (nonce, ciphertext) = raw.split_at_checked(12).ok_or_else(store_error)?;
-        let nonce: [u8; 12] = nonce.try_into().map_err(|_| store_error())?;
-        let cipher = Aes256Gcm::new_from_slice(&store_key).map_err(|_| store_error())?;
-        let plain = cipher
-            .decrypt(
-                (&nonce).into(),
-                Payload {
-                    msg: ciphertext,
-                    aad: key.as_bytes(),
-                },
-            )
-            .map_err(|_| store_error())?;
-        String::from_utf8(plain).map_err(|_| store_error())
+
+    fn legacy_path(&self) -> PathBuf {
+        self.directory().join(LEGACY_KEY)
     }
-    fn write(&self, key: &str, value: &str) -> Result<()> {
-        let _guard = self.gate.lock().map_err(|_| store_error())?;
-        if value.is_empty() && !self.data_path().exists() {
-            return Ok(());
-        }
-        let store_key = self.ensure_key()?;
-        let mut data = self.read_data()?;
-        if value.is_empty() {
-            if data.remove(key).is_none() {
-                return Ok(());
-            }
-        } else {
-            let cipher = Aes256Gcm::new_from_slice(&store_key).map_err(|_| store_error())?;
-            let mut nonce = [0u8; 12];
-            SysRng
-                .try_fill_bytes(&mut nonce)
-                .map_err(|_| store_error())?;
-            let encrypted = cipher
-                .encrypt(
-                    (&nonce).into(),
-                    Payload {
-                        msg: value.as_bytes(),
-                        aad: key.as_bytes(),
-                    },
-                )
-                .map_err(|_| store_error())?;
-            data.insert(
-                key.to_owned(),
-                STANDARD.encode([nonce.as_slice(), encrypted.as_slice()].concat()),
-            );
-        }
-        self.write_data(&data)
-    }
-    fn read_key(&self) -> Result<Option<[u8; 32]>> {
-        if let Some(key) = self.key.get() {
-            return Ok(Some(*key));
-        }
-        match fs::read(self.key_path()) {
-            Ok(bytes) => {
-                let key: [u8; 32] = bytes.try_into().map_err(|_| store_error())?;
-                let _ = self.key.set(key);
-                Ok(Some(key))
-            }
+
+    fn read_bytes(&self) -> Result<Option<Vec<u8>>> {
+        match fs::read(self.data_path()) {
+            Ok(bytes) => Ok(Some(bytes)),
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(None),
             Err(_) => Err(store_error()),
         }
     }
-    fn ensure_key(&self) -> Result<[u8; 32]> {
-        if let Some(key) = self.read_key()? {
-            return Ok(key);
-        }
-        if self.data_path().exists() {
-            // Never mint a new key over existing ciphertext: that would
-            // silently orphan every secret already in the store.
-            return Err(store_error());
-        }
-        let directory = self.directory();
-        create_private_directory(&directory)?;
-        let mut key = [0u8; 32];
-        SysRng.try_fill_bytes(&mut key).map_err(|_| store_error())?;
-        let mut options = OpenOptions::new();
-        options.write(true).create_new(true);
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::OpenOptionsExt;
-            options.mode(0o600);
-        }
-        match options.open(self.key_path()) {
-            Ok(mut file) => {
-                file.write_all(&key).map_err(|_| store_error())?;
-                file.sync_all().map_err(|_| store_error())?;
-            }
-            Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {
-                return self.read_key()?.ok_or_else(store_error);
-            }
-            Err(_) => return Err(store_error()),
-        }
-        let _ = self.key.set(key);
-        Ok(key)
+
+    fn existing_bytes(&self) -> Result<Vec<u8>> {
+        self.read_bytes()?.ok_or_else(|| {
+            vault_error(
+                "vault_uninitialized",
+                "Run mpd vault init with a master key before saving credentials.",
+            )
+        })
     }
-    fn read_data(&self) -> Result<BTreeMap<String, String>> {
-        match fs::read(self.data_path()) {
-            Ok(bytes) => serde_json::from_slice(&bytes).map_err(|_| store_error()),
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(BTreeMap::new()),
-            Err(_) => Err(store_error()),
+
+    fn master_key(&self, explicit: Option<&Path>) -> Result<MasterKey> {
+        if let Some(path) = explicit {
+            return self.read_key_file(path);
         }
+        if let Some(path) = std::env::var_os(VAULT_FILE_ENV) {
+            return self.read_key_file(Path::new(&path));
+        }
+        if let Some(directory) = std::env::var_os("CREDENTIALS_DIRECTORY") {
+            let path = PathBuf::from(directory).join(VAULT_CREDENTIAL);
+            if path.try_exists()? {
+                return self.read_key_file(&path);
+            }
+        }
+        if cfg!(unix) && Path::new(DOCKER_KEY).try_exists()? {
+            return self.read_key_file(Path::new(DOCKER_KEY));
+        }
+        let value = Zeroizing::new(std::env::var(VAULT_KEY_ENV).map_err(|_| missing_key())?);
+        if value.trim().len() != 64 {
+            return Err(missing_key());
+        }
+        parse_master_key(value.trim().as_bytes())
     }
-    fn write_data(&self, data: &BTreeMap<String, String>) -> Result<()> {
-        let directory = self.directory();
-        create_private_directory(&directory)?;
-        let mut temporary =
-            tempfile::NamedTempFile::new_in(&directory).map_err(|_| store_error())?;
-        serde_json::to_writer(&mut temporary, data).map_err(|_| store_error())?;
-        temporary.as_file().sync_all().map_err(|_| store_error())?;
+
+    fn read_key_file(&self, path: &Path) -> Result<MasterKey> {
+        let metadata = fs::symlink_metadata(path).map_err(|_| missing_key())?;
+        if !metadata.is_file() || crate::library::is_link(&metadata) || metadata.len() > 128 {
+            return Err(missing_key());
+        }
         #[cfg(unix)]
         {
             use std::os::unix::fs::PermissionsExt;
-            temporary
-                .as_file()
-                .set_permissions(fs::Permissions::from_mode(0o600))
-                .map_err(|_| store_error())?;
+            if metadata.permissions().mode() & 0o077 != 0 {
+                return Err(vault_error(
+                    "vault_key",
+                    "Restrict the Vault key file to owner-only permissions.",
+                ));
+            }
         }
-        temporary
-            .persist(self.data_path())
-            .map_err(|_| store_error())?;
-        Ok(())
+        let canonical = path.canonicalize().map_err(|_| missing_key())?;
+        if canonical.starts_with(self.root.canonicalize()?) {
+            return Err(vault_error(
+                "vault_key",
+                "Keep the master key file outside the MoviePilot profile.",
+            ));
+        }
+        let bytes = Zeroizing::new(fs::read(canonical).map_err(|_| missing_key())?);
+        parse_master_key(&bytes)
+    }
+
+    fn publish(
+        &self,
+        data: &Credentials,
+        key: &MasterKey,
+        previous: Option<&str>,
+        replace: bool,
+    ) -> Result<String> {
+        let sealed = seal_vault(data, key, previous)?;
+        create_private_directory(&self.directory())?;
+        write_atomic(&self.data_path(), &serde_json::to_vec(&sealed)?, replace)?;
+        Ok(sealed.key_id)
     }
 }
 
 impl Vault for ProfileVault {
     fn get(&self, key: &str) -> Result<String> {
         validate(key)?;
-        self.read(key)
+        let _guard = self.gate.lock().map_err(|_| store_error())?;
+        let Some(bytes) = self.read_bytes()? else {
+            return Err(configure(key));
+        };
+        let (_, mut data) = open_vault(&bytes, &self.master_key(None)?)?;
+        data.remove(key).ok_or_else(|| configure(key))
     }
+
     fn set(&self, key: &str, value: &str) -> Result<()> {
         validate(key)?;
-        self.write(key, value)
+        let _guard = self.gate.lock().map_err(|_| store_error())?;
+        if value.is_empty() && self.read_bytes()?.is_none() {
+            return Ok(());
+        }
+        let master = self.master_key(None)?;
+        let (envelope, mut data) = open_vault(&self.existing_bytes()?, &master)?;
+        if value.is_empty() {
+            if data.remove(key).is_none() {
+                return Ok(());
+            }
+        } else {
+            data.insert(key.into(), value.into());
+        }
+        self.publish(&data, &master, Some(&envelope.nonce), true)?;
+        Ok(())
     }
+}
+
+fn missing_key() -> AppError {
+    vault_error("vault_key", "Supply a 32-byte random Vault master key through a protected file, Docker Secret, systemd credential, or MOVIEPILOT_VAULT_KEY.")
+}
+
+fn parse_master_key(bytes: &[u8]) -> Result<MasterKey> {
+    let mut key = Zeroizing::new([0; 32]);
+    if bytes.len() == key.len() {
+        key.copy_from_slice(bytes);
+    } else {
+        let hex = std::str::from_utf8(bytes)
+            .map_err(|_| missing_key())?
+            .trim();
+        hex::decode_to_slice(hex, &mut key[..]).map_err(|_| missing_key())?;
+    }
+    Ok(key)
+}
+
+fn key_id(key: &MasterKey) -> String {
+    let mut hash = Sha256::new();
+    hash.update(b"MoviePilot vault key identifier v2");
+    hash.update(&key[..]);
+    hex::encode(hash.finalize())
+}
+
+fn kem_key(key: &MasterKey) -> Result<DecapsulationKey> {
+    let mut seed = Zeroizing::new(Seed::default());
+    Hkdf::<Sha256>::new(None, &key[..])
+        .expand(b"MoviePilot Vault v2 ML-KEM-768 seed", &mut seed[..])
+        .map_err(|_| store_error())?;
+    Ok(DecapsulationKey::from_seed(*seed))
+}
+
+fn envelope_cipher(key: &MasterKey, salt: &[u8; 32], shared: &[u8]) -> Result<Aes256Gcm> {
+    let hkdf = Hkdf::<Sha256>::new(Some(salt), &key[..]);
+    let mut subkey = Zeroizing::new([0; 32]);
+    hkdf.expand_multi_info(&[VAULT_CONTEXT, shared], &mut subkey[..])
+        .map_err(|_| store_error())?;
+    Aes256Gcm::new_from_slice(&subkey[..]).map_err(|_| store_error())
+}
+
+fn seal_vault(data: &Credentials, key: &MasterKey, previous: Option<&str>) -> Result<SealedVault> {
+    // Each envelope has an independent derived key, including after restoring a backup.
+    let salt = random_bytes::<32>()?;
+    let nonce = loop {
+        let nonce = random_bytes::<12>()?;
+        if Some(STANDARD.encode(nonce).as_str()) != previous {
+            break nonce;
+        }
+    };
+    let (encapsulation, shared) = kem_key(key)?.encapsulation_key().encapsulate();
+    let shared = Zeroizing::new(shared);
+    let cipher = envelope_cipher(key, &salt, &shared[..])?;
+    let mut payload = Zeroizing::new(serde_json::to_vec(data)?);
+    let tag = cipher
+        .encrypt_inout_detached((&nonce).into(), VAULT_CONTEXT, (&mut payload[..]).into())
+        .map_err(|_| store_error())?;
+    Ok(SealedVault {
+        version: VAULT_VERSION,
+        algorithm: VAULT_ALGORITHM.into(),
+        key_id: key_id(key),
+        salt: STANDARD.encode(salt),
+        encapsulation: STANDARD.encode(encapsulation),
+        nonce: STANDARD.encode(nonce),
+        ciphertext: STANDARD.encode(&*payload),
+        tag: STANDARD.encode(tag),
+    })
+}
+
+fn open_vault(bytes: &[u8], key: &MasterKey) -> Result<(SealedVault, Credentials)> {
+    let envelope: SealedVault = serde_json::from_slice(bytes).map_err(|_| store_error())?;
+    if envelope.version != VAULT_VERSION || envelope.algorithm != VAULT_ALGORITHM {
+        return Err(store_error());
+    }
+    if envelope.key_id != key_id(key) {
+        return Err(vault_error("vault_key_mismatch", "The Vault was encrypted with a different master key. Supply the key matching the Vault or restore a verified backup with its key."));
+    }
+    let salt = decode_fixed::<32>(&envelope.salt)?;
+    let nonce = decode_fixed::<12>(&envelope.nonce)?;
+    let tag = decode_fixed::<16>(&envelope.tag)?;
+    let raw = STANDARD
+        .decode(&envelope.encapsulation)
+        .map_err(|_| store_error())?;
+    let encapsulation = Ciphertext::try_from(raw.as_slice()).map_err(|_| store_error())?;
+    let shared = Zeroizing::new(kem_key(key)?.decapsulate(&encapsulation));
+    let cipher = envelope_cipher(key, &salt, &shared[..])?;
+    let mut payload = Zeroizing::new(
+        STANDARD
+            .decode(&envelope.ciphertext)
+            .map_err(|_| store_error())?,
+    );
+    cipher
+        .decrypt_inout_detached(
+            (&nonce).into(),
+            VAULT_CONTEXT,
+            (&mut payload[..]).into(),
+            (&tag).into(),
+        )
+        .map_err(|_| store_error())?;
+    let data = serde_json::from_slice(&payload).map_err(|_| store_error())?;
+    Ok((envelope, data))
+}
+
+fn decode_fixed<const N: usize>(encoded: &str) -> Result<[u8; N]> {
+    let mut bytes = [0; N];
+    let len = STANDARD
+        .decode_slice(encoded, &mut bytes)
+        .map_err(|_| store_error())?;
+    if len == N {
+        Ok(bytes)
+    } else {
+        Err(store_error())
+    }
+}
+
+fn write_atomic(destination: &Path, bytes: &[u8], replace: bool) -> Result<()> {
+    let parent = destination
+        .parent()
+        .filter(|p| !p.as_os_str().is_empty())
+        .unwrap_or_else(|| Path::new("."));
+    let mut temporary = tempfile::NamedTempFile::new_in(parent)?;
+    temporary.write_all(bytes)?;
+    temporary.as_file().sync_all()?;
+    if replace {
+        temporary.persist(destination)
+    } else {
+        temporary.persist_noclobber(destination)
+    }.map_err(|error| {
+        if error.error.kind() == std::io::ErrorKind::AlreadyExists {
+            vault_error("vault_exists", "The destination already exists. Choose a new path or confirm replacement during restore.")
+        } else { store_error() }
+    })?;
+    #[cfg(unix)]
+    fs::File::open(parent)?.sync_all()?;
+    Ok(())
+}
+
+fn vault_error(code: &str, message: &str) -> AppError {
+    AppError::new(code, message)
+}
+
+fn random_bytes<const N: usize>() -> Result<[u8; N]> {
+    let mut bytes = [0; N];
+    SysRng
+        .try_fill_bytes(&mut bytes)
+        .map_err(|_| store_error())?;
+    Ok(bytes)
 }
 
 fn create_private_directory(path: &Path) -> Result<()> {
@@ -271,10 +475,6 @@ fn create_private_directory(path: &Path) -> Result<()> {
         builder.mode(0o700);
     }
     builder.create(path).map_err(|_| store_error())
-}
-
-fn binary_secret(key: &str) -> bool {
-    key.starts_with("storage_alipan_credential:") || key.starts_with("notification_clawbot_")
 }
 
 fn validate(key: &str) -> Result<()> {
@@ -366,13 +566,6 @@ fn validate(key: &str) -> Result<()> {
         Err(AppError::new("validation", "Unknown credential key."))
     }
 }
-fn vault_error(_: keyring::Error) -> AppError {
-    AppError::new(
-        "credential_store",
-        "OS credential store unavailable. Unlock your keychain or start a Secret Service on Linux.",
-    )
-}
-
 #[cfg(test)]
 #[path = "../tests/unit/vault.rs"]
 mod tests;

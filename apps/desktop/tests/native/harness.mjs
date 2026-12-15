@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os'
 import { isAbsolute, join } from 'node:path'
 import { workspaceRoot } from '../../../../tools/workspace/paths.mjs'
 import { connectToCef, selectLocalServer } from './cef.mjs'
-import { stopDaemon, terminateGui } from './interfaces.mjs'
+import { initializeVault, stopDaemon, terminateGui } from './interfaces.mjs'
 
 // Focused native drivers share the full harness's isolated GUI/daemon lifecycle.
 // All clients and the persistent daemon must stop before their profile is removed.
@@ -18,6 +18,7 @@ export async function runNativeSmoke(check, { prefix, prepare }) {
   const explicitProfile = process.env.MOVIEPILOT_NATIVE_PROFILE
   if (explicitProfile) assert(isAbsolute(explicitProfile), 'MOVIEPILOT_NATIVE_PROFILE must be absolute')
   const profile = explicitProfile ?? (await mkdtemp(join(tmpdir(), `moviepilot-${prefix}-profile-`)))
+  await initializeVault(profile)
   await prepare?.(profile)
   const socket = createServer()
   await new Promise((resolve) => socket.listen(0, '127.0.0.1', resolve))

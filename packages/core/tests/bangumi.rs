@@ -123,8 +123,8 @@ async fn unsupported_identity_and_invalid_requests_fail_before_network() {
 
 struct NoVault;
 impl moviepilot_core::vault::Vault for NoVault {
-    fn get(&self, key: &str) -> moviepilot_core::Result<String> {
-        panic!("Bangumi discovery must not read credentials: {key}")
+    fn get(&self, _: &str) -> moviepilot_core::Result<String> {
+        panic!("Bangumi discovery must not read credentials")
     }
     fn set(&self, _: &str, _: &str) -> moviepilot_core::Result<()> {
         panic!("Bangumi discovery must not save credentials")

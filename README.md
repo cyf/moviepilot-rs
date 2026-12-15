@@ -8,7 +8,7 @@ Closing the window leaves MoviePilot in the tray. **Quit desktop** closes the wi
 
 ## Run
 
-Install Node.js 26, pnpm, and a stable Rust toolchain. The desktop host uses Chromium Embedded Framework (CEF), so no system WebView is required. Windows needs the MSVC C++ build tools. macOS needs Xcode Command Line Tools. Linux needs GTK 4, AppIndicator, librsvg, OpenSSL, D-Bus, and CEF runtime libraries; `.github/workflows/ci.yml` lists the tested apt packages. The headless daemon stores credentials in an encrypted file under its profile and needs no Secret Service. The desktop client may use one, such as GNOME Keyring, for its own remote-server token.
+Install Node.js 26, pnpm, and a stable Rust toolchain. The desktop host uses Chromium Embedded Framework (CEF), so no system WebView is required. Windows needs the MSVC C++ build tools. macOS needs Xcode Command Line Tools. Linux needs GTK 4, AppIndicator, librsvg, OpenSSL, D-Bus, and CEF runtime libraries; `.github/workflows/ci.yml` lists the tested apt packages. The desktop client uses the OS keyring for its remote access token. Provision an external master key for the daemon Vault before saving credentials.
 
 ```sh
 pnpm install
@@ -33,7 +33,7 @@ docker run -d --name moviepilot \
   ghcr.io/<owner>/<repository>:latest
 ```
 
-The profile lives in `/data`. A named volume inherits the image's `1000:1000` ownership; for a bind mount, make it writable by UID 1000. Mount download and library directories at stable paths inside the container and configure those container paths in Settings. The daemon keeps credentials in the encrypted profile store, so the container needs neither D-Bus nor a keyring daemon.
+The profile lives in `/data`. A named volume inherits the image's `1000:1000` ownership; for a bind mount, make it writable by UID 1000. Mount download and library directories at stable paths inside the container and configure those container paths in Settings. For credential-backed integrations, mount the Vault master key as a Docker Secret.
 
 Run `mpc` inside the running container:
 
@@ -71,6 +71,28 @@ mpc daemon status
 `pnpm cli:build` writes `mpc` and `mpd` to `target/release/`. `mpd` is the daemon. `mpd mcp` exposes selected operations to a local MCP client. A saved remote API and MCP listener starts with the daemon and stays off until you enable it.
 
 `mpd service install` registers an optional boot service for a machine profile. Normal use does not install one.
+
+## Vault
+
+Initialize the Vault before saving integration credentials. Supply a random 32-byte master key through one of these sources:
+
+- Set `MOVIEPILOT_VAULT_KEY_FILE` to a protected file outside the profile. The file can contain 32 raw bytes or 64 hexadecimal characters. On Unix, use mode `0400` or `0600`. On Windows, grant file access only to the account running the daemon and the administrators responsible for recovery.
+- Mount a Docker Secret at `/run/secrets/moviepilot-vault-key` with owner-only access and the daemon's UID. With Docker Compose file-backed secrets, set access on the source file.
+- Use systemd `LoadCredentialEncrypted=moviepilot-vault-key:/path/to/encrypted-credential` to supply the key to the daemon at runtime.
+- Use `MOVIEPILOT_VAULT_KEY` for a hexadecimal key injected into the process environment by a secret manager.
+
+Keep the daemon stopped while running these commands. Supply the same master key to the offline commands and the daemon through the configured provisioning method. systemd credentials are scoped to the unit, so use the same credential in an offline maintenance unit or supply an owner-only key file for maintenance.
+
+```sh
+mpd --profile /path/to/profile vault init
+mpd --profile /path/to/profile vault backup /path/to/vault.backup
+mpd --profile /path/to/profile vault rotate --new-key-file /secure/path/next-key
+mpd --profile /path/to/profile vault restore /path/to/vault.backup --backup-key-file /secure/path/backup-key
+```
+
+For an upgrade, stop the old daemon with its installed `mpc daemon stop` and run `mpd vault migrate` in place of `vault init`. After rotation, update the daemon's key source before starting it. Restore into a stopped profile and add `--replace` when intentionally replacing its existing Vault. Restore authenticates the backup and encrypts it with the configured key.
+
+A database snapshot and a Vault backup are separate files. Preserve a matching pair and retain the master key for each retained Vault backup in your secret manager. Use `mpd recovery` for the database and `mpd vault restore` for credentials.
 
 ## Build
 

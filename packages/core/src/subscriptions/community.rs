@@ -93,6 +93,16 @@ struct Share {
     exclude: Option<String>,
 }
 
+pub(crate) fn community_item_url(route: &str, id: u32) -> Result<reqwest::Url> {
+    let invalid = || AppError::new("community_url", "The community service URL is invalid.");
+    let mut url = reqwest::Url::parse("https://movie-pilot.org").map_err(|_| invalid())?;
+    url.path_segments_mut()
+        .map_err(|_| invalid())?
+        .extend(route.split('/'))
+        .push(&id.to_string());
+    Ok(url)
+}
+
 impl Engine {
     pub(crate) fn followed_community_authors(&self) -> Result<std::collections::BTreeSet<String>> {
         Ok(self
@@ -125,7 +135,7 @@ impl Engine {
         self.save_subscription(subscription)?;
         let request = self
             .http
-            .get(format!("https://movie-pilot.org/subscribe/fork/{share_id}"))
+            .get(community_item_url("subscribe/fork", share_id)?)
             .header("User-Agent", "MoviePilot Desktop")
             .timeout(std::time::Duration::from_secs(5));
         let response = request.send().await;
@@ -355,9 +365,7 @@ impl Engine {
         }
         let response = self
             .http
-            .delete(format!(
-                "https://movie-pilot.org/subscribe/share/{share_id}"
-            ))
+            .delete(community_item_url("subscribe/share", share_id)?)
             .timeout(std::time::Duration::from_secs(5))
             .header("User-Agent", "MoviePilot Desktop")
             .header("X-MoviePilot-User-Uid", &uid)

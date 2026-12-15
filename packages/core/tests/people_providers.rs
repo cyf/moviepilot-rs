@@ -312,8 +312,8 @@ async fn bangumi_person_details_and_filmography_handle_real_and_anime_subjects()
 
 struct NoVault;
 impl Vault for NoVault {
-    fn get(&self, key: &str) -> Result<String> {
-        panic!("person provider fixtures must not read credentials: {key}")
+    fn get(&self, _: &str) -> Result<String> {
+        panic!("person provider fixtures must not read credentials")
     }
     fn set(&self, _: &str, _: &str) -> Result<()> {
         panic!("person provider fixtures must not save credentials")

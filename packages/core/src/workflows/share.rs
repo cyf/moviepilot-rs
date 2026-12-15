@@ -149,7 +149,10 @@ impl Engine {
             })?;
         let response = self
             .http
-            .delete(format!("https://movie-pilot.org/workflow/share/{id}"))
+            .delete(crate::subscriptions::community::community_item_url(
+                "workflow/share",
+                id,
+            )?)
             .header("User-Agent", "MoviePilot Desktop")
             .header("X-MoviePilot-User-Uid", &uid)
             .query(&[("share_uid", &uid)])

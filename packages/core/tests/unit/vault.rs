@@ -52,3 +52,31 @@ fn system_vault_accepts_revisioned_mcp_keys_without_broadening_other_namespaces(
         assert_eq!(validate(key).unwrap_err().code, "validation", "{key}");
     }
 }
+
+#[test]
+fn randomized_envelopes_reject_wrong_keys_and_corruption() {
+    let key = Zeroizing::new(random_bytes::<32>().unwrap());
+    let wrong = Zeroizing::new(random_bytes::<32>().unwrap());
+    let value = uuid::Uuid::new_v4().to_string();
+    let data = Credentials::from([("tmdb_token".into(), value.clone())]);
+    let first = seal_vault(&data, &key, None).unwrap();
+    let second = seal_vault(&data, &key, Some(&first.nonce)).unwrap();
+    assert_ne!(first.nonce, second.nonce);
+    assert_ne!(first.salt, second.salt);
+    assert!(decode_fixed::<12>(&first.nonce).is_ok());
+    assert!(decode_fixed::<16>(&first.tag).is_ok());
+    let bytes = serde_json::to_vec(&first).unwrap();
+    assert!(!String::from_utf8_lossy(&bytes).contains(&value));
+    assert!(open_vault(&bytes, &key).unwrap().1 == data);
+    assert_eq!(
+        open_vault(&bytes, &wrong).err().unwrap().code,
+        "vault_key_mismatch"
+    );
+    for field in ["salt", "encapsulation", "nonce", "ciphertext", "tag"] {
+        let mut envelope: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
+        let mut field_bytes = STANDARD.decode(envelope[field].as_str().unwrap()).unwrap();
+        field_bytes[0] ^= 1;
+        envelope[field] = serde_json::Value::String(STANDARD.encode(field_bytes));
+        assert!(open_vault(&serde_json::to_vec(&envelope).unwrap(), &key).is_err());
+    }
+}
