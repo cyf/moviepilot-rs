@@ -27,6 +27,8 @@ HTTP 监听默认关闭。可在设置中启用，或通过 `mpc describe save_m
 
 远程桌面使用 MoviePilot 用户名和密码登录。REST 和 HTTP MCP 分别使用可撤销的 Bearer 令牌，令牌的操作或工具范围受账号角色限制。在桌面设置或本机的 `mpc accounts --input -` 管理账号和令牌。本机 CLI、桌面和 stdio MCP 通过后台服务所属的操作系统账号访问。将本机 MCP 客户端配置为运行 `mpd mcp`。[OpenAPI 规范](packages/core/assets/openapi.yaml)
 
+桌面客户端连接本机后台服务时，桌面通知渠道可以显示系统通知。消息也会保留在通知收件箱中。
+
 ## 凭据库
 
 独立生成一个 32 字节随机主密钥，存放在配置目录和数据库之外。密钥文件可包含 32 字节原始数据或 64 个十六进制字符。

@@ -1,5 +1,9 @@
 use moviepilot_core::{
     control::{self, Client, RuntimeLease},
+    models::{
+        NotificationChannel, NotificationChannelConfig, NotificationChannelKind,
+        NotificationDelivery, NotificationDeliveryState,
+    },
     vault::Vault,
     AppError, Engine, Result,
 };
@@ -109,6 +113,10 @@ async fn daemon_setup_allows_only_local_status_and_initialization_until_ready() 
         client.events(None, 0).await.unwrap_err().code,
         "setup_required"
     );
+    assert_eq!(
+        client.next_desktop_notification().await.unwrap_err().code,
+        "setup_required"
+    );
     assert_eq!(client.stop(true).await.unwrap_err().code, "setup_required");
     assert_eq!(
         client
@@ -149,6 +157,79 @@ async fn daemon_setup_allows_only_local_status_and_initialization_until_ready() 
     server.mark_ready();
     assert!(restarted.execute(&request).await.is_ok());
     server.shutdown().await;
+}
+
+#[tokio::test]
+async fn desktop_deliveries_take_the_result_reported_over_local_control() {
+    let fixture = Fixture::new().await;
+    let engine = &fixture.engine;
+    let client = Client::connect(fixture.root.path()).unwrap();
+    let channel = NotificationChannel {
+        config: NotificationChannelConfig {
+            id: "desktop".into(),
+            name: "Desktop".into(),
+            kind: NotificationChannelKind::Desktop,
+            endpoint: String::new(),
+            target: String::new(),
+            enabled: true,
+            levels: vec!["info".into()],
+            timeout_seconds: 5,
+            feishu_recipient_type: Default::default(),
+        },
+        revision: "fixture".into(),
+        credential_saved: false,
+    };
+    engine
+        .db
+        .put("notification_channels", "desktop", &channel)
+        .unwrap();
+    for (accepted, expected) in [
+        (true, NotificationDeliveryState::Sent),
+        (false, NotificationDeliveryState::Failed),
+    ] {
+        let delivery = engine.test_notification_channel("desktop").unwrap();
+        assert_eq!(delivery.state, NotificationDeliveryState::Pending);
+        let present = async {
+            let notification = client.next_desktop_notification().await.unwrap().unwrap();
+            assert!(!notification.body.is_empty());
+            assert_eq!(
+                client
+                    .confirm_desktop_notification("unrelated".into(), true)
+                    .await
+                    .unwrap_err()
+                    .code,
+                "notification_desktop_expired"
+            );
+            client
+                .confirm_desktop_notification(notification.id, accepted)
+                .await
+                .unwrap();
+        };
+        let processed = engine.process_notification_queue();
+        let (count, ()) = tokio::join!(processed, present);
+        assert_eq!(count.unwrap(), 1);
+        let status = engine
+            .db
+            .get::<NotificationDelivery>("notification_deliveries", &delivery.id)
+            .unwrap()
+            .unwrap();
+        assert_eq!(status.state, expected);
+    }
+
+    let delivery = engine.test_notification_channel("desktop").unwrap();
+    assert_eq!(engine.process_notification_queue().await.unwrap(), 1);
+    let status = engine
+        .db
+        .get::<NotificationDelivery>("notification_deliveries", &delivery.id)
+        .unwrap()
+        .unwrap();
+    assert_eq!(status.state, NotificationDeliveryState::Failed);
+    assert_eq!(status.error_code.as_deref(), Some("notification_desktop"));
+    assert!(engine
+        .notifications()
+        .unwrap()
+        .iter()
+        .any(|notification| notification.id == delivery.notification_id));
 }
 
 #[tokio::test]

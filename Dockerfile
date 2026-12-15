@@ -35,10 +35,7 @@ RUN chmod 755 /usr/local/bin/docker-entrypoint.sh
 
 ENV HOME=/data/home \
     USER=moviepilot \
-    LOGNAME=moviepilot \
-    XDG_DATA_HOME=/data/home/.local/share \
-    XDG_CONFIG_HOME=/data/home/.config \
-    XDG_CACHE_HOME=/data/home/.cache
+    LOGNAME=moviepilot
 VOLUME ["/data"]
 EXPOSE 33261 33262
 WORKDIR /data/profile

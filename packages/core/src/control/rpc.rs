@@ -1,8 +1,8 @@
 //! Typed tarpc service over an interprocess local socket.
 
 use super::{
-    DaemonStatus, EventPage, InitialAdministrator, Lifecycle, Phase, MAX_REQUEST_BYTES,
-    MAX_RESPONSE_BYTES,
+    DaemonStatus, DesktopNotification, EventPage, InitialAdministrator, Lifecycle, Phase,
+    MAX_REQUEST_BYTES, MAX_RESPONSE_BYTES,
 };
 use crate::{AppError, Engine, Result};
 use futures_util::{pin_mut, StreamExt};
@@ -50,6 +50,12 @@ pub(super) trait LocalControl {
         cursor: Option<String>,
         wait_seconds: u32,
     ) -> std::result::Result<EventPage, AppError>;
+    async fn next_desktop_notification(
+    ) -> std::result::Result<Option<DesktopNotification>, AppError>;
+    async fn confirm_desktop_notification(
+        id: String,
+        shown: bool,
+    ) -> std::result::Result<(), AppError>;
 }
 
 #[derive(Clone)]
@@ -349,6 +355,19 @@ impl LocalControl for State {
             .event_hub
             .poll(cursor.as_deref(), wait_seconds)
             .await
+    }
+    async fn next_desktop_notification(self, _: Context) -> Result<Option<DesktopNotification>> {
+        self.require_ready()?;
+        let _permit = self
+            .event_requests
+            .try_acquire()
+            .map_err(|_| rejected("control_busy", "Too many event polls are running."))?;
+        self.engine.desktop_notifications.next().await
+    }
+
+    async fn confirm_desktop_notification(self, _: Context, id: String, shown: bool) -> Result<()> {
+        self.require_ready()?;
+        self.engine.desktop_notifications.confirm(&id, shown)
     }
 }
 

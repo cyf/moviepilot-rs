@@ -15,6 +15,7 @@ tauri-build = { version = "3.0.0-alpha.4", features = [] }
 [dependencies]
 zeroize = "1"
 keyring = { version = "4", features = ["apple-native-keyring-store", "windows-native-keyring-store", "zbus-secret-service-keyring-store"] }
+notify-rust = "4"
 moviepilot-core = { path = "../../../packages/core" }
 moviepilot-runtime = { path = "../../../packages/runtime" }
 tauri = { version = "3.0.0-alpha.6", features = ["tray-icon"] }

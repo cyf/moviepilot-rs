@@ -386,6 +386,8 @@ pub struct EventPage {
     pub events: Vec<crate::models::EngineEvent>,
 }
 
+pub use crate::notifications::desktop::DesktopNotification;
+
 /// Inspect an existing runtime lease without creating a profile or opening Fjall.
 pub fn is_running(profile: &Path) -> Result<bool> {
     match std::fs::symlink_metadata(profile.join("run").join("engine.lock")) {
@@ -534,6 +536,32 @@ impl Client {
         {
             Ok(Ok(page)) => Ok(page),
             Ok(Err(error)) => Err(error),
+            Err(error) => Err(self.rpc_failed(error).await),
+        }
+    }
+
+    pub async fn next_desktop_notification(&self) -> Result<Option<DesktopNotification>> {
+        self.validate_discovery()?;
+        let client = self.rpc_client().await?;
+        let mut context = tarpc::context::current();
+        context.deadline =
+            Instant::now() + rpc::deadline(crate::notifications::desktop::POLL_SECONDS);
+        match client.next_desktop_notification(context).await {
+            Ok(result) => result,
+            Err(error) => Err(self.rpc_failed(error).await),
+        }
+    }
+
+    pub async fn confirm_desktop_notification(&self, id: String, shown: bool) -> Result<()> {
+        self.validate_discovery()?;
+        let client = self.rpc_client().await?;
+        let mut context = tarpc::context::current();
+        context.deadline = Instant::now() + Duration::from_secs(5);
+        match client
+            .confirm_desktop_notification(context, id, shown)
+            .await
+        {
+            Ok(result) => result,
             Err(error) => Err(self.rpc_failed(error).await),
         }
     }

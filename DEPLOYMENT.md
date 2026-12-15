@@ -27,6 +27,8 @@ The HTTP listener is off by default. Enable it in settings or inspect its config
 
 Remote desktop users sign in with a MoviePilot username and password. REST and HTTP MCP use separate, revocable bearer tokens scoped to the operations or tools allowed by the account role. Manage accounts and tokens in the desktop settings or use `mpc accounts --input -` locally. Local CLI, desktop, and MCP over stdio use the daemon's operating-system account. Point a local MCP client at `mpd mcp`. [OpenAPI specification](packages/core/assets/openapi.yaml)
 
+The Desktop notification channel displays system notifications while MoviePilot Desktop is connected to the local daemon. Messages remain available in the notification inbox.
+
 ## Credential Vault
 
 Generate an independent random 32-byte master key and keep it outside the profile and database. A key file may contain 32 raw bytes or 64 hexadecimal characters.

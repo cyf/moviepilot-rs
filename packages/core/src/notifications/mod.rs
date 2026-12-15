@@ -1,5 +1,6 @@
 //! Persistent outbound notifications. Credentials never enter the inbox or delivery journal.
 mod clawbot;
+pub(crate) mod desktop;
 mod discord_gateway;
 mod enterprise;
 mod inbound;
@@ -91,10 +92,6 @@ impl Engine {
     }
 }
 
-/// Implemented by the desktop host; the engine has no Tauri dependency.
-pub trait DesktopNotifier: Send + Sync {
-    fn show(&self, title: &str, body: &str) -> Result<()>;
-}
 fn invalid() -> AppError {
     AppError::new(
         "notification_configuration",
@@ -491,10 +488,6 @@ impl Engine {
             })?;
         validate_credential(channel.config.kind, &credential)?;
         Ok((channel, credential))
-    }
-    pub fn set_desktop_notifier(&self, notifier: Arc<dyn DesktopNotifier>) -> Result<()> {
-        *lock(&self.desktop_notifier)? = Some(notifier);
-        Ok(())
     }
     pub fn notification_channels(&self) -> Result<Vec<NotificationChannel>> {
         let mut channels = self
@@ -899,18 +892,8 @@ impl Engine {
         };
         let send = async {
             if channel.config.kind == NotificationChannelKind::Desktop {
-                let notifier = lock(&self.desktop_notifier)?.clone().ok_or_else(|| {
-                    AppError::new(
-                        "notification_desktop",
-                        "Desktop notifications are unavailable in this host.",
-                    )
-                })?;
                 let body = transport::message(&notification, &language);
-                tokio::task::spawn_blocking(move || notifier.show("MoviePilot Desktop", &body))
-                    .await
-                    .map_err(|_| {
-                        AppError::new("notification_desktop", "Desktop notification failed.")
-                    })?
+                self.desktop_notifications.show(body).await
             } else {
                 let credential = self.vault.get(&key(&channel))?;
                 let credential: NotificationCredential = serde_json::from_str(&credential)

@@ -2,34 +2,9 @@ use crate::{launch, logging};
 use moviepilot_core::{
     control::{self, RuntimeLease},
     models::Job,
-    notifications::DesktopNotifier,
     AppError, Engine, Result,
 };
-use std::{path::Path, sync::Arc, time::Duration};
-
-struct NativeNotifications;
-impl DesktopNotifier for NativeNotifications {
-    fn show(&self, title: &str, body: &str) -> Result<()> {
-        let error = || {
-            AppError::new("notification_desktop", "The operating system could not accept the notification. Check desktop notification permissions and the installed application identity.")
-        };
-        #[cfg(target_os = "macos")]
-        {
-            static APPLICATION: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-            if !APPLICATION
-                .get_or_init(|| notify_rust::set_application(crate::APPLICATION_ID).is_ok())
-            {
-                return Err(error());
-            }
-        }
-        let mut notification = notify_rust::Notification::new();
-        notification.appname("MoviePilot").summary(title).body(body);
-        #[cfg(windows)]
-        notification.app_id(crate::APPLICATION_ID);
-        notification.show().map_err(|_| error())?;
-        Ok(())
-    }
-}
+use std::{path::Path, time::Duration};
 
 async fn signal() -> Result<()> {
     #[cfg(unix)]
@@ -54,7 +29,6 @@ where
     F: std::future::Future<Output = ()>,
 {
     let engine = Engine::open(lease.profile())?;
-    engine.set_desktop_notifier(Arc::new(NativeNotifications))?;
     let server = control::start_daemon(engine.clone(), lease).await?;
     let signal = signal();
     tokio::pin!(shutdown, signal);

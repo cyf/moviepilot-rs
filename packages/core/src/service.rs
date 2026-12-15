@@ -196,7 +196,7 @@ pub struct Engine {
     /// allowing an explicit `plugin.init` call from the UI/CLI to retain its
     /// normal semantics.
     pub(crate) plugin_initialized: tokio::sync::Mutex<std::collections::HashSet<String>>,
-    pub(crate) desktop_notifier: Mutex<Option<Arc<dyn crate::notifications::DesktopNotifier>>>,
+    pub(crate) desktop_notifications: crate::notifications::desktop::DesktopNotifications,
     pub(crate) notification_tokens: crate::notifications::TokenCache,
     pub(crate) service_tool_gate: Semaphore,
     pub(crate) model_config_gate: Mutex<()>,
@@ -354,7 +354,7 @@ impl Engine {
             plugin_initialization_gate: Semaphore::new(1),
             plugin_sessions: tokio::sync::Mutex::new(HashMap::new()),
             plugin_initialized: tokio::sync::Mutex::new(std::collections::HashSet::new()),
-            desktop_notifier: Mutex::new(None),
+            desktop_notifications: Default::default(),
             service_tool_gate: Semaphore::new(4),
             model_config_gate: Mutex::new(()),
             mcp_client_config_gate: Mutex::new(()),

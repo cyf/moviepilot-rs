@@ -15,7 +15,6 @@ dirs = "7"
 chrono = { version = "0.4", default-features = false, features = ["clock"] }
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 tracing-appender = "0.2"
-notify-rust = "4"
 uuid.workspace = true
 
 [target.'cfg(unix)'.dependencies]

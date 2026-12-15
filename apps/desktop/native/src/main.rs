@@ -8,6 +8,7 @@ fn main() {
 }
 
 mod backend;
+mod desktop_notification;
 mod site_login;
 use backend::{Backend, Selection, Session, Target};
 use moviepilot_core::{
@@ -330,6 +331,7 @@ fn setup_tray(app: &AppHandle, backend: Arc<Backend>) -> tauri::Result<()> {
         tracing::warn!(%error, "Desktop tray is unavailable");
     }
 
+    tauri::async_runtime::spawn(desktop_notification::forward(backend.clone()));
     let handle = app.clone();
     let forward_events = async move {
         let mut sessions = backend.subscribe();
