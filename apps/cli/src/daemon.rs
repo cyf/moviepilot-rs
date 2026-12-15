@@ -145,7 +145,11 @@ fn main() -> ExitCode {
     if stdio {
         return match result {
             Ok(_) => ExitCode::SUCCESS,
-            Err(_) => {
+            Err(error) => {
+                if error.code == "mcp_tool" {
+                    eprintln!("mcp_tool: Requested tool is unavailable.");
+                    return ExitCode::from(2);
+                }
                 eprintln!("MoviePilot MCP could not start or complete its request.");
                 ExitCode::from(2)
             }
