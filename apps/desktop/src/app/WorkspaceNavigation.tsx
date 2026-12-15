@@ -1,10 +1,11 @@
 import { Button } from '@fluentui/react-components'
-import { SettingsRegular } from '@fluentui/react-icons'
+import { ArrowSwapRegular, SettingsRegular } from '@fluentui/react-icons'
 import type { ComponentProps, Ref } from 'react'
 import { AppCenter } from '@/features/appcenter/AppCenter'
 import { HuePicker } from '@/features/settings/HuePicker'
 import type { Appearance } from '@/shared/appearance'
 import { useTranslation } from '@/shared/i18n/useTranslation'
+import type { ServerSession } from './Desktop'
 import { type Page, sectionFor } from './navigation'
 import { navigationLabels, Sidebar, Toolbar } from './Shell'
 import { WindowControls } from './WindowControls'
@@ -106,6 +107,8 @@ export function WorkspaceSidebar({
   sidebar,
   navigate,
   close,
+  server,
+  switchServer,
 }: {
   page: Page
   open: boolean
@@ -113,6 +116,8 @@ export function WorkspaceSidebar({
   sidebar: Ref<HTMLElement>
   navigate: (page: Page) => void
   close: () => void
+  server?: ServerSession
+  switchServer?: () => void
 }) {
   const { t } = useTranslation()
   return (
@@ -123,8 +128,8 @@ export function WorkspaceSidebar({
         className={open ? 'sidebar fluent-sidebar open' : 'sidebar fluent-sidebar'}
       >
         <Sidebar page={page} labels={navigationLabels(t)} subscriptions={subscriptions} navigate={navigate} />
-        {sectionFor(page) !== 'manage' && (
-          <div className="sidebar-bottom">
+        <div className="sidebar-bottom">
+          {sectionFor(page) !== 'manage' && (
             <Button
               className="profile"
               appearance="subtle"
@@ -133,8 +138,24 @@ export function WorkspaceSidebar({
             >
               {t('settingsAppearance')}
             </Button>
-          </div>
-        )}
+          )}
+          {server && switchServer && (
+            <Button
+              className="profile server-switch"
+              appearance="subtle"
+              icon={<ArrowSwapRegular />}
+              onClick={switchServer}
+            >
+              <span className="server-switch-label">
+                {t('switchServer')}
+                <small title={server.endpoint ?? undefined}>
+                  {t(server.target === 'local' ? 'serverLocal' : 'serverRemote')}
+                  {server.endpoint && ` \u00b7 ${new URL(server.endpoint).host}`}
+                </small>
+              </span>
+            </Button>
+          )}
+        </div>
       </aside>
       {open && <button className="sidebar-scrim" type="button" tabIndex={-1} aria-hidden onClick={close} />}
     </>

@@ -6,11 +6,21 @@ import { navigate } from './navigate.mjs'
 // Native profiles share the real OS vault. Never stage fixture feed URLs or cookies.
 export async function smokeSiteRss(page, root) {
   const execute = (command) =>
-    page.evaluate((command) => window.__TAURI_INTERNALS__.invoke('execute', { command }), command)
+    page.evaluate(
+      async (command) =>
+        window.__TAURI_INTERNALS__.invoke('execute', {
+          generation: (await window.__TAURI_INTERNALS__.invoke('server_selection')).session.generation,
+          command,
+        }),
+      command,
+    )
   const rejected = (command) =>
     page.evaluate(async (command) => {
       try {
-        await window.__TAURI_INTERNALS__.invoke('execute', { command })
+        await window.__TAURI_INTERNALS__.invoke('execute', {
+          generation: (await window.__TAURI_INTERNALS__.invoke('server_selection')).session.generation,
+          command,
+        })
         return 'unexpected_success'
       } catch (error) {
         return error.code

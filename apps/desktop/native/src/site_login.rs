@@ -1,4 +1,4 @@
-use super::{main_window, Backend};
+use super::{backend::Connection, main_window, Backend};
 use moviepilot_core::{
     commands::CommandRequest,
     models::{Site, SiteKind},
@@ -17,7 +17,7 @@ fn failed() -> AppError {
     )
 }
 
-async fn site(backend: &Backend, id: &str, revision: &str) -> Result<(Site, Url), AppError> {
+async fn site(backend: &Connection, id: &str, revision: &str) -> Result<(Site, Url), AppError> {
     let sites: Vec<Site> = serde_json::from_value(backend.execute(CommandRequest::Sites).await?)?;
     let site = sites
         .into_iter()
@@ -55,12 +55,15 @@ pub(super) async fn open_site_login(
     window: WebviewWindow,
     app: AppHandle,
     backend: State<'_, Arc<Backend>>,
+    generation: u64,
     id: String,
     revision: String,
 ) -> Result<(), AppError> {
     main_window(&window)?;
-    let (site, url) = site(&backend, &id, &revision).await?;
-    let label = format!("site-login-{id}-{revision}");
+    let _guard = backend.gate.lock().await;
+    let connection = backend.current(generation)?.connection;
+    let (site, url) = site(&connection, &id, &revision).await?;
+    let label = format!("site-login-{generation}-{id}-{revision}");
     if let Some(existing) = app.get_webview_window(&label) {
         return existing.set_focus().map_err(|_| failed());
     }
@@ -82,13 +85,16 @@ pub(super) async fn save_site_login(
     window: WebviewWindow,
     app: AppHandle,
     backend: State<'_, Arc<Backend>>,
+    generation: u64,
     id: String,
     revision: String,
 ) -> Result<(), AppError> {
     main_window(&window)?;
-    let (_, url) = site(&backend, &id, &revision).await?;
+    let _guard = backend.gate.lock().await;
+    let connection = backend.current(generation)?.connection;
+    let (_, url) = site(&connection, &id, &revision).await?;
     let browser = app
-        .get_webview_window(&format!("site-login-{id}-{revision}"))
+        .get_webview_window(&format!("site-login-{generation}-{id}-{revision}"))
         .ok_or_else(failed)?;
     let cookie_window = browser.clone();
     let cookie = tauri::async_runtime::spawn_blocking(move || -> Result<String, AppError> {
@@ -112,7 +118,7 @@ pub(super) async fn save_site_login(
     })
     .await
     .map_err(|_| failed())??;
-    backend
+    connection
         .execute(CommandRequest::SaveSiteCookie {
             id,
             revision,

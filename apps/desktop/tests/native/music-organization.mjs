@@ -44,7 +44,14 @@ function taggedFlac(original, comments) {
 
 export async function smokeMusicOrganization(page, waitForNative) {
   const execute = (command) =>
-    page.evaluate((command) => window.__TAURI_INTERNALS__.invoke('execute', { command }), command)
+    page.evaluate(
+      async (command) =>
+        window.__TAURI_INTERNALS__.invoke('execute', {
+          generation: (await window.__TAURI_INTERNALS__.invoke('server_selection')).session.generation,
+          command,
+        }),
+      command,
+    )
   const settings = await execute({ type: 'get_settings' })
   const secrets = await execute({ type: 'secret_status' })
   const root = await mkdtemp(join(tmpdir(), 'moviepilot-music-organization-夜曲-'))

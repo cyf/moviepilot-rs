@@ -243,6 +243,15 @@ test('saved appearance precedes the first screen and saving captures only submit
       value: {
         transformCallback: () => 1,
         invoke: async (command: string, payload: CommandPayload) => {
+          if (command === 'server_selection') {
+            const bridge = Reflect.get(window, '__TAURI_INTERNALS__')
+            const settings = await bridge.invoke('execute', { command: { type: 'get_settings' } })
+            return {
+              target: 'local',
+              endpoint: null,
+              session: { target: 'local', endpoint: null, generation: 1, settings },
+            }
+          }
           if (command === 'plugin:event|listen') return 1
           if (command === 'plugin:event|unlisten') return
           switch (payload.command.type) {

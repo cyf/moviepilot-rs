@@ -6,7 +6,14 @@ import { navigate } from './navigate.mjs'
 export async function smokeMusicBatchRecognition(page, waitForNative, fixture) {
   const { settings, endpoint, groupId, releaseId, files, tracks, metadataReads } = fixture
   const execute = (command) =>
-    page.evaluate((command) => window.__TAURI_INTERNALS__.invoke('execute', { command }), command)
+    page.evaluate(
+      async (command) =>
+        window.__TAURI_INTERNALS__.invoke('execute', {
+          generation: (await window.__TAURI_INTERNALS__.invoke('server_selection')).session.generation,
+          command,
+        }),
+      command,
+    )
   const bindings = new Map()
   let previousRunId
   for (const language of ['en', 'zh-Hans']) {

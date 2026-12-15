@@ -2,11 +2,13 @@ import assert from 'node:assert/strict'
 import { type ChildProcess, execFile, spawn } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { access, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { promisify } from 'node:util'
 import { workspaceRoot } from '../../../../tools/workspace/paths.mjs'
+import { connectToCef, selectLocalServer } from './cef.mjs'
 
 interface DaemonStatus {
   state: string
@@ -26,7 +28,8 @@ interface WorkflowRun {
 
 const extension = process.platform === 'win32' ? '.exe' : ''
 const buildDirectory = join(workspaceRoot, 'target', 'debug')
-const releaseDirectories = process.argv.slice(2)
+const packaged = process.argv.includes('--packaged')
+const releaseDirectories = process.argv.slice(2).filter((argument) => argument !== '--packaged')
 assert(releaseDirectories.length === 0 || releaseDirectories.length === 2, 'Provide both release directories.')
 const [firstDirectory, secondDirectory] = releaseDirectories.length
   ? releaseDirectories.map((directory) => resolve(directory))
@@ -100,13 +103,20 @@ function desktopArguments(directory: string): string[] {
   return existsSync(framework) ? [`--framework-dir-path=${framework}`] : []
 }
 
-function startDesktop() {
+async function startDesktop() {
+  const socket = createServer()
+  await new Promise<void>((resolve) => socket.listen(0, '127.0.0.1', resolve))
+  const address = socket.address()
+  assert(address && typeof address !== 'string')
+  const { port } = address
+  await new Promise<void>((resolve, reject) => socket.close((error) => (error ? reject(error) : resolve())))
   spawnError = undefined
   const desktop = join(activeDirectory, `mpg${extension}`)
   const child = spawn(desktop, desktopArguments(activeDirectory), {
     env: {
       ...process.env,
       MOVIEPILOT_TEST_DATA_DIR: tempRoot,
+      MOVIEPILOT_TEST_DEBUG_PORT: String(port),
     },
     stdio: ['ignore', 'pipe', 'pipe'],
     windowsHide: true,
@@ -121,6 +131,17 @@ function startDesktop() {
       output = `${output}${chunk}`.slice(-16384)
     })
   }
+  if (packaged) {
+    await delay(1500)
+    if (spawnError) throw spawnError
+    assert(child.exitCode === null && child.signalCode === null, 'Packaged desktop exited during startup.')
+    await command<DaemonStatus>('daemon', 'start')
+    return undefined
+  }
+  return connectToCef(port, () => {
+    if (spawnError) throw spawnError
+    assert(child.exitCode === null && child.signalCode === null, `Desktop exited during startup. ${output}`)
+  })
 }
 
 async function waitForDaemon(): Promise<DaemonStatus> {
@@ -148,7 +169,24 @@ async function stopDesktop() {
 
 try {
   assert.equal((await command<DaemonStatus>('daemon', 'status')).state, 'stopped')
-  startDesktop()
+  const first = await startDesktop()
+  if (first)
+    try {
+      const chooser = first.page.locator('.startup')
+      await chooser.getByRole('radio', { name: 'Local' }).waitFor()
+      assert.equal((await command<DaemonStatus>('daemon', 'status')).state, 'stopped')
+      await chooser.getByRole('radio', { name: 'Remote' }).check()
+      await chooser.getByRole('textbox', { name: 'Server URL' }).fill('http://127.0.0.1:1')
+      await chooser.locator('input[type=password]').fill('a'.repeat(64))
+      await chooser.getByRole('button', { name: 'Connect to server' }).click()
+      await chooser.getByRole('alert').waitFor()
+      assert(await chooser.getByRole('radio', { name: 'Remote' }).isChecked())
+      assert.equal((await command<DaemonStatus>('daemon', 'status')).state, 'stopped')
+      await selectLocalServer(first.page)
+      await first.page.locator('.app-shell').waitFor()
+    } finally {
+      await first.browser.close()
+    }
   const status = await waitForDaemon()
   assert(Number.isInteger(status.pid) && status.pid !== app?.pid)
   const settings = await command<ProfileSettings>('call', 'get_settings')
@@ -162,7 +200,18 @@ try {
   assert.equal(after.pid, status.pid)
   assert.equal((await command<DaemonStatus>('daemon', 'stop')).state, 'stopped')
   activeDirectory = secondDirectory
-  startDesktop()
+  const second = await startDesktop()
+  if (second)
+    try {
+      const local = second.page.locator('.startup').getByRole('radio', { name: /^(Local|本地)$/ })
+      await local.waitFor()
+      assert(await local.isChecked())
+      assert.equal((await command<DaemonStatus>('daemon', 'status')).state, 'stopped')
+      await selectLocalServer(second.page)
+      await second.page.locator('.app-shell').waitFor()
+    } finally {
+      await second.browser.close()
+    }
   const restarted = await waitForDaemon()
   assert(Number.isInteger(restarted.pid) && restarted.pid !== app?.pid)
   const restored = await command<ProfileSettings>('call', 'get_settings')

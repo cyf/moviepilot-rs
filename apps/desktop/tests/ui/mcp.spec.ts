@@ -123,30 +123,6 @@ for (const language of ['en', 'zh-Hans'] as const) {
       animations: 'disabled',
       style: '.fluent-topbar { visibility: hidden }',
     })
-    const remotePanel = page.getByRole('region', { name: c.remoteConnectionTitle, exact: true })
-    await page.evaluate(() => {
-      window.mcpFixture.remoteEndpoint = 'http://192.0.2.10:33261'
-      window.mcpFixture.remoteError = 'remote_version'
-    })
-    await remotePanel.getByRole('button', { name: c.remoteConnectionTitle, exact: true }).click()
-    await expect(remotePanel).toContainText(c.remoteConnectionConfiguredOffline)
-    await expect(remotePanel).toContainText(c.errorRemoteVersion)
-    const remoteToken = 'fedcba9876543210'.repeat(4)
-    await remotePanel
-      .getByRole('textbox', { name: c.remoteConnectionEndpoint, exact: true })
-      .fill('http://192.0.2.10:33261/api')
-    await remotePanel.getByLabel(c.remoteConnectionToken, { exact: true }).fill(remoteToken)
-    await remotePanel.getByRole('button', { name: c.remoteConnectionConnect, exact: true }).click()
-    await expect(remotePanel.getByRole('status')).toHaveText(c.remoteConnectionRemote)
-    await expect(remotePanel).toContainText('http://192.0.2.10:33261')
-    await expect(remotePanel).toContainText(c.remoteConnectionVersion.replace('{version}', '0.1.0'))
-    await expect(page.locator('body')).not.toContainText(remoteToken)
-    await remotePanel.screenshot({
-      path: `test-results/ui/remote-connection-${language}.png`,
-      animations: 'disabled',
-    })
-    await remotePanel.getByRole('button', { name: c.remoteConnectionDisconnect, exact: true }).click()
-    await expect(remotePanel.getByRole('status')).toHaveText(c.remoteConnectionLocal)
     expect(errors).toEqual([])
   })
 }
@@ -174,9 +150,6 @@ function initializeMcpFixture({ language }: { language: 'en' | 'zh-Hans' }) {
     requests: [] as FixtureCommand[],
     delayRotation: false,
     resolveRotation: null as (() => void) | null,
-    remoteEndpoint: null as string | null,
-    remoteConnected: false,
-    remoteError: null as string | null,
   }
   Object.assign(window, { mcpFixture: state })
   const status = () => ({
@@ -187,33 +160,21 @@ function initializeMcpFixture({ language }: { language: 'en' | 'zh-Hans' }) {
     api_endpoint: state.config.enabled ? `http://127.0.0.1:${state.config.port}/api` : null,
     error_code: null,
   })
-  const remoteStatus = () => ({
-    configured: state.remoteEndpoint !== null,
-    connected: state.remoteConnected,
-    endpoint: state.remoteEndpoint,
-    server_version: state.remoteConnected ? '0.1.0' : null,
-    error_code: state.remoteConnected ? null : state.remoteError,
-  })
   Object.defineProperty(window, '__TAURI_INTERNALS__', {
     value: {
       transformCallback: () => 1,
-      invoke: async (command: string, payload: CommandPayload & { endpoint?: string; token?: string }) => {
+      invoke: async (command: string, payload: CommandPayload) => {
+        if (command === 'server_selection') {
+          const bridge = Reflect.get(window, '__TAURI_INTERNALS__')
+          const settings = await bridge.invoke('execute', { command: { type: 'get_settings' } })
+          return {
+            target: 'local',
+            endpoint: null,
+            session: { target: 'local', endpoint: null, generation: 1, settings },
+          }
+        }
         if (command === 'plugin:event|listen') return 1
         if (command === 'plugin:event|unlisten') return
-        if (command === 'remote_status') return remoteStatus()
-        if (command === 'connect_remote') {
-          if (payload.token !== 'fedcba9876543210'.repeat(4) || payload.endpoint !== 'http://192.0.2.10:33261/api')
-            throw { code: 'remote_credentials', message: 'Remote fixture rejected the connection' }
-          state.remoteEndpoint = 'http://192.0.2.10:33261'
-          state.remoteConnected = true
-          state.remoteError = null
-          return remoteStatus()
-        }
-        if (command === 'disconnect_remote') {
-          state.remoteConnected = false
-          state.remoteEndpoint = null
-          return remoteStatus()
-        }
         const { type, args } = copy(payload.command)
         state.requests.push(copy(payload.command))
         switch (type) {

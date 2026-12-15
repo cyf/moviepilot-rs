@@ -34,7 +34,14 @@ const samePath = (left, right) => {
 // All identification uses real local NFO files and IPC. No TMDB account or vault writes.
 export async function smokeNfoImports(page, waitForNative, root) {
   const execute = (command) =>
-    page.evaluate((command) => window.__TAURI_INTERNALS__.invoke('execute', { command }), command)
+    page.evaluate(
+      async (command) =>
+        window.__TAURI_INTERNALS__.invoke('execute', {
+          generation: (await window.__TAURI_INTERNALS__.invoke('server_selection')).session.generation,
+          command,
+        }),
+      command,
+    )
   const settings = await execute({ type: 'get_settings' })
   const library = join(root, 'NfoMedia'),
     season = join(library, 'Show', 'Season 00')

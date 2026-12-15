@@ -9,11 +9,21 @@ import { navigate } from './navigate.mjs'
 // requests or fixture credentials reach external services or the OS vault.
 export async function smokeMusic(page, waitForNative) {
   const execute = (command) =>
-    page.evaluate((command) => window.__TAURI_INTERNALS__.invoke('execute', { command }), command)
+    page.evaluate(
+      async (command) =>
+        window.__TAURI_INTERNALS__.invoke('execute', {
+          generation: (await window.__TAURI_INTERNALS__.invoke('server_selection')).session.generation,
+          command,
+        }),
+      command,
+    )
   const reject = (command) =>
     page.evaluate(async (command) => {
       try {
-        await window.__TAURI_INTERNALS__.invoke('execute', { command })
+        await window.__TAURI_INTERNALS__.invoke('execute', {
+          generation: (await window.__TAURI_INTERNALS__.invoke('server_selection')).session.generation,
+          command,
+        })
         return 'unexpected_success'
       } catch (error) {
         return error.code
@@ -389,7 +399,14 @@ async function smokeArtistSubscriptions(
   { artistId, albumId, secondAlbumId, secondReleaseId, editionId, english },
 ) {
   const execute = (command) =>
-    page.evaluate((command) => window.__TAURI_INTERNALS__.invoke('execute', { command }), command)
+    page.evaluate(
+      async (command) =>
+        window.__TAURI_INTERNALS__.invoke('execute', {
+          generation: (await window.__TAURI_INTERNALS__.invoke('server_selection')).session.generation,
+          command,
+        }),
+      command,
+    )
   const before = new Set((await execute({ type: 'music_subscriptions' })).map((item) => item.id))
   const target = await execute({ type: 'music_acquisition_target', args: { album_id: albumId, release_id: editionId } })
   const existing = await execute({
@@ -476,7 +493,14 @@ async function smokeArtistSubscriptions(
 
 async function smokeAlbumSubscriptions(page, waitForNative, albumId, releaseId, english) {
   const execute = (command) =>
-    page.evaluate((command) => window.__TAURI_INTERNALS__.invoke('execute', { command }), command)
+    page.evaluate(
+      async (command) =>
+        window.__TAURI_INTERNALS__.invoke('execute', {
+          generation: (await window.__TAURI_INTERNALS__.invoke('server_selection')).session.generation,
+          command,
+        }),
+      command,
+    )
   const target = await execute({ type: 'music_acquisition_target', args: { album_id: albumId, release_id: releaseId } })
   const subscription = await execute({
     type: 'save_music_subscription',

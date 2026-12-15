@@ -7,11 +7,21 @@ import { navigate } from './navigate.mjs'
 // stage account snapshots; the temporary profile shares the real OS vault.
 export async function smokeSiteStatistics(page, root, waitForNative) {
   const execute = (command) =>
-    page.evaluate((command) => window.__TAURI_INTERNALS__.invoke('execute', { command }), command)
+    page.evaluate(
+      async (command) =>
+        window.__TAURI_INTERNALS__.invoke('execute', {
+          generation: (await window.__TAURI_INTERNALS__.invoke('server_selection')).session.generation,
+          command,
+        }),
+      command,
+    )
   const reject = (command) =>
     page.evaluate(async (command) => {
       try {
-        await window.__TAURI_INTERNALS__.invoke('execute', { command })
+        await window.__TAURI_INTERNALS__.invoke('execute', {
+          generation: (await window.__TAURI_INTERNALS__.invoke('server_selection')).session.generation,
+          command,
+        })
         return 'unexpected_success'
       } catch (error) {
         return error.code

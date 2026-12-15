@@ -413,7 +413,8 @@ async function install(page: Page, language: 'en' | 'zh-Hans', seeded = false) {
       let callbackId = 0
       fixture.emitEvent = (topic) => {
         for (const [id, event] of listeners) {
-          if (event === 'engine-event') callbacks.get(id)?.({ event, id, payload: { topic, message: 'Changed' } })
+          if (event === 'engine-event')
+            callbacks.get(id)?.({ event, id, payload: { generation: 1, topic, message: 'Changed' } })
         }
       }
       Object.defineProperty(window, '__TAURI_INTERNALS__', {
@@ -428,6 +429,15 @@ async function install(page: Page, language: 'en' | 'zh-Hans', seeded = false) {
             name: string,
             payload: { command?: Call; event?: string; handler?: number; eventId?: number },
           ) => {
+            if (name === 'server_selection') {
+              const bridge = Reflect.get(window, '__TAURI_INTERNALS__')
+              const settings = await bridge.invoke('execute', { command: { type: 'get_settings' } })
+              return {
+                target: 'local',
+                endpoint: null,
+                session: { target: 'local', endpoint: null, generation: 1, settings },
+              }
+            }
             if (name === 'plugin:event|listen' && payload.event && payload.handler != null) {
               listeners.set(payload.handler, payload.event)
               return payload.handler

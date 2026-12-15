@@ -50,6 +50,10 @@ To build the image locally:
 docker build -t moviepilot .
 ```
 
+## Desktop connection
+
+Choose **Local** or **Remote** when MoviePilot Desktop opens. Local connects to the daemon on this computer. Remote uses the server URL and its API and MCP access token. Use **Switch server** at the bottom of the sidebar to change servers.
+
 ## Command line
 
 `mpc` uses the same profile and daemon as the desktop.
@@ -62,11 +66,11 @@ mpc call dashboard
 mpc daemon status
 ```
 
-`mpc daemon start` starts the daemon or attaches to the one already running. `mpc daemon status` only reports status. Pass `--profile` to use a directory other than the default application-data profile. Pass `--server` and a token to talk to a MoviePilot remote API instead of the local daemon.
+`mpc daemon start` starts the daemon or attaches to the one already running. `mpc daemon status` only reports status. Pass `--profile` to use a directory other than the default application-data profile.
 
 `pnpm cli:build` writes `mpc` and `mpd` to `target/release/`. `mpd` is the daemon. `mpd mcp` exposes selected operations to a local MCP client. A saved remote API and MCP listener starts with the daemon and stays off until you enable it.
 
-`mpc service install` registers an optional boot service for a machine profile. Normal use does not install one.
+`mpd service install` registers an optional boot service for a machine profile. Normal use does not install one.
 
 ## Build
 

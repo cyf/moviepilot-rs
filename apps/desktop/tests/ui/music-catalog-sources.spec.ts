@@ -93,6 +93,15 @@ async function boot(page: Page, language: 'en' | 'zh-Hans') {
           command: string,
           payload: { event?: string; handler: number; command: { type: string; args?: Record<string, unknown> } },
         ) => {
+          if (command === 'server_selection') {
+            const bridge = Reflect.get(window, '__TAURI_INTERNALS__')
+            const settings = await bridge.invoke('execute', { command: { type: 'get_settings' } })
+            return {
+              target: 'local',
+              endpoint: null,
+              session: { target: 'local', endpoint: null, generation: 1, settings },
+            }
+          }
           if (command === 'plugin:event|listen') {
             if (payload.event === 'engine-event') handlers.add(payload.handler)
             return payload.handler

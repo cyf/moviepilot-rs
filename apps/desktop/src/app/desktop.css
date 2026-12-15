@@ -16,7 +16,12 @@
   border-radius: var(--borderRadiusXLarge);
 }
 
-.startup-card h1 { margin: 0 0 16px; font-size: 23px; }
+.startup-card h1 { margin: 0 0 4px; font-size: 23px; }
+.startup-card h2 { margin-bottom: 14px; color: var(--colorNeutralForeground2); }
+.server-dialog { max-width: min(460px, calc(100% - 32px)); }
+.server-selection { display: grid; grid-column: 1 / -1; gap: 16px; }
+.server-selection .startup-actions { justify-content: flex-end; margin-top: 4px; }
+.server-selection .fui-MessageBarBody { overflow-wrap: anywhere; }
 .startup-card .fui-Spinner { justify-content: flex-start; }
 .startup-card .fui-MessageBarBody { overflow-wrap: anywhere; }
 .startup-card .fui-MessageBarTitle { display: block; }

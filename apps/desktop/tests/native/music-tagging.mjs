@@ -19,7 +19,14 @@ function flacPayload(bytes) {
 export async function smokeMusicTagging(page, waitForNative, organization, cover, language) {
   const english = language === 'en'
   const execute = (command) =>
-    page.evaluate((command) => window.__TAURI_INTERNALS__.invoke('execute', { command }), command)
+    page.evaluate(
+      async (command) =>
+        window.__TAURI_INTERNALS__.invoke('execute', {
+          generation: (await window.__TAURI_INTERNALS__.invoke('server_selection')).session.generation,
+          command,
+        }),
+      command,
+    )
   const entry = organization.entries.find((entry) => entry.kind === 'audio')
   assert(entry)
   const original = await readFile(entry.source)

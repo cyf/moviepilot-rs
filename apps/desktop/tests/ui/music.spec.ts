@@ -32,7 +32,7 @@ declare global {
       hold: Record<string, boolean>
       pending: Record<string, () => void>
       settled: string[]
-      engineEvent: ((event: { payload: { topic: string } }) => void) | null
+      engineEvent: ((event: { payload: { generation: 1; topic: string } }) => void) | null
     }
   }
 }
@@ -54,7 +54,7 @@ async function installMusicFixture(page: Page, language: 'en' | 'zh-Hans') {
       hold: {} as Record<string, boolean>,
       pending: {} as Record<string, () => void>,
       settled: [] as string[],
-      engineEvent: null as ((event: { payload: { topic: string } }) => void) | null,
+      engineEvent: null as ((event: { payload: { generation: 1; topic: string } }) => void) | null,
     }
     window.musicFixture = fixture
     const artist = (id = 'artist-1', name = '陈绮贞 Cheer Chen') => ({
@@ -151,11 +151,20 @@ async function installMusicFixture(page: Page, language: 'en' | 'zh-Hans') {
     }
     Object.defineProperty(window, '__TAURI_INTERNALS__', {
       value: {
-        transformCallback: (callback: (event: { payload: { topic: string } }) => void) => {
+        transformCallback: (callback: (event: { payload: { generation: 1; topic: string } }) => void) => {
           fixture.engineEvent = callback
           return 1
         },
         invoke: async (command: string, payload: { command: FixtureCall }) => {
+          if (command === 'server_selection') {
+            const bridge = Reflect.get(window, '__TAURI_INTERNALS__')
+            const settings = await bridge.invoke('execute', { command: { type: 'get_settings' } })
+            return {
+              target: 'local',
+              endpoint: null,
+              session: { target: 'local', endpoint: null, generation: 1, settings },
+            }
+          }
           if (command === 'plugin:event|listen') return 1
           if (command === 'plugin:event|unlisten') return
           const request = JSON.parse(JSON.stringify(payload.command)) as FixtureCall
@@ -195,7 +204,7 @@ async function installMusicFixture(page: Page, language: 'en' | 'zh-Hans') {
               if (args.page === 2) {
                 // Real desktop job events must not reset metadata pagination
                 // while a newer page is still loading.
-                fixture.engineEvent?.({ payload: { topic: 'jobs' } })
+                fixture.engineEvent?.({ payload: { generation: 1, topic: 'jobs' } })
                 await new Promise((resolve) => setTimeout(resolve, 400))
               }
               const pageAlbum = album(args.page === 1 ? 'album-1' : 'album-2', args.page === 1 ? '华丽的冒险' : '太阳')

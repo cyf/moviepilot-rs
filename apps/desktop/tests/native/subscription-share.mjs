@@ -3,7 +3,14 @@ import { navigate } from './navigate.mjs'
 
 export async function smokeSubscriptionShare(page, waitForNative) {
   const execute = (command) =>
-    page.evaluate((command) => window.__TAURI_INTERNALS__.invoke('execute', { command }), command)
+    page.evaluate(
+      async (command) =>
+        window.__TAURI_INTERNALS__.invoke('execute', {
+          generation: (await window.__TAURI_INTERNALS__.invoke('server_selection')).session.generation,
+          command,
+        }),
+      command,
+    )
   const originalSettings = await execute({ type: 'get_settings' })
   const originalSecrets = await execute({ type: 'secret_status' })
   const sourceId = 'tv:900042:1',

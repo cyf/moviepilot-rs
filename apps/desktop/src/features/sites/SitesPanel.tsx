@@ -1,9 +1,8 @@
 import { Button } from '@fluentui/react-components'
 import { AddRegular } from '@fluentui/react-icons'
-import { invoke } from '@tauri-apps/api/core'
 import { createElement, Fragment, createElement as h } from 'react'
 import { connections, loadConnections } from '@/features/downloads/connections'
-import { api, desktop, errorMessage } from '@/shared/api/client'
+import { api, desktop, errorMessage, invokeServer } from '@/shared/api/client'
 import type { Site, SiteConfig, SiteSearchBudgetStatus } from '@/shared/api/generated'
 import { component, derived, desktopStrings, elementRef, state as observableState } from '@/shared/controller'
 import { localizedError } from '@/shared/i18n'
@@ -178,13 +177,13 @@ const SitesPanel = component<
   }
   async function openLogin(site: Site) {
     await task(site.config.id, async () => {
-      await invoke('open_site_login', { id: site.config.id, revision: site.revision })
+      await invokeServer('open_site_login', { id: site.config.id, revision: site.revision })
       signingIn.value = site.config.id
     })
   }
   async function saveLogin(site: Site) {
     await task(site.config.id, async () => {
-      await invoke('save_site_login', { id: site.config.id, revision: site.revision })
+      await invokeServer('save_site_login', { id: site.config.id, revision: site.revision })
       signingIn.value = ''
       notice.value = true
       props.onRefresh?.()

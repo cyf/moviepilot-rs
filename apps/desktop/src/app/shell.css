@@ -68,6 +68,16 @@
   font-size: 13px;
 }
 .fluent-sidebar .profile > svg { margin-inline-start: 0; }
+.fluent-sidebar .server-switch { text-align: start; }
+.fluent-sidebar .server-switch-label { min-width: 0; }
+.fluent-sidebar .server-switch small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--muted);
+  font-size: 12px;
+}
 
 .page-heading h1, .section-heading h2 { text-wrap: balance; }
 .page-heading h1 { font-size: clamp(24px, 2.4vw, 32px); line-height: 1.2; letter-spacing: normal; }

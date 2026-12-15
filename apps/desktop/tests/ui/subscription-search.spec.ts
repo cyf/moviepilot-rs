@@ -200,7 +200,8 @@ function initializeSearchFixture({ language }: { language: 'en' | 'zh-Hans' }) {
     cancelled: [] as string[],
     fail: false,
     deferred: false,
-    emitJobs: () => callbacks.get(listener)?.({ event: 'engine-event', id: 1, payload: { topic: 'jobs' } }),
+    emitJobs: () =>
+      callbacks.get(listener)?.({ event: 'engine-event', id: 1, payload: { generation: 1, topic: 'jobs' } }),
   }
   Object.assign(window, { searchFixture: state })
   Object.defineProperty(window, '__TAURI_INTERNALS__', {
@@ -210,6 +211,15 @@ function initializeSearchFixture({ language }: { language: 'en' | 'zh-Hans' }) {
         return nextCallback
       },
       invoke: async (command: string, payload: CommandPayload & { handler: number; event: string }) => {
+        if (command === 'server_selection') {
+          const bridge = Reflect.get(window, '__TAURI_INTERNALS__')
+          const settings = await bridge.invoke('execute', { command: { type: 'get_settings' } })
+          return {
+            target: 'local',
+            endpoint: null,
+            session: { target: 'local', endpoint: null, generation: 1, settings },
+          }
+        }
         if (command === 'plugin:event|listen') {
           if (payload.event === 'engine-event') listener = payload.handler
           return 1

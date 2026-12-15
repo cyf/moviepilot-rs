@@ -11,9 +11,9 @@ import {
   MessageBarBody,
   Spinner,
 } from '@fluentui/react-components'
-import { ArrowSyncRegular, LinkDismissRegular, LinkRegular } from '@fluentui/react-icons'
+import { ArrowSyncRegular } from '@fluentui/react-icons'
 import type { ReactNode } from 'react'
-import type { McpConfig, McpState, RemoteConnectionStatus, ServiceTool, ServiceToolCall } from '@/shared/api/generated'
+import type { McpConfig, McpState, ServiceTool, ServiceToolCall } from '@/shared/api/generated'
 import './connections.css'
 
 export type Translate = (key: string, params?: Record<string, number | string>) => string
@@ -53,103 +53,6 @@ export function ConnectionError({ children }: { children: ReactNode }) {
     <MessageBar intent="error" role="alert">
       <MessageBarBody>{children}</MessageBarBody>
     </MessageBar>
-  )
-}
-
-export function RemoteConnection({
-  open,
-  toggle,
-  desktop,
-  status,
-  stateLabel,
-  stateError,
-  endpoint,
-  token,
-  busy,
-  error,
-  changeEndpoint,
-  changeToken,
-  connect,
-  disconnect,
-  t,
-}: {
-  open: boolean
-  toggle: (open: boolean) => void
-  desktop: boolean
-  status: RemoteConnectionStatus | null
-  stateLabel: string
-  stateError: string
-  endpoint: string
-  token: string
-  busy: string
-  error: string
-  changeEndpoint: (endpoint: string) => void
-  changeToken: (token: string) => void
-  connect: () => void
-  disconnect: () => void
-  t: Translate
-}) {
-  return (
-    <ConnectionSection label={t('remoteConnectionTitle')} open={open} toggle={toggle}>
-      {!desktop && <p>{t('remoteConnectionUnavailable')}</p>}
-      {busy === 'load' && <Spinner size="tiny" label={t('loading')} />}
-      {status && (
-        <div className="connection-state">
-          <strong role="status">{stateLabel}</strong>
-          {status.endpoint && <code>{status.endpoint}</code>}
-          {status.server_version && <small>{t('remoteConnectionVersion', { version: status.server_version })}</small>}
-          {stateError && <ConnectionError>{stateError}</ConnectionError>}
-        </div>
-      )}
-      {desktop && (
-        <form
-          className="connection-form"
-          onSubmit={(event) => {
-            event.preventDefault()
-            connect()
-          }}
-        >
-          <Field label={t('remoteConnectionEndpoint')} hint={t('remoteConnectionEndpointHint')}>
-            <Input
-              value={endpoint}
-              type="url"
-              inputMode="url"
-              autoComplete="off"
-              spellCheck={false}
-              placeholder="http://192.0.2.10:33261/api"
-              required
-              onChange={(_, { value }) => changeEndpoint(value)}
-            />
-          </Field>
-          <Field label={t('remoteConnectionToken')}>
-            <Input
-              value={token}
-              type="password"
-              autoComplete="off"
-              spellCheck={false}
-              required
-              onChange={(_, { value }) => changeToken(value)}
-            />
-          </Field>
-          <div className="connection-actions">
-            <Button
-              appearance="primary"
-              type="submit"
-              icon={<LinkRegular />}
-              disabled={!!busy || !endpoint.trim() || !token.trim()}
-            >
-              {t('remoteConnectionConnect')}
-            </Button>
-            {status?.configured && (
-              <Button icon={<LinkDismissRegular />} disabled={!!busy} onClick={disconnect}>
-                {t('remoteConnectionDisconnect')}
-              </Button>
-            )}
-          </div>
-        </form>
-      )}
-      {error && <ConnectionError>{error}</ConnectionError>}
-    </ConnectionSection>
   )
 }
 

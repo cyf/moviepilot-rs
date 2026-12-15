@@ -50,6 +50,10 @@ API 和 MCP 监听默认关闭。通过 `mpc describe rotate_mcp_token` 和 `mpc
 docker build -t moviepilot .
 ```
 
+## 桌面连接
+
+启动 MoviePilot 桌面客户端时，可以选择 **本地** 或 **远程**。本地连接此电脑上的后台服务。远程连接需要服务器 URL 和 API 与 MCP 访问令牌。可以在侧栏底部使用 **切换服务端** 更换连接。
+
 ## 命令行
 
 `mpc` 与桌面应用使用同一个配置目录和后台服务。
@@ -62,11 +66,11 @@ mpc call dashboard
 mpc daemon status
 ```
 
-`mpc daemon start` 会启动后台服务，或连上已经在运行的服务。`mpc daemon status` 只报告状态。使用 `--profile` 指定默认应用数据目录以外的配置目录。使用 `--server` 和令牌连接 MoviePilot 远程 API，而不是本机后台服务。
+`mpc daemon start` 会启动后台服务，或连上已经在运行的服务。`mpc daemon status` 只报告状态。使用 `--profile` 指定默认应用数据目录以外的配置目录。
 
 `pnpm cli:build` 把 `mpc` 和 `mpd` 写到 `target/release/`。`mpd` 是后台服务。`mpd mcp` 把选定的操作提供给本机 MCP 客户端。已保存的远程 API 和 MCP 监听在后台服务启动时一并启动，未启用前保持关闭。
 
-`mpc service install` 可以为机器配置目录注册可选的开机服务。日常使用不会安装它。
+`mpd service install` 可以为机器配置目录注册可选的开机服务。日常使用不会安装它。
 
 ## 构建
 

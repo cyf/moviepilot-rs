@@ -1,6 +1,6 @@
 import { listen, type UnlistenFn } from '@tauri-apps/api/event'
 import { createElement } from 'react'
-import { api, desktop, errorMessage } from '@/shared/api/client'
+import { api, currentServerGeneration, desktop, errorMessage } from '@/shared/api/client'
 import type {
   EngineEvent,
   MusicRecordingSubscription,
@@ -291,7 +291,8 @@ const RecordingSubscriptions = component<{ active: boolean; revision: number }>(
   })
   scope.mount(async () => {
     if (!desktop) return
-    const stop = await listen<EngineEvent>('engine-event', ({ payload }) => {
+    const stop = await listen<EngineEvent & { generation: number }>('engine-event', ({ payload }) => {
+      if (payload.generation !== currentServerGeneration()) return
       if (!['music_recording_subscriptions', 'downloads', 'jobs'].includes(payload.topic)) return
       refreshRequested = true
       if (eventTimer) clearTimeout(eventTimer)

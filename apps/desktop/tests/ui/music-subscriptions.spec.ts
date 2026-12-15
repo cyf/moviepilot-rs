@@ -355,6 +355,15 @@ async function install(page: Page, language: 'en' | 'zh-Hans', seeded = false) {
         value: {
           transformCallback: () => 1,
           invoke: async (name: string, payload: { command?: Call }) => {
+            if (name === 'server_selection') {
+              const bridge = Reflect.get(window, '__TAURI_INTERNALS__')
+              const settings = await bridge.invoke('execute', { command: { type: 'get_settings' } })
+              return {
+                target: 'local',
+                endpoint: null,
+                session: { target: 'local', endpoint: null, generation: 1, settings },
+              }
+            }
             if (name !== 'execute' || !payload.command) return null
             const command = payload.command
             fixture.calls.push(JSON.parse(JSON.stringify(command)))

@@ -44,7 +44,6 @@ import ServerLibraryPanel from '@/features/library/ServerLibraryPanel'
 import { loadMediaServers, mediaServers } from '@/features/library/server-connections'
 import McpClientsSettings from '@/features/mcp/McpClientsSettings'
 import McpSettings from '@/features/mcp/McpSettings'
-import RemoteConnectionSettings from '@/features/mcp/RemoteConnectionSettings'
 import MusicPanel from '@/features/music/MusicPanel'
 import MusicProcessingPanel from '@/features/music/MusicProcessingPanel'
 import MusicProcessingSettings from '@/features/music/MusicProcessingSettings'
@@ -63,7 +62,7 @@ import StoragePanel from '@/features/storage/StoragePanel'
 import SubscriptionEditorPanel from '@/features/subscriptions/SubscriptionEditorPanel'
 import SubscriptionsPanel from '@/features/subscriptions/SubscriptionsPanel'
 import WorkflowsPanel from '@/features/workflows/WorkflowsPanel'
-import { api, desktop, errorMessage } from '@/shared/api/client'
+import { api, currentServerGeneration, desktop, errorMessage } from '@/shared/api/client'
 import type {
   Dashboard,
   Download,
@@ -115,7 +114,11 @@ import {
   state as observableState,
 } from '@/shared/controller'
 
-const App = component<{ initialSettings?: Settings }>((scope, props) => {
+const App = component<{
+  initialSettings?: Settings
+  server?: import('./Desktop').ServerSession
+  switchServer?: () => void
+}>((scope, props) => {
   const page = observableState<Page>('overview')
   const contentShell = elementRef<HTMLDivElement | null>(null)
   const pageHeading = elementRef<HTMLDivElement | null>(null)
@@ -592,14 +595,6 @@ const App = component<{ initialSettings?: Settings }>((scope, props) => {
   function showNotificationView(view: 'notifications' | 'telegram') {
     if (view === 'telegram') messagingOpened.value = true
     notificationView.value = view
-  }
-  async function remoteConnectionChanged() {
-    await task('remote-connection', async () => {
-      invalidateConnectionTests()
-      await refreshSettings()
-      await Promise.all([loadConnections(), loadMediaServers()])
-      await refreshPage()
-    })
   }
   async function profileImported() {
     await task('profile-import', async () => {
@@ -1574,7 +1569,8 @@ const App = component<{ initialSettings?: Settings }>((scope, props) => {
         await loadMediaServers()
         await refreshPage()
       })
-    unlisten = await listen<EngineEvent>('engine-event', (event) => {
+    unlisten = await listen<EngineEvent & { generation: number }>('engine-event', (event) => {
+      if (event.payload.generation !== currentServerGeneration()) return
       if (event.payload.topic.startsWith('resource_search:')) {
         if (resourceSearchId && event.payload.topic === `resource_search:${resourceSearchId}`) {
           const preview: Pick<ResourceSearchResult, 'releases' | 'tags'> | Release[] = JSON.parse(event.payload.message)
@@ -1784,6 +1780,8 @@ const App = component<{ initialSettings?: Settings }>((scope, props) => {
                 sidebar: setSidebarRef,
                 navigate: go,
                 close: closeNavigation,
+                server: props.server,
+                switchServer: props.switchServer,
               })}
             </div>
             <div ref={contentShell.attach} className={'main-shell'} data-screen-app={''}>
@@ -3429,7 +3427,6 @@ const App = component<{ initialSettings?: Settings }>((scope, props) => {
                       <>
                         <MediaServerConnectionsPanel />
                         <MediaServerCallbacksPanel />
-                        <RemoteConnectionSettings onChanged={remoteConnectionChanged} />
                         <ModelSettings />
                         <McpClientsSettings />
                         <McpSettings />

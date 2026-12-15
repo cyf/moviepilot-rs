@@ -10,11 +10,21 @@ import { navigate } from './navigate.mjs'
 // Metadata stays on loopback; artwork and OS-vault writes are excluded.
 export async function smokeMusicRecognition(page, waitForNative) {
   const execute = (command) =>
-    page.evaluate((command) => window.__TAURI_INTERNALS__.invoke('execute', { command }), command)
+    page.evaluate(
+      async (command) =>
+        window.__TAURI_INTERNALS__.invoke('execute', {
+          generation: (await window.__TAURI_INTERNALS__.invoke('server_selection')).session.generation,
+          command,
+        }),
+      command,
+    )
   const reject = async (command, expected = 'music_recognition_changed') => {
     const code = await page.evaluate(async (command) => {
       try {
-        await window.__TAURI_INTERNALS__.invoke('execute', { command })
+        await window.__TAURI_INTERNALS__.invoke('execute', {
+          generation: (await window.__TAURI_INTERNALS__.invoke('server_selection')).session.generation,
+          command,
+        })
         return null
       } catch (error) {
         return error.code

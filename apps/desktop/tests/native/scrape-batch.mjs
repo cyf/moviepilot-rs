@@ -8,7 +8,14 @@ import { navigate } from './navigate.mjs'
 // Native tests share the OS vault, so metadata HTTP/vault acceptance stays in isolated Rust tests.
 export async function smokeScrapeBatches(page, root) {
   const execute = (command) =>
-    page.evaluate((command) => window.__TAURI_INTERNALS__.invoke('execute', { command }), command)
+    page.evaluate(
+      async (command) =>
+        window.__TAURI_INTERNALS__.invoke('execute', {
+          generation: (await window.__TAURI_INTERNALS__.invoke('server_selection')).session.generation,
+          command,
+        }),
+      command,
+    )
   const settings = await execute({ type: 'get_settings' })
   const library = join(root, 'BatchMedia')
   await mkdir(library)

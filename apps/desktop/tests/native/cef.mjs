@@ -24,3 +24,11 @@ export async function connectToCef(port, checkProcess) {
   }
   throw new Error('CEF did not expose the desktop page within 30 seconds', { cause: lastError })
 }
+
+export async function selectLocalServer(page) {
+  const chooser = page.locator('.startup')
+  await chooser.getByRole('radio', { name: /^(Local|本地)$/ }).check()
+  await chooser
+    .getByRole('button', { name: /^(Connect to server|连接到服务端|连接服务器|连接到服务器|连接服务端)$/ })
+    .click()
+}

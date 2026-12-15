@@ -5,7 +5,7 @@ import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { isAbsolute, join } from 'node:path'
 import { workspaceRoot } from '../../../../tools/workspace/paths.mjs'
-import { connectToCef } from './cef.mjs'
+import { connectToCef, selectLocalServer } from './cef.mjs'
 import { stopDaemon, terminateGui } from './interfaces.mjs'
 
 // Focused native drivers share the full harness's isolated GUI/daemon lifecycle.
@@ -60,6 +60,7 @@ export async function runNativeSmoke(check, { prefix, prepare }) {
     const { page } = connection
     const errors = []
     page.on('pageerror', (error) => errors.push(error.message))
+    await selectLocalServer(page)
     await page.locator('.app-shell').waitFor()
     await check(page, waitForNative, profile, async () => {
       guiStopped = true

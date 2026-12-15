@@ -157,7 +157,11 @@ async function install(page: Page, language: 'en' | 'zh-Hans', theme = language 
       collision: false,
       emit: () => {
         for (const id of listeners)
-          callbacks.get(id)?.({ event: 'engine-event', id: 1, payload: { topic: 'intake', message: 'Intake changed' } })
+          callbacks.get(id)?.({
+            event: 'engine-event',
+            id: 1,
+            payload: { generation: 1, topic: 'intake', message: 'Intake changed' },
+          })
       },
     }
     window.intakeFixture = fixture
@@ -200,6 +204,15 @@ async function install(page: Page, language: 'en' | 'zh-Hans', theme = language 
           return callbackId
         },
         invoke: async (command: string, payload?: { command: Call; handler?: number }) => {
+          if (command === 'server_selection') {
+            const bridge = Reflect.get(window, '__TAURI_INTERNALS__')
+            const settings = await bridge.invoke('execute', { command: { type: 'get_settings' } })
+            return {
+              target: 'local',
+              endpoint: null,
+              session: { target: 'local', endpoint: null, generation: 1, settings },
+            }
+          }
           if (!payload) throw new Error('Expected an invocation payload')
           if (command === 'plugin:event|listen') {
             if (payload.handler === undefined) throw new Error('Expected an event handler')

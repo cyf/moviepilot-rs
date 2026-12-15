@@ -8,7 +8,14 @@ import { navigate } from './navigate.mjs'
 // use isolated Rust vaults; this native process shares the user's real credential store.
 export async function smokeLibraryMatching(page, root) {
   const execute = (command) =>
-    page.evaluate((command) => window.__TAURI_INTERNALS__.invoke('execute', { command }), command)
+    page.evaluate(
+      async (command) =>
+        window.__TAURI_INTERNALS__.invoke('execute', {
+          generation: (await window.__TAURI_INTERNALS__.invoke('server_selection')).session.generation,
+          command,
+        }),
+      command,
+    )
   const previousSettings = await execute({ type: 'get_settings' })
   const library = join(root, 'OnlineMatchingMedia')
   await mkdir(library)
@@ -88,7 +95,10 @@ export async function smokeLibraryMatching(page, root) {
     const rejected = await page.evaluate(
       async (args) => {
         try {
-          await window.__TAURI_INTERNALS__.invoke('execute', { command: { type: 'execute_library_matches', args } })
+          await window.__TAURI_INTERNALS__.invoke('execute', {
+            generation: (await window.__TAURI_INTERNALS__.invoke('server_selection')).session.generation,
+            command: { type: 'execute_library_matches', args },
+          })
           return null
         } catch (error) {
           return error

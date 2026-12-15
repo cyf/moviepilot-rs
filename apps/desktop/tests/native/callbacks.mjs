@@ -96,7 +96,14 @@ async function verifyCallbackInterfaces(profile, status, receipts, daemon) {
 // Never create, rotate, paste or clear tokens in the shared OS credential vault.
 export async function smokeCallbacks(page, waitForNative, profile) {
   const execute = (command) =>
-    page.evaluate((command) => window.__TAURI_INTERNALS__.invoke('execute', { command }), command)
+    page.evaluate(
+      async (command) =>
+        window.__TAURI_INTERNALS__.invoke('execute', {
+          generation: (await window.__TAURI_INTERNALS__.invoke('server_selection')).session.generation,
+          command,
+        }),
+      command,
+    )
   const previousSettings = await execute({ type: 'get_settings' })
   const previous = await execute({ type: 'media_server_callbacks' })
   assert.equal(previous.config.enabled, false)

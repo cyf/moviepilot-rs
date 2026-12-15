@@ -38,16 +38,16 @@ function Recovery({ t }: { t: BackupTranslate }) {
             <p>{t('backupRecoveryQuit')}</p>
             <p>{t('backupRecoveryProfile')}</p>
             <pre>
-              {'mpc --profile <profile> recovery list\nmpc --profile <profile> recovery preview <snapshot-name>'}
+              {'mpd --profile <profile> recovery list\nmpd --profile <profile> recovery preview <snapshot-name>'}
             </pre>
             <p>{t('backupRecoveryReview')}</p>
             <pre>
-              <code>{'mpc --profile <profile> recovery restore <review-id> --confirm-offline'}</code>
+              <code>{'mpd --profile <profile> recovery restore <review-id> --confirm-offline'}</code>
             </pre>
             <p>{t('backupRecoveryInterrupted')}</p>
             <pre>
               {
-                'mpc --profile <profile> recovery status\nmpc --profile <profile> recovery recover --finish --confirm-offline\nmpc --profile <profile> recovery recover --rollback --confirm-offline'
+                'mpd --profile <profile> recovery status\nmpd --profile <profile> recovery recover --finish --confirm-offline\nmpd --profile <profile> recovery recover --rollback --confirm-offline'
               }
             </pre>
           </div>

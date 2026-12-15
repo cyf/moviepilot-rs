@@ -86,28 +86,32 @@ fn cli_and_daemon_accept_only_their_own_commands() {
         &["daemon", "run"],
         &["daemon", "service"],
         &["mcp"],
+        &["service", "status"],
+        &["recovery", "status"],
+        &["--server", "http://127.0.0.1:33261", "operations"],
+        &["--token", "test", "operations"],
     ] {
         assert!(!output(args).status.success(), "{args:?}");
     }
-    for command in ["recovery", "call", "daemon"] {
+    for command in ["call", "daemon"] {
         assert!(!daemon().arg(command).captured_output().status.success());
     }
 }
 
 #[test]
-fn cli_recovery_requires_an_absolute_profile_and_confirmation() {
+fn daemon_recovery_requires_an_absolute_profile_and_confirmation() {
     for args in [
         &["recovery", "list"][..],
         &["--profile", "relative", "recovery", "list"],
     ] {
         assert_eq!(
-            envelope(output(args))["error"]["code"],
+            envelope(daemon().args(args).captured_output())["error"]["code"],
             "recovery_arguments"
         );
     }
     let profile = tempfile::tempdir().unwrap();
     for args in [&["restore", "id"][..], &["recover", "--rollback"]] {
-        let result = cli()
+        let result = daemon()
             .arg("--profile")
             .arg(profile.path())
             .arg("recovery")
@@ -119,11 +123,16 @@ fn cli_recovery_requires_an_absolute_profile_and_confirmation() {
 }
 
 #[test]
-fn cli_restores_a_snapshot_without_starting_the_daemon() {
+fn recovery_refuses_a_running_profile_and_restores_a_stopped_profile() {
     let host = Host::start();
     let command = |args: &[&str]| {
-        envelope(
+        let mut executable = if args.first() == Some(&"recovery") {
+            daemon()
+        } else {
             cli()
+        };
+        envelope(
+            executable
                 .arg("--profile")
                 .arg(host.root.path())
                 .args(args)
@@ -140,6 +149,10 @@ fn cli_restores_a_snapshot_without_starting_the_daemon() {
         assert!(std::time::Instant::now() < deadline, "{state}");
         std::thread::sleep(Duration::from_millis(50));
     };
+    assert_eq!(
+        command(&["recovery", "status"])["error"]["code"],
+        "restore_busy"
+    );
     assert_eq!(command(&["daemon", "stop"])["data"]["state"], "stopped");
     assert_eq!(
         command(&["recovery", "list"])["data"]["items"][0]["name"],
@@ -150,14 +163,6 @@ fn cli_restores_a_snapshot_without_starting_the_daemon() {
     let restore = command(&["recovery", "restore", review, "--confirm-offline"]);
     assert_eq!(restore["data"]["state"], "restored", "{restore}");
     assert_eq!(command(&["daemon", "status"])["data"]["state"], "stopped");
-}
-
-fn available_port() -> u16 {
-    std::net::TcpListener::bind((std::net::Ipv4Addr::LOCALHOST, 0))
-        .unwrap()
-        .local_addr()
-        .unwrap()
-        .port()
 }
 
 fn envelope(output: Output) -> Value {
@@ -347,88 +352,6 @@ fn media_server_availability_uses_the_shared_read_operation() {
         }),
     );
     assert_eq!(result["data"], json!([]));
-}
-
-#[test]
-fn remote_cli_uses_the_same_api_port_and_token_as_mcp() {
-    let host = Host::start();
-    let initial = host.call("mcp_state", json!({}))["data"].clone();
-    let rotated = host.call(
-        "rotate_mcp_token",
-        json!({"revision":initial["config"]["revision"]}),
-    );
-    let token = rotated["data"]["token"].as_str().unwrap().to_owned();
-    let mut config = rotated["data"]["state"]["config"].clone();
-    config["enabled"] = json!(true);
-    config["bind_address"] = json!("127.0.0.1");
-    config["port"] = json!(available_port());
-    let state = host.call("save_mcp_config", json!({"config":config}))["data"].clone();
-    assert_eq!(state["running"], true, "{state}");
-    let api = state["api_endpoint"].as_str().unwrap();
-    let mcp = state["endpoint"].as_str().unwrap();
-    let port = |value: &str| {
-        value
-            .rsplit(':')
-            .next()
-            .unwrap()
-            .split('/')
-            .next()
-            .unwrap()
-            .to_owned()
-    };
-    assert_eq!(port(api), port(mcp));
-
-    let status = envelope(
-        cli()
-            .env("MOVIEPILOT_SERVER_TOKEN", &token)
-            .args(["--server", api, "daemon", "status"])
-            .captured_output(),
-    );
-    assert_eq!(status["data"]["mode"], "remote");
-    assert_eq!(status["data"]["state"], "running");
-
-    let operations = envelope(
-        cli()
-            .env("MOVIEPILOT_SERVER_TOKEN", &token)
-            .args(["--server", api, "operations", "music-recording"])
-            .captured_output(),
-    );
-    assert!(operations["data"]["total"].as_u64().unwrap() > 0);
-    assert!(operations["data"]["operations"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .all(|operation| {
-            operation["name"]
-                .as_str()
-                .is_some_and(|name| name.contains("music_recording"))
-        }));
-    let described = envelope(
-        cli()
-            .env("MOVIEPILOT_SERVER_TOKEN", &token)
-            .args(["--server", api, "describe", "save-settings"])
-            .captured_output(),
-    );
-    assert_eq!(described["data"]["name"], "save_settings");
-    assert!(described["data"]["input_schema"]["properties"]
-        .get("settings")
-        .is_some());
-
-    let settings = envelope(
-        cli()
-            .env("MOVIEPILOT_SERVER_TOKEN", &token)
-            .args(["--server", api, "call", "get_settings"])
-            .captured_output(),
-    );
-    assert_eq!(settings["data"]["language"], "en");
-
-    let stop = envelope(
-        cli()
-            .env("MOVIEPILOT_SERVER_TOKEN", &token)
-            .args(["--server", api, "daemon", "stop"])
-            .captured_output(),
-    );
-    assert_eq!(stop["error"]["code"], "remote_managed");
 }
 
 #[test]
@@ -726,7 +649,7 @@ fn daemon_startup_failure_is_reported_before_dispatch_and_can_be_repaired() {
 fn service_status_reports_a_typed_state_without_touching_a_profile_or_changing_registration() {
     let root = tempfile::tempdir().unwrap();
     let status = envelope(
-        cli()
+        daemon()
             .arg("--profile")
             .arg(root.path())
             .args(["service", "status"])
@@ -750,10 +673,14 @@ fn service_status_reports_a_typed_state_without_touching_a_profile_or_changing_r
     assert!(["windows", "linux", "macos", "other"]
         .contains(&status["data"]["platform"].as_str().unwrap()));
     assert!(!root.path().join("moviepilot.db").exists());
-    let install_help = output(&["service", "install", "--help"]);
+    let install_help = daemon()
+        .args(["service", "install", "--help"])
+        .captured_output();
     assert!(install_help.status.success());
     assert!(String::from_utf8_lossy(&install_help.stdout).contains("--high-priority"));
-    let uninstall_help = output(&["service", "uninstall", "--help"]);
+    let uninstall_help = daemon()
+        .args(["service", "uninstall", "--help"])
+        .captured_output();
     assert!(uninstall_help.status.success());
 }
 

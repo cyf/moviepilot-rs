@@ -5,7 +5,14 @@ import { navigate } from './navigate.mjs'
 // only disabled, credential-free configuration; successful sync uses Rust vaults.
 export async function smokeCookieCloud(page) {
   const execute = (command) =>
-    page.evaluate((command) => window.__TAURI_INTERNALS__.invoke('execute', { command }), command)
+    page.evaluate(
+      async (command) =>
+        window.__TAURI_INTERNALS__.invoke('execute', {
+          generation: (await window.__TAURI_INTERNALS__.invoke('server_selection')).session.generation,
+          command,
+        }),
+      command,
+    )
   const originalSettings = await execute({ type: 'get_settings' })
   const original = await execute({ type: 'cookiecloud' })
   assert.equal(original.config.enabled, false)
@@ -44,7 +51,10 @@ export async function smokeCookieCloud(page) {
     await panel.screenshot({ path: 'test-results/native/cookiecloud-en-light.png', animations: 'disabled' })
     const failure = await page.evaluate(async () => {
       try {
-        await window.__TAURI_INTERNALS__.invoke('execute', { command: { type: 'start_cookiecloud_preview' } })
+        await window.__TAURI_INTERNALS__.invoke('execute', {
+          generation: (await window.__TAURI_INTERNALS__.invoke('server_selection')).session.generation,
+          command: { type: 'start_cookiecloud_preview' },
+        })
         return 'unexpected_success'
       } catch (error) {
         return error.code

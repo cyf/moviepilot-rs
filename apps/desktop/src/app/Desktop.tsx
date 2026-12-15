@@ -1,99 +1,256 @@
 import {
   Button,
+  Dialog,
+  DialogBody,
+  DialogSurface,
+  DialogTitle,
+  Field,
   FluentProvider,
+  Input,
   MessageBar,
   MessageBarBody,
-  MessageBarTitle,
+  Radio,
+  RadioGroup,
   Spinner,
 } from '@fluentui/react-components'
+import { invoke } from '@tauri-apps/api/core'
 import { getCurrentWindow } from '@tauri-apps/api/window'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { api, desktop, errorMessage } from '@/shared/api/client'
+import { type FormEvent, useEffect, useState } from 'react'
+import { desktop, errorMessage, setServerGeneration } from '@/shared/api/client'
 import type { Settings } from '@/shared/api/generated'
-import { type Appearance, applyAppearance, normalizeAppearance, rememberAppearance } from '@/shared/appearance'
+import {
+  type Appearance,
+  applyAppearance,
+  normalizeAppearance,
+  readAppearance,
+  rememberAppearance,
+} from '@/shared/appearance'
 import { setLanguage, translate } from '@/shared/i18n'
 import { moviePilotTheme, useDarkMode } from './theme'
 import { WorkspaceHost } from './WorkspaceHost'
 import './desktop.css'
 
-export function Desktop({ initialAppearance }: { initialAppearance: Appearance }) {
-  const [settings, setSettings] = useState<Settings>()
-  const [failure, setFailure] = useState('')
-  const [starting, setStarting] = useState(desktop)
-  const retry = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
-  const request = useRef(0)
-  const pending = useRef(false)
-  const dark = useDarkMode(initialAppearance.theme)
-  const theme = useMemo(() => moviePilotTheme(initialAppearance.hue, dark), [initialAppearance.hue, dark])
+export type ServerTarget = 'local' | 'remote'
+export interface ServerSession {
+  generation: number
+  target: ServerTarget
+  endpoint: string | null
+  settings: Settings
+}
+interface ServerSelection {
+  target: ServerTarget
+  endpoint: string | null
+  session: ServerSession | null
+}
 
-  const start = useCallback(async function start() {
-    if (pending.current) return
-    const id = ++request.current
-    pending.current = true
-    clearTimeout(retry.current)
-    setStarting(true)
+function applySession(session: ServerSession) {
+  setServerGeneration(session.generation)
+  const appearance = normalizeAppearance(session.settings)
+  rememberAppearance(appearance)
+  applyAppearance(appearance)
+  setLanguage(appearance.language)
+}
+
+export function Desktop({ initialAppearance }: { initialAppearance: Appearance }) {
+  const [selection, setSelection] = useState<ServerSelection>()
+  const [loading, setLoading] = useState(desktop)
+  const [failure, setFailure] = useState('')
+  const [switching, setSwitching] = useState(false)
+  const appearance = switching ? readAppearance() : initialAppearance
+  const dark = useDarkMode(appearance.theme)
+  const theme = moviePilotTheme(appearance.hue, dark)
+  const t: typeof translate = (key, params) => translate(key, params, appearance.language)
+
+  async function load() {
+    setLoading(true)
+    setFailure('')
     try {
-      const saved = await api({ type: 'get_settings' })
-      if (id !== request.current) return
-      const appearance = normalizeAppearance(saved)
-      rememberAppearance(appearance)
-      applyAppearance(appearance)
-      setLanguage(appearance.language)
-      setSettings(saved)
+      const saved = await invoke<ServerSelection>('server_selection')
+      if (saved.session) applySession(saved.session)
+      setSelection(saved)
     } catch (error) {
-      if (id !== request.current) return
       setFailure(errorMessage(error))
-      if (typeof error === 'object' && error && 'retryable' in error && error.retryable === true) {
-        retry.current = setTimeout(() => void start(), 1500)
-      }
     } finally {
-      if (id === request.current) {
-        pending.current = false
-        setStarting(false)
-      }
+      setLoading(false)
     }
-  }, [])
+  }
 
   useEffect(() => {
-    if (desktop) void start()
-    return () => {
-      request.current++
-      pending.current = false
-      clearTimeout(retry.current)
+    if (desktop) void load()
+  }, [])
+
+  function connected(session: ServerSession) {
+    if (selection?.session) {
+      // Discard the previous document, including drafts, modal state, cached data,
+      // pending handlers and module-level stores.
+      window.location.reload()
+      return
     }
-  }, [start])
+    applySession(session)
+    setSelection({ target: session.target, endpoint: session.endpoint ?? selection?.endpoint ?? null, session })
+  }
 
-  if (!desktop || settings) return <WorkspaceHost settings={settings} />
-
-  const t = (key: 'startupFailed' | 'startupRetry' | 'startupQuit' | 'startupConnecting') =>
-    translate(key, {}, initialAppearance.language)
+  if (!desktop) return <WorkspaceHost />
+  if (selection?.session) {
+    return (
+      <>
+        <WorkspaceHost
+          settings={selection.session.settings}
+          server={selection.session}
+          switchServer={() => setSwitching(true)}
+        />
+        {switching && (
+          <FluentProvider theme={theme}>
+            <ServerChooser selection={selection} t={t} connected={connected} cancel={() => setSwitching(false)} />
+          </FluentProvider>
+        )}
+      </>
+    )
+  }
   return (
     <FluentProvider theme={theme}>
       <main className="startup">
         <section className="startup-card" aria-labelledby="startup-title">
           <h1 id="startup-title">MoviePilot Desktop</h1>
-          {failure ? (
+          {selection ? (
+            <ServerChooser selection={selection} t={t} connected={connected} />
+          ) : loading ? (
+            <Spinner size="small" label={t('loading')} labelPosition="after" />
+          ) : (
             <>
               <MessageBar intent="error" role="alert">
-                <MessageBarBody>
-                  <MessageBarTitle>{t('startupFailed')}</MessageBarTitle>
-                  {failure}
-                </MessageBarBody>
+                <MessageBarBody>{failure}</MessageBarBody>
               </MessageBar>
               <div className="startup-actions">
-                <Button appearance="primary" disabled={starting} onClick={() => void start()}>
+                <Button appearance="primary" onClick={() => void load()}>
                   {t('startupRetry')}
                 </Button>
                 <Button onClick={() => void getCurrentWindow().close()}>{t('startupQuit')}</Button>
               </div>
             </>
-          ) : (
-            <div role="status">
-              <Spinner size="small" label={t('startupConnecting')} labelPosition="after" />
-            </div>
           )}
         </section>
       </main>
     </FluentProvider>
+  )
+}
+
+function ServerChooser({
+  selection,
+  t,
+  connected,
+  cancel,
+}: {
+  selection: ServerSelection
+  t: typeof translate
+  connected: (session: ServerSession) => void
+  cancel?: () => void
+}) {
+  const [target, setTarget] = useState(selection.session?.target ?? selection.target)
+  const [endpoint, setEndpoint] = useState(selection.endpoint ?? '')
+  const [token, setToken] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [failure, setFailure] = useState('')
+  const rememberedEndpoint = !!selection.endpoint && endpoint.trim() === selection.endpoint
+  const title = t(cancel ? 'switchServer' : 'chooseServer')
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (busy) return
+    setBusy(true)
+    setFailure('')
+    try {
+      const session = await invoke<ServerSession>('select_server', {
+        target,
+        endpoint: target === 'remote' ? endpoint.trim() : null,
+        token: target === 'remote' ? token.trim() || null : null,
+      })
+      connected(session)
+    } catch (error) {
+      setFailure(errorMessage(error))
+      setBusy(false)
+    }
+  }
+
+  const form = (
+    <form className="server-selection" onSubmit={(event) => void submit(event)}>
+      <RadioGroup
+        aria-label={title}
+        layout="horizontal"
+        value={target}
+        onChange={(_, { value }) => {
+          setTarget(value === 'remote' ? 'remote' : 'local')
+          setFailure('')
+        }}
+      >
+        <Radio value="local" label={t('serverLocal')} disabled={busy} />
+        <Radio value="remote" label={t('serverRemote')} disabled={busy} />
+      </RadioGroup>
+      {target === 'remote' && (
+        <>
+          <Field label={t('remoteConnectionEndpoint')} required>
+            <Input
+              type="url"
+              value={endpoint}
+              spellCheck={false}
+              disabled={busy}
+              onChange={(_, { value }) => setEndpoint(value)}
+            />
+          </Field>
+          <Field
+            label={t('remoteConnectionToken')}
+            required={!rememberedEndpoint}
+            hint={rememberedEndpoint ? t('savedServerToken') : undefined}
+          >
+            <Input
+              type="password"
+              value={token}
+              autoComplete="off"
+              disabled={busy}
+              onChange={(_, { value }) => setToken(value)}
+            />
+          </Field>
+        </>
+      )}
+      {failure && (
+        <MessageBar intent="error" role="alert">
+          <MessageBarBody>{failure}</MessageBarBody>
+        </MessageBar>
+      )}
+      <div className="startup-actions">
+        {cancel ? (
+          <Button type="button" disabled={busy} onClick={cancel}>
+            {t('cancel')}
+          </Button>
+        ) : (
+          <Button type="button" onClick={() => void getCurrentWindow().close()}>
+            {t('startupQuit')}
+          </Button>
+        )}
+        <Button appearance="primary" type="submit" disabled={busy} icon={busy ? <Spinner size="tiny" /> : undefined}>
+          {t(busy ? 'startupConnecting' : 'remoteConnectionConnect')}
+        </Button>
+      </div>
+    </form>
+  )
+  return cancel ? (
+    <Dialog
+      open
+      onOpenChange={(_, { open }) => {
+        if (!open && !busy) cancel()
+      }}
+    >
+      <DialogSurface className="server-dialog">
+        <DialogBody>
+          <DialogTitle>{title}</DialogTitle>
+          {form}
+        </DialogBody>
+      </DialogSurface>
+    </Dialog>
+  ) : (
+    <>
+      <h2>{title}</h2>
+      {form}
+    </>
   )
 }

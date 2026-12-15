@@ -144,7 +144,7 @@ pub fn run(profile: &Path) -> Result<()> {
     if started == 0 {
         return Err(AppError::new(
             "service_dispatch",
-            "The service control manager did not accept this process. Register the service with `mpc service install`, then start it with `sc start MoviePilot`.",
+            "The service control manager did not accept this process. Register the service with `mpd service install`, then start it with `sc start MoviePilot`.",
         ));
     }
     Ok(())

@@ -125,6 +125,15 @@ function initializeRtSettings(language: 'en' | 'zh-Hans') {
     value: {
       transformCallback: () => 1,
       invoke: async (command: string, payload: CommandPayload) => {
+        if (command === 'server_selection') {
+          const bridge = Reflect.get(window, '__TAURI_INTERNALS__')
+          const settings = await bridge.invoke('execute', { command: { type: 'get_settings' } })
+          return {
+            target: 'local',
+            endpoint: null,
+            session: { target: 'local', endpoint: null, generation: 1, settings },
+          }
+        }
         if (command.startsWith('plugin:')) return 1
         const { type, args } = payload.command
         f.calls.push(structuredClone(payload.command))

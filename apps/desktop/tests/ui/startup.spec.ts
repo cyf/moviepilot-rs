@@ -13,6 +13,15 @@ for (const language of ['en', 'zh-Hans'] as const) {
           value: {
             transformCallback: () => 1,
             invoke: async (operation: string, payload?: { command?: { type: string } }) => {
+              if (operation === 'server_selection') {
+                const bridge = Reflect.get(window, '__TAURI_INTERNALS__')
+                const settings = await bridge.invoke('execute', { command: { type: 'get_settings' } })
+                return {
+                  target: 'local',
+                  endpoint: null,
+                  session: { target: 'local', endpoint: null, generation: 1, settings },
+                }
+              }
               if (operation === 'plugin:event|listen') return 1
               switch (payload?.command?.type) {
                 case 'get_settings':
@@ -36,9 +45,7 @@ for (const language of ['en', 'zh-Hans'] as const) {
     )
 
     await page.goto('/')
-    await expect(page.getByRole('status')).toHaveText(
-      english ? 'Connecting to the background service…' : '正在连接后台服务…',
-    )
+    await expect(page.getByRole('progressbar')).toHaveAccessibleName(english ? 'Loading…' : '加载中…')
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme)
     await expect(page.locator('.app-shell')).toHaveCount(0)
     await page.screenshot({
@@ -47,7 +54,6 @@ for (const language of ['en', 'zh-Hans'] as const) {
     })
 
     await page.evaluate(() => window.dispatchEvent(new Event('fail-startup')))
-    await expect(page.getByRole('alert')).toContainText(english ? 'MoviePilot couldn’t start' : 'MoviePilot 无法启动')
     await expect(page.getByRole('alert')).toContainText('mpc daemon status')
     await expect(page.getByRole('button', { name: english ? 'Quit desktop' : '退出桌面客户端' })).toBeVisible()
     await page.screenshot({ path: `test-results/ui/startup-failed-${language}-${theme}.png`, animations: 'disabled' })

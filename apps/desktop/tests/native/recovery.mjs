@@ -5,15 +5,22 @@ import { copyFile, cp, mkdir, readFile, rename, writeFile } from 'node:fs/promis
 import { createServer } from 'node:net'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { connectToCef } from './cef.mjs'
+import { connectToCef, selectLocalServer } from './cef.mjs'
 import { runNativeSmoke } from './harness.mjs'
-import { cliExecutable, daemonStatus, runMpc, stopDaemon, terminateGui } from './interfaces.mjs'
+import { cliExecutable, daemonStatus, runMpd, stopDaemon, terminateGui } from './interfaces.mjs'
 
-// Recovery runs through the CLI. All mutations
+// Recovery runs through mpd. All mutations
 // below are restricted to this native smoke test's temporary profile tree.
 export async function smokeOfflineRecovery(page, root, executable, stopOriginal, waitForNative) {
   const execute = (command) =>
-    page.evaluate((command) => window.__TAURI_INTERNALS__.invoke('execute', { command }), command)
+    page.evaluate(
+      async (command) =>
+        window.__TAURI_INTERNALS__.invoke('execute', {
+          generation: (await window.__TAURI_INTERNALS__.invoke('server_selection')).session.generation,
+          command,
+        }),
+      command,
+    )
   const previousJob = (await execute({ type: 'database_backup_state' })).last_job?.id
   const job = await execute({ type: 'start_database_backup' })
   assert.notEqual(job.id, previousJob)
@@ -35,7 +42,7 @@ export async function smokeOfflineRecovery(page, root, executable, stopOriginal,
       .digest('hex')
   const sourceHash = await hash(snapshot)
   const run = async (args, code = 0, target = profile) => {
-    const result = await runMpc(target, ['recovery', ...args])
+    const result = await runMpd(target, ['recovery', ...args])
     assert.equal(result.code, code, `${args.join(' ')}: ${result.stderr} ${result.stdout}`)
     const response = JSON.parse(result.stdout.trim())
     assert.equal(response.ok, code === 0)
@@ -121,6 +128,7 @@ export async function smokeOfflineRecovery(page, root, executable, stopOriginal,
     })
     browser = connection.browser
     const { page: restoredPage } = connection
+    await selectLocalServer(restoredPage)
     const alert = restoredPage.locator('.startup').getByRole('alert')
     await alert.waitFor({ timeout: 10000 })
     assert.match(await alert.textContent(), /database recovery is incomplete|数据库恢复尚未完成/i)
@@ -146,27 +154,36 @@ export async function smokeOfflineRecovery(page, root, executable, stopOriginal,
     await assert.rejects(marker(), { code: 'ENOENT' })
     assert.equal(await readFile(media, 'utf8'), 'preserved recovery media')
     assert.equal(await hash(snapshot), sourceHash)
-    await restoredPage.getByRole('button', { name: /^(Try again|重试)$/ }).click()
+    await selectLocalServer(restoredPage)
     await restoredPage.locator('.app-shell').waitFor()
     const daemon = await daemonStatus(profile)
     assert.equal(daemon.state, 'running')
     assert.notEqual(daemon.pid, app.pid)
-    const state = await restoredPage.evaluate(() =>
-      window.__TAURI_INTERNALS__.invoke('execute', { command: { type: 'database_backup_state' } }),
+    const state = await restoredPage.evaluate(async () =>
+      window.__TAURI_INTERNALS__.invoke('execute', {
+        generation: (await window.__TAURI_INTERNALS__.invoke('server_selection')).session.generation,
+        command: { type: 'database_backup_state' },
+      }),
     )
     assert.equal(state.last_job.id, job.id)
     assert.equal(state.last_job.state, 'interrupted')
     assert.equal(
       (
-        await restoredPage.evaluate(() =>
-          window.__TAURI_INTERNALS__.invoke('execute', { command: { type: 'database_backups', args: { page: 1 } } }),
+        await restoredPage.evaluate(async () =>
+          window.__TAURI_INTERNALS__.invoke('execute', {
+            generation: (await window.__TAURI_INTERNALS__.invoke('server_selection')).session.generation,
+            command: { type: 'database_backups', args: { page: 1 } },
+          }),
         )
       ).total,
       1,
     )
     assert(
-      await restoredPage.evaluate(() =>
-        window.__TAURI_INTERNALS__.invoke('execute', { command: { type: 'get_settings' } }),
+      await restoredPage.evaluate(async () =>
+        window.__TAURI_INTERNALS__.invoke('execute', {
+          generation: (await window.__TAURI_INTERNALS__.invoke('server_selection')).session.generation,
+          command: { type: 'get_settings' },
+        }),
       ),
     )
     console.log(

@@ -47,6 +47,15 @@ async function bootWith(page: Page, settings: Record<string, unknown>) {
       value: {
         transformCallback: () => 1,
         invoke: async (command: string, payload: CommandPayload) => {
+          if (command === 'server_selection') {
+            const bridge = Reflect.get(window, '__TAURI_INTERNALS__')
+            const settings = await bridge.invoke('execute', { command: { type: 'get_settings' } })
+            return {
+              target: 'local',
+              endpoint: null,
+              session: { target: 'local', endpoint: null, generation: 1, settings },
+            }
+          }
           // Event registration is a plugin call and carries no CommandRequest body.
           if (command === 'plugin:event|listen') return 1
           if (command === 'plugin:event|unlisten') return

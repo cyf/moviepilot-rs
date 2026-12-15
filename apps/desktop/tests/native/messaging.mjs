@@ -71,7 +71,14 @@ async function verifyInterfaces(profile, expectedStatus, expectedHistory, daemon
 // Never save, generate, clear or fabricate a token in the shared OS vault.
 export async function smokeMessaging(page, waitForNative, profile) {
   const execute = (command) =>
-    page.evaluate((command) => window.__TAURI_INTERNALS__.invoke('execute', { command }), command)
+    page.evaluate(
+      async (command) =>
+        window.__TAURI_INTERNALS__.invoke('execute', {
+          generation: (await window.__TAURI_INTERNALS__.invoke('server_selection')).session.generation,
+          command,
+        }),
+      command,
+    )
   const previousSettings = await execute({ type: 'get_settings' })
   const previousDownloads = await execute({ type: 'download_history' })
   const previous = await execute({ type: 'telegram_status' })

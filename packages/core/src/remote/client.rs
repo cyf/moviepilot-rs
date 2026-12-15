@@ -16,15 +16,6 @@ pub struct RemoteStatus {
     pub instance: String,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize, TS)]
-pub struct RemoteConnectionStatus {
-    pub configured: bool,
-    pub connected: bool,
-    pub endpoint: Option<String>,
-    pub server_version: Option<String>,
-    pub error_code: Option<String>,
-}
-
 #[derive(Debug, Clone, Deserialize)]
 pub struct RemoteOperationCatalog {
     pub total: usize,

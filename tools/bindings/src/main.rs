@@ -27,7 +27,7 @@ use moviepilot_core::plugins::{
     PluginApiInvoke, PluginDashboardMeta, PluginSidebarEntry, PluginUiSnapshot, PluginUiUpdate,
     PluginUiView,
 };
-use moviepilot_core::remote::{RemoteConnectionStatus, RemoteStatus};
+use moviepilot_core::remote::RemoteStatus;
 use moviepilot_core::subscriptions::{activity::*, files::*, share::*};
 use moviepilot_core::subtitles::{LibrarySubtitleSource, SubtitleDownload, SubtitleResult};
 use moviepilot_core::{
@@ -383,7 +383,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         McpToken::decl(&config),
         McpTestResult::decl(&config),
         RemoteStatus::decl(&config),
-        RemoteConnectionStatus::decl(&config),
         ServiceTool::decl(&config),
         ServiceToolCall::decl(&config),
         ServiceToolCallState::decl(&config),

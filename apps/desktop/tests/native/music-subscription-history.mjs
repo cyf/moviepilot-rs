@@ -8,7 +8,12 @@ export async function smokeMusicSubscriptionHistory(page, waitForNative, { acqui
   const execute = async (command) => {
     const result = await page.evaluate(async (command) => {
       try {
-        return { value: await window.__TAURI_INTERNALS__.invoke('execute', { command }) }
+        return {
+          value: await window.__TAURI_INTERNALS__.invoke('execute', {
+            generation: (await window.__TAURI_INTERNALS__.invoke('server_selection')).session.generation,
+            command,
+          }),
+        }
       } catch (error) {
         return { error }
       }

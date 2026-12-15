@@ -92,7 +92,7 @@ function initialize(language: 'en' | 'zh-Hans') {
         callbacks.get(listener)?.({
           event: 'engine-event',
           id: listener,
-          payload: { topic, message: 'Fixture update' },
+          payload: { generation: 1, topic, message: 'Fixture update' },
         })
     },
   }
@@ -119,6 +119,15 @@ function initialize(language: 'en' | 'zh-Hans') {
         return callbackId
       },
       invoke: async (command: string, payload: CommandPayload & { event?: string; handler?: number }) => {
+        if (command === 'server_selection') {
+          const bridge = Reflect.get(window, '__TAURI_INTERNALS__')
+          const settings = await bridge.invoke('execute', { command: { type: 'get_settings' } })
+          return {
+            target: 'local',
+            endpoint: null,
+            session: { target: 'local', endpoint: null, generation: 1, settings },
+          }
+        }
         if (command === 'plugin:event|listen') {
           if (payload.event === 'engine-event' && payload.handler !== undefined) listeners.add(payload.handler)
           return payload.handler

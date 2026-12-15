@@ -83,10 +83,10 @@ jobs:
           $payload = Join-Path $env:RUNNER_TEMP 'moviepilot-nsis'
           & "$env:ProgramFiles\7-Zip\7z.exe" x $installer[0].FullName "-o$payload" -y
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          node apps/desktop/tests/native/startup.ts target/release $payload
+          node apps/desktop/tests/native/startup.ts --packaged target/release $payload
       - name: CEF smoke test of the macOS application bundle
         if: runner.os == 'macOS'
-        run: node apps/desktop/tests/native/startup.ts target/release/bundle/macos/MoviePilot.app/Contents/MacOS target/release/bundle/macos/MoviePilot.app/Contents/MacOS
+        run: node apps/desktop/tests/native/startup.ts --packaged target/release/bundle/macos/MoviePilot.app/Contents/MacOS target/release/bundle/macos/MoviePilot.app/Contents/MacOS
       - name: CEF smoke test of the Linux Debian package payload
         if: runner.os == 'Linux'
         run: |
@@ -96,7 +96,7 @@ jobs:
           test "${#packages[@]}" -eq 1
           payload="$RUNNER_TEMP/moviepilot-deb"
           dpkg-deb -x "${packages[0]}" "$payload"
-          dbus-run-session -- xvfb-run -a node apps/desktop/tests/native/startup.ts target/release "$payload/usr/bin"
+          dbus-run-session -- xvfb-run -a node apps/desktop/tests/native/startup.ts --packaged target/release "$payload/usr/bin"
       - uses: actions/upload-artifact@v4
         with:
           name: moviepilot-${{ matrix.os }}-unsigned

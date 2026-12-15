@@ -12,7 +12,7 @@ import { smokeAssistant } from './assistant.mjs'
 import { smokeDatabaseBackups } from './backups.mjs'
 import { smokeCallbacks } from './callbacks.mjs'
 import { smokeCatalogFilters } from './catalog-filters.mjs'
-import { connectToCef } from './cef.mjs'
+import { connectToCef, selectLocalServer } from './cef.mjs'
 import { smokeClassificationAnalysis } from './classification-analysis.mjs'
 import { smokeCookieCloud } from './cookiecloud.mjs'
 import { smokeDownloadRemoval } from './download-removal.mjs'
@@ -111,10 +111,15 @@ try {
   browser = connection.browser
   page = connection.page
   page.on('pageerror', (error) => console.error('Native renderer error:', error.message, error.stack ?? ''))
+  assert.equal((await daemonStatus(root)).state, 'stopped')
+  await selectLocalServer(page)
   await page.getByRole('heading', { name: 'Overview' }).waitFor()
   console.log('Native frontend origin:', new URL(page.url()).origin)
-  const dashboard = await page.evaluate(() =>
-    window.__TAURI_INTERNALS__.invoke('execute', { command: { type: 'dashboard' } }),
+  const dashboard = await page.evaluate(async () =>
+    window.__TAURI_INTERNALS__.invoke('execute', {
+      generation: (await window.__TAURI_INTERNALS__.invoke('server_selection')).session.generation,
+      command: { type: 'dashboard' },
+    }),
   )
   assert.equal(dashboard.library_items, 0)
   let daemon = await smokeInterfaces(page, root, app.pid)
@@ -193,8 +198,14 @@ try {
   await mcpPanel.getByText('API and MCP server is stopped', { exact: true }).waitFor()
   assert.equal(
     await mcpPanel.locator('.connection-tool-list').getByRole('checkbox').count(),
-    (await page.evaluate(() => window.__TAURI_INTERNALS__.invoke('execute', { command: { type: 'service_tools' } })))
-      .length,
+    (
+      await page.evaluate(async () =>
+        window.__TAURI_INTERNALS__.invoke('execute', {
+          generation: (await window.__TAURI_INTERNALS__.invoke('server_selection')).session.generation,
+          command: { type: 'service_tools' },
+        }),
+      )
+    ).length,
   )
   await mcpPanel.getByRole('checkbox', { name: 'Enable API and MCP server', exact: true }).check()
   await mcpPanel.getByRole('button', { name: 'Save MCP settings', exact: true }).click()
@@ -256,8 +267,11 @@ try {
   await namingPanel.screenshot({ path: 'test-results/native/naming-zh-Hans-dark.png', animations: 'disabled' })
   await page.getByRole('button', { name: '保存设置', exact: true }).click()
   await page.getByRole('status').filter({ hasText: '设置已保存。' }).waitFor()
-  const saved = await page.evaluate(() =>
-    window.__TAURI_INTERNALS__.invoke('execute', { command: { type: 'get_settings' } }),
+  const saved = await page.evaluate(async () =>
+    window.__TAURI_INTERNALS__.invoke('execute', {
+      generation: (await window.__TAURI_INTERNALS__.invoke('server_selection')).session.generation,
+      command: { type: 'get_settings' },
+    }),
   )
   assert.equal(saved.language, 'zh-Hans')
   assert.equal(saved.theme, 'dark')
@@ -319,7 +333,10 @@ try {
   ]) {
     const code = await page.evaluate(async (command) => {
       try {
-        await window.__TAURI_INTERNALS__.invoke('execute', { command })
+        await window.__TAURI_INTERNALS__.invoke('execute', {
+          generation: (await window.__TAURI_INTERNALS__.invoke('server_selection')).session.generation,
+          command,
+        })
         return 'unexpected_success'
       } catch (error) {
         return error.code
@@ -341,8 +358,11 @@ try {
       .inputValue(),
     'Native.Alias => Native.Show',
   )
-  const savedMcp = await page.evaluate(() =>
-    window.__TAURI_INTERNALS__.invoke('execute', { command: { type: 'mcp_state' } }),
+  const savedMcp = await page.evaluate(async () =>
+    window.__TAURI_INTERNALS__.invoke('execute', {
+      generation: (await window.__TAURI_INTERNALS__.invoke('server_selection')).session.generation,
+      command: { type: 'mcp_state' },
+    }),
   )
   assert.equal(savedMcp.config.enabled, false)
   assert.equal(savedMcp.config.bind_address, '127.0.0.1')
@@ -362,7 +382,11 @@ try {
   await localizedMcp.getByRole('button', { name: '远程 API 与 MCP', exact: true }).click()
   // Classification uses offline facts, real IPC and the temporary SQLite profile.
   const nativeClassification = await page.evaluate(async () => {
-    const execute = (command) => window.__TAURI_INTERNALS__.invoke('execute', { command })
+    const execute = async (command) =>
+      window.__TAURI_INTERNALS__.invoke('execute', {
+        generation: (await window.__TAURI_INTERNALS__.invoke('server_selection')).session.generation,
+        command,
+      })
     const library = await execute({ type: 'classification_library' })
     const policy = {
       ...library.state.policy,
@@ -486,6 +510,7 @@ try {
     () =>
       page.evaluate(async () => {
         const history = await window.__TAURI_INTERNALS__.invoke('execute', {
+          generation: (await window.__TAURI_INTERNALS__.invoke('server_selection')).session.generation,
           command: { type: 'workflow_runs', args: { workflow_id: null, page: 1 } },
         })
         return history.items.find((run) => run.definition.name === 'Native workflow')?.state === 'completed'
@@ -504,6 +529,7 @@ try {
   workflowDialog = page.getByRole('dialog', { name: '执行详情', exact: true })
   const run = await page.evaluate(async () => {
     const history = await window.__TAURI_INTERNALS__.invoke('execute', {
+      generation: (await window.__TAURI_INTERNALS__.invoke('server_selection')).session.generation,
       command: { type: 'workflow_runs', args: { workflow_id: null, page: 1 } },
     })
     return history.items.find((run) => run.definition.name === 'Native workflow')
@@ -519,8 +545,11 @@ try {
   const savedOutput = workflowDialog.locator('.workflow-node-history > li').nth(2).locator('.workflow-output')
   await savedOutput.getByText('已保存的输出（JSON）', { exact: true }).click()
   assert.deepEqual(JSON.parse(await savedOutput.locator('pre').textContent()), { message: 'Native workflow continued' })
-  const workflowNotices = await page.evaluate(() =>
-    window.__TAURI_INTERNALS__.invoke('execute', { command: { type: 'notifications' } }),
+  const workflowNotices = await page.evaluate(async () =>
+    window.__TAURI_INTERNALS__.invoke('execute', {
+      generation: (await window.__TAURI_INTERNALS__.invoke('server_selection')).session.generation,
+      command: { type: 'notifications' },
+    }),
   )
   assert.equal(workflowNotices.filter((notice) => notice.message === 'Native workflow checkpoint').length, 1)
   assert.equal(workflowNotices.filter((notice) => notice.message === 'Native workflow continued').length, 1)
@@ -557,6 +586,7 @@ try {
     async () =>
       (
         await window.__TAURI_INTERNALS__.invoke('execute', {
+          generation: (await window.__TAURI_INTERNALS__.invoke('server_selection')).session.generation,
           command: { type: 'notification_deliveries', args: { page: 0 } },
         })
       ).items[0],
@@ -565,7 +595,13 @@ try {
   assert.equal(nativeDelivery.error_code, 'credentials')
   assert.equal(nativeDelivery.language, 'zh-Hans')
   const nativeChannel = await page.evaluate(
-    async () => (await window.__TAURI_INTERNALS__.invoke('execute', { command: { type: 'notification_channels' } }))[0],
+    async () =>
+      (
+        await window.__TAURI_INTERNALS__.invoke('execute', {
+          generation: (await window.__TAURI_INTERNALS__.invoke('server_selection')).session.generation,
+          command: { type: 'notification_channels' },
+        })
+      )[0],
   )
   assert.equal(nativeChannel.credential_saved, false)
   await page.reload()
@@ -613,7 +649,11 @@ try {
   await page.getByRole('heading', { name: '总览' }).waitFor()
   await navigate(page, '通知')
   const enterpriseChannels = await page.evaluate(
-    async () => await window.__TAURI_INTERNALS__.invoke('execute', { command: { type: 'notification_channels' } }),
+    async () =>
+      await window.__TAURI_INTERNALS__.invoke('execute', {
+        generation: (await window.__TAURI_INTERNALS__.invoke('server_selection')).session.generation,
+        command: { type: 'notification_channels' },
+      }),
   )
   for (const kind of ['ding_talk', 'feishu', 'synology_chat', 'voce_chat']) {
     const channel = enterpriseChannels.find((channel) => channel.config.kind === kind)
@@ -626,6 +666,7 @@ try {
     async () =>
       (
         await window.__TAURI_INTERNALS__.invoke('execute', {
+          generation: (await window.__TAURI_INTERNALS__.invoke('server_selection')).session.generation,
           command: { type: 'notification_deliveries', args: { page: 0 } },
         })
       ).items,
@@ -688,7 +729,12 @@ try {
   await priorityPreview.locator('output').filter({ hasText: '优先级 · 97' }).waitFor()
   const nativeRuleCatalog = await page.evaluate(
     async () =>
-      (await window.__TAURI_INTERNALS__.invoke('execute', { command: { type: 'release_rule_library' } })).catalog,
+      (
+        await window.__TAURI_INTERNALS__.invoke('execute', {
+          generation: (await window.__TAURI_INTERNALS__.invoke('server_selection')).session.generation,
+          command: { type: 'release_rule_library' },
+        })
+      ).catalog,
   )
   assert(nativeRuleCatalog.revision)
   assert.equal(nativeRuleCatalog.groups[0].id, 'native-preferred')
@@ -696,15 +742,17 @@ try {
   assert.equal(nativeRuleCatalog.groups[0].media_kind, 'tv')
   await priorityPanel.screenshot({ path: 'test-results/native/release-rules-zh-Hans-dark.png', animations: 'disabled' })
   // Verify the new subscription policy and recognition boundary with the actual Rust engine.
-  const recognized = await page.evaluate(() =>
+  const recognized = await page.evaluate(async () =>
     window.__TAURI_INTERNALS__.invoke('execute', {
+      generation: (await window.__TAURI_INTERNALS__.invoke('server_selection')).session.generation,
       command: { type: 'recognize', args: { name: 'Native.Test.Show.S01E01-E02.2160p.WEB-DL' } },
     }),
   )
   assert.deepEqual(recognized.episodes, [1, 2])
   assert.equal(recognized.resolution, 2160)
-  await page.evaluate(() =>
+  await page.evaluate(async () =>
     window.__TAURI_INTERNALS__.invoke('execute', {
+      generation: (await window.__TAURI_INTERNALS__.invoke('server_selection')).session.generation,
       command: {
         type: 'save_subscription',
         args: {
@@ -747,8 +795,11 @@ try {
   )
   await navigate(page, '订阅')
   await page.getByRole('heading', { name: 'Native Test Show', exact: true }).waitFor()
-  const initialSubscriptionProgress = await page.evaluate(() =>
-    window.__TAURI_INTERNALS__.invoke('execute', { command: { type: 'subscription_progress' } }),
+  const initialSubscriptionProgress = await page.evaluate(async () =>
+    window.__TAURI_INTERNALS__.invoke('execute', {
+      generation: (await window.__TAURI_INTERNALS__.invoke('server_selection')).session.generation,
+      command: { type: 'subscription_progress' },
+    }),
   )
   assert.equal(initialSubscriptionProgress[0].total, 2)
   assert.equal(initialSubscriptionProgress[0].acquired, 0)
@@ -821,7 +872,13 @@ try {
   await page.getByRole('dialog').getByRole('button', { name: '创建订阅', exact: true }).click()
   await page.getByRole('dialog').waitFor({ state: 'hidden' })
   const trackedSubscription = await page.evaluate(
-    async () => (await window.__TAURI_INTERNALS__.invoke('execute', { command: { type: 'subscriptions' } }))[0],
+    async () =>
+      (
+        await window.__TAURI_INTERNALS__.invoke('execute', {
+          generation: (await window.__TAURI_INTERNALS__.invoke('server_selection')).session.generation,
+          command: { type: 'subscriptions' },
+        })
+      )[0],
   )
   assert.equal(trackedSubscription.episode_policy, 'metadata')
   assert.equal(trackedSubscription.end_episode, null)
@@ -846,17 +903,34 @@ try {
     .getByRole('heading', { name: 'Native Test Show', exact: true })
     .waitFor()
   const restoredQuality = await page.evaluate(
-    async () => (await window.__TAURI_INTERNALS__.invoke('execute', { command: { type: 'subscriptions' } }))[0].quality,
+    async () =>
+      (
+        await window.__TAURI_INTERNALS__.invoke('execute', {
+          generation: (await window.__TAURI_INTERNALS__.invoke('server_selection')).session.generation,
+          command: { type: 'subscriptions' },
+        })
+      )[0].quality,
   )
   assert.equal(restoredQuality.full_season_upgrades, true)
   assert.deepEqual(restoredQuality.rule_groups, ['native-preferred'])
   const restoredSources = await page.evaluate(
     async () =>
-      (await window.__TAURI_INTERNALS__.invoke('execute', { command: { type: 'subscriptions' } }))[0].source_policy,
+      (
+        await window.__TAURI_INTERNALS__.invoke('execute', {
+          generation: (await window.__TAURI_INTERNALS__.invoke('server_selection')).session.generation,
+          command: { type: 'subscriptions' },
+        })
+      )[0].source_policy,
   )
   assert.deepEqual(restoredSources, trackedSubscription.source_policy)
   const restoredText = await page.evaluate(
-    async () => (await window.__TAURI_INTERNALS__.invoke('execute', { command: { type: 'subscriptions' } }))[0],
+    async () =>
+      (
+        await window.__TAURI_INTERNALS__.invoke('execute', {
+          generation: (await window.__TAURI_INTERNALS__.invoke('server_selection')).session.generation,
+          command: { type: 'subscriptions' },
+        })
+      )[0],
   )
   assert.equal(restoredText.text_match_mode, 'regex')
   assert.equal(restoredText.required, trackedSubscription.required)
@@ -910,9 +984,12 @@ try {
   await manualSearchCard.getByRole('button', { name: '立即搜索', exact: true }).click()
   await manualSearchCard.getByRole('status').filter({ hasText: '失败' }).waitFor()
   const manualSearchJob = await page.evaluate(async () =>
-    (await window.__TAURI_INTERNALS__.invoke('execute', { command: { type: 'jobs' } })).find(
-      (job) => job.subscription_search?.subscription_id === 'movie:987654',
-    ),
+    (
+      await window.__TAURI_INTERNALS__.invoke('execute', {
+        generation: (await window.__TAURI_INTERNALS__.invoke('server_selection')).session.generation,
+        command: { type: 'jobs' },
+      })
+    ).find((job) => job.subscription_search?.subscription_id === 'movie:987654'),
   )
   assert.equal(manualSearchJob.state, 'failed')
   assert.equal(manualSearchJob.subscription_search.trigger, 'manual')
@@ -920,14 +997,18 @@ try {
   assert(manualSearchJob.subscription_search.finished_at)
   assert(manualSearchJob.subscription_search.error_code)
   const searchedSubscription = await page.evaluate(async () =>
-    (await window.__TAURI_INTERNALS__.invoke('execute', { command: { type: 'subscriptions' } })).find(
-      (sub) => sub.id === 'movie:987654',
-    ),
+    (
+      await window.__TAURI_INTERNALS__.invoke('execute', {
+        generation: (await window.__TAURI_INTERNALS__.invoke('server_selection')).session.generation,
+        command: { type: 'subscriptions' },
+      })
+    ).find((sub) => sub.id === 'movie:987654'),
   )
   assert.equal(searchedSubscription.last_run, manualSearchJob.subscription_search.started_at)
   await page.screenshot({ path: 'test-results/native/subscription-search-zh-Hans-dark.png', animations: 'disabled' })
-  await page.evaluate(() =>
+  await page.evaluate(async () =>
     window.__TAURI_INTERNALS__.invoke('execute', {
+      generation: (await window.__TAURI_INTERNALS__.invoke('server_selection')).session.generation,
       command: { type: 'delete_subscription', args: { id: 'movie:987654' } },
     }),
   )
@@ -1120,7 +1201,10 @@ try {
   await navigate(page, '订阅')
   const nativeSubscriptionProgress = await page.evaluate(async () => {
     try {
-      return await window.__TAURI_INTERNALS__.invoke('execute', { command: { type: 'subscription_progress' } })
+      return await window.__TAURI_INTERNALS__.invoke('execute', {
+        generation: (await window.__TAURI_INTERNALS__.invoke('server_selection')).session.generation,
+        command: { type: 'subscription_progress' },
+      })
     } catch (error) {
       throw new Error(JSON.stringify(error))
     }
@@ -1142,8 +1226,9 @@ try {
   await nativeCalendar.getByText('E02 · Native episode 2', { exact: true }).waitFor()
   await nativeCalendar.getByText('媒体库部分已有', { exact: true }).waitFor()
   const nativeCalendarPage = await page.evaluate(
-    ({ start, end }) =>
+    async ({ start, end }) =>
       window.__TAURI_INTERNALS__.invoke('execute', {
+        generation: (await window.__TAURI_INTERNALS__.invoke('server_selection')).session.generation,
         command: {
           type: 'subscription_calendar',
           args: {
@@ -1174,8 +1259,11 @@ try {
   await page.screenshot({ path: 'test-results/native/scrape-options-zh-Hans-dark.png', animations: 'disabled' })
   await page.getByRole('dialog').getByRole('button', { name: '取消', exact: true }).click()
   await unlink(libraryFile)
-  const missingSubscriptionProgress = await page.evaluate(() =>
-    window.__TAURI_INTERNALS__.invoke('execute', { command: { type: 'subscription_progress' } }),
+  const missingSubscriptionProgress = await page.evaluate(async () =>
+    window.__TAURI_INTERNALS__.invoke('execute', {
+      generation: (await window.__TAURI_INTERNALS__.invoke('server_selection')).session.generation,
+      command: { type: 'subscription_progress' },
+    }),
   )
   assert.equal(missingSubscriptionProgress[0].available, 0)
   assert.equal(missingSubscriptionProgress[0].acquired, 0)
@@ -1230,8 +1318,11 @@ try {
     .waitFor()
   await downloadHistory.getByRole('button', { name: '核对下载器', exact: true }).click()
   await downloadHistory.getByText('最近一次核对失败，已保留上次成功获取的状态。', { exact: true }).waitFor()
-  const tracked = await page.evaluate(() =>
-    window.__TAURI_INTERNALS__.invoke('execute', { command: { type: 'download_history' } }),
+  const tracked = await page.evaluate(async () =>
+    window.__TAURI_INTERNALS__.invoke('execute', {
+      generation: (await window.__TAURI_INTERNALS__.invoke('server_selection')).session.generation,
+      command: { type: 'download_history' },
+    }),
   )
   assert.equal(tracked.tasks[0].state, 'uncertain')
   assert.equal(tracked.monitor.error_code, 'configuration')
@@ -1361,8 +1452,11 @@ try {
     path: 'test-results/native/transmission-zh-Hans-dark.png',
     animations: 'disabled',
   })
-  const transmissionSettings = await page.evaluate(() =>
-    window.__TAURI_INTERNALS__.invoke('execute', { command: { type: 'get_settings' } }),
+  const transmissionSettings = await page.evaluate(async () =>
+    window.__TAURI_INTERNALS__.invoke('execute', {
+      generation: (await window.__TAURI_INTERNALS__.invoke('server_selection')).session.generation,
+      command: { type: 'get_settings' },
+    }),
   )
   assert.equal(transmissionSettings.downloader_kind, 'transmission')
   assert.equal(transmissionSettings.transmission_url, transmissionUrl)
@@ -1382,8 +1476,9 @@ try {
     { local: transmissionRoot, hash: transmissionHash },
   )
   const transmissionPlan = await page.evaluate(
-    (hash) =>
+    async (hash) =>
       window.__TAURI_INTERNALS__.invoke('execute', {
+        generation: (await window.__TAURI_INTERNALS__.invoke('server_selection')).session.generation,
         command: {
           type: 'preview_organization',
           args: {
@@ -1411,14 +1506,21 @@ try {
     transmissionPlan.entries.find((entry) => entry.kind === 'video').source,
   )
   assert(transmissionSubtitleEntry.destination.endsWith('.zh-Hans.forced.srt'))
-  const beforeOrganization = await page.evaluate(() =>
-    window.__TAURI_INTERNALS__.invoke('execute', { command: { type: 'dashboard' } }),
+  const beforeOrganization = await page.evaluate(async () =>
+    window.__TAURI_INTERNALS__.invoke('execute', {
+      generation: (await window.__TAURI_INTERNALS__.invoke('server_selection')).session.generation,
+      command: { type: 'dashboard' },
+    }),
   )
   const localLibraryDirectory = dirname(transmissionPlan.entries.find((entry) => entry.kind === 'video').destination)
   mediaServerDirectory = '/server/Films'
   await page.evaluate(
     async ({ planId, url, mapping }) => {
-      const invoke = (command) => window.__TAURI_INTERNALS__.invoke('execute', { command })
+      const invoke = async (command) =>
+        window.__TAURI_INTERNALS__.invoke('execute', {
+          generation: (await window.__TAURI_INTERNALS__.invoke('server_selection')).session.generation,
+          command,
+        })
       const { config } = await invoke({
         type: 'save_media_server_connection',
         args: {
@@ -1458,8 +1560,11 @@ try {
   assert.equal(await readFile(transmissionPlan.entries[0].destination, 'utf8'), 'native transmission fixture')
   assert.equal(await readFile(transmissionSubtitle, 'utf8'), transmissionSubtitleBytes)
   assert.equal(await readFile(transmissionSubtitleEntry.destination, 'utf8'), transmissionSubtitleBytes)
-  const afterOrganization = await page.evaluate(() =>
-    window.__TAURI_INTERNALS__.invoke('execute', { command: { type: 'dashboard' } }),
+  const afterOrganization = await page.evaluate(async () =>
+    window.__TAURI_INTERNALS__.invoke('execute', {
+      generation: (await window.__TAURI_INTERNALS__.invoke('server_selection')).session.generation,
+      command: { type: 'dashboard' },
+    }),
   )
   assert.equal(afterOrganization.library_items, beforeOrganization.library_items + 1)
   assert(rpcCalls.some((call) => call.method === 'torrent-stop' && call.arguments.ids[0] === transmissionHash))
@@ -1559,10 +1664,16 @@ try {
     .click()
   await page.getByRole('button', { name: '发送下载', exact: true }).click()
   await page.getByText('A.Film.2026.mkv', { exact: true }).waitFor()
-  await page.evaluate(() => window.__TAURI_INTERNALS__.invoke('execute', { command: { type: 'reconcile_downloads' } }))
+  await page.evaluate(async () =>
+    window.__TAURI_INTERNALS__.invoke('execute', {
+      generation: (await window.__TAURI_INTERNALS__.invoke('server_selection')).session.generation,
+      command: { type: 'reconcile_downloads' },
+    }),
+  )
   const directPlan = await page.evaluate(
-    (hash) =>
+    async (hash) =>
       window.__TAURI_INTERNALS__.invoke('execute', {
+        generation: (await window.__TAURI_INTERNALS__.invoke('server_selection')).session.generation,
         command: {
           type: 'preview_organization',
           args: {
@@ -1584,8 +1695,9 @@ try {
     directHash,
   )
   await page.evaluate(
-    (planId) =>
+    async (planId) =>
       window.__TAURI_INTERNALS__.invoke('execute', {
+        generation: (await window.__TAURI_INTERNALS__.invoke('server_selection')).session.generation,
         command: { type: 'execute_organization', args: { plan_id: planId } },
       }),
     directPlan.id,
@@ -1599,16 +1711,22 @@ try {
   await page.getByRole('heading', { name: '总览' }).waitFor()
   await navigate(page, '站点')
   await page.getByRole('heading', { name: 'Native Nexus', exact: true }).waitFor()
-  const nativeSites = await page.evaluate(() =>
-    window.__TAURI_INTERNALS__.invoke('execute', { command: { type: 'sites' } }),
+  const nativeSites = await page.evaluate(async () =>
+    window.__TAURI_INTERNALS__.invoke('execute', {
+      generation: (await window.__TAURI_INTERNALS__.invoke('server_selection')).session.generation,
+      command: { type: 'sites' },
+    }),
   )
   assert.equal(nativeSites[0].config.url, siteUrl)
   assert.equal(nativeSites[0].credential_saved, false)
   const nativeDirectTask = await page.evaluate(
     async (hash) =>
-      (await window.__TAURI_INTERNALS__.invoke('execute', { command: { type: 'download_history' } })).tasks.find(
-        (task) => task.info_hash === hash,
-      ),
+      (
+        await window.__TAURI_INTERNALS__.invoke('execute', {
+          generation: (await window.__TAURI_INTERNALS__.invoke('server_selection')).session.generation,
+          command: { type: 'download_history' },
+        })
+      ).tasks.find((task) => task.info_hash === hash),
     directHash,
   )
   assert.equal(nativeDirectTask.state, 'completed')
@@ -1664,6 +1782,7 @@ try {
     resourceRun = await page.evaluate(async () =>
       (
         await window.__TAURI_INTERNALS__.invoke('execute', {
+          generation: (await window.__TAURI_INTERNALS__.invoke('server_selection')).session.generation,
           command: { type: 'workflow_runs', args: { workflow_id: null, page: 1 } },
         })
       ).items.find((run) => run.definition.name === 'Native resource workflow'),
@@ -1693,7 +1812,11 @@ try {
   await page.reload()
   await page.getByRole('heading', { name: '总览' }).waitFor()
   const restoredResources = await page.evaluate(
-    (id) => window.__TAURI_INTERNALS__.invoke('execute', { command: { type: 'workflow_run', args: { id } } }),
+    async (id) =>
+      window.__TAURI_INTERNALS__.invoke('execute', {
+        generation: (await window.__TAURI_INTERNALS__.invoke('server_selection')).session.generation,
+        command: { type: 'workflow_run', args: { id } },
+      }),
     resourceRun.id,
   )
   assert.equal(restoredResources.nodes[2].output.value.tasks[0].task_id, nativeDirectTask.id)
@@ -1721,9 +1844,12 @@ try {
   await page.getByRole('heading', { name: '总览' }).waitFor()
   await navigate(page, '站点')
   const savedLeech = await page.evaluate(async () =>
-    (await window.__TAURI_INTERNALS__.invoke('execute', { command: { type: 'sites' } })).find(
-      (site) => site.config.kind === 'torrent_leech',
-    ),
+    (
+      await window.__TAURI_INTERNALS__.invoke('execute', {
+        generation: (await window.__TAURI_INTERNALS__.invoke('server_selection')).session.generation,
+        command: { type: 'sites' },
+      })
+    ).find((site) => site.config.kind === 'torrent_leech'),
   )
   assert.equal(savedLeech.config.enabled, false)
   assert.equal(savedLeech.credential_saved, false)
@@ -1906,14 +2032,18 @@ try {
     { local: rtorrentRoot, hash: rtorrentHash },
   )
   const rtorrentTask = await page.evaluate(async () => {
-    const history = await window.__TAURI_INTERNALS__.invoke('execute', { command: { type: 'download_history' } })
+    const history = await window.__TAURI_INTERNALS__.invoke('execute', {
+      generation: (await window.__TAURI_INTERNALS__.invoke('server_selection')).session.generation,
+      command: { type: 'download_history' },
+    })
     return history.tasks.find((task) => task.id === 'native-rtorrent-task')
   })
   assert.equal(rtorrentTask.state, 'completed')
   assert.equal(rtorrentTask.torrent_hash, rtorrentHash)
   const rtorrentPlan = await page.evaluate(
-    (hash) =>
+    async (hash) =>
       window.__TAURI_INTERNALS__.invoke('execute', {
+        generation: (await window.__TAURI_INTERNALS__.invoke('server_selection')).session.generation,
         command: {
           type: 'preview_organization',
           args: {
@@ -1936,7 +2066,11 @@ try {
   )
   assert.equal(rtorrentPlan.entries.length, 1)
   const organizeRun = await page.evaluate(async (taskId) => {
-    const execute = (command) => window.__TAURI_INTERNALS__.invoke('execute', { command })
+    const execute = async (command) =>
+      window.__TAURI_INTERNALS__.invoke('execute', {
+        generation: (await window.__TAURI_INTERNALS__.invoke('server_selection')).session.generation,
+        command,
+      })
     const workflow = await execute({
       type: 'save_workflow',
       args: {
@@ -1972,8 +2106,9 @@ try {
   }, rtorrentTask.id)
   await waitForNative(async () => {
     const run = await page.evaluate(
-      (id) =>
+      async (id) =>
         window.__TAURI_INTERNALS__.invoke('execute', {
+          generation: (await window.__TAURI_INTERNALS__.invoke('server_selection')).session.generation,
           command: { type: 'workflow_run', args: { id } },
         }),
       organizeRun.id,
@@ -2040,8 +2175,9 @@ try {
   const waitForMediaRun = async (previous = null) => {
     const deadline = Date.now() + 10000
     while (Date.now() < deadline) {
-      const runs = await page.evaluate(() =>
+      const runs = await page.evaluate(async () =>
         window.__TAURI_INTERNALS__.invoke('execute', {
+          generation: (await window.__TAURI_INTERNALS__.invoke('server_selection')).session.generation,
           command: { type: 'workflow_runs', args: { workflow_id: null, page: 1 } },
         }),
       )
@@ -2064,7 +2200,10 @@ try {
     history_ids: [],
   })
   const workflowSubscription = await page.evaluate(async () => {
-    const values = await window.__TAURI_INTERNALS__.invoke('execute', { command: { type: 'subscriptions' } })
+    const values = await window.__TAURI_INTERNALS__.invoke('execute', {
+      generation: (await window.__TAURI_INTERNALS__.invoke('server_selection')).session.generation,
+      command: { type: 'subscriptions' },
+    })
     return values.find((value) => value.id === 'movie:424242')
   })
   assert.equal(workflowSubscription.enabled, false)
@@ -2073,6 +2212,7 @@ try {
   await mediaRunDialog.getByRole('button', { name: '关闭', exact: true }).click()
   await page.evaluate(async (subscription) => {
     await window.__TAURI_INTERNALS__.invoke('execute', {
+      generation: (await window.__TAURI_INTERNALS__.invoke('server_selection')).session.generation,
       command: {
         type: 'save_subscription',
         args: { subscription: { ...subscription, query: 'Retain this custom query', min_seeders: 9 } },
@@ -2094,7 +2234,11 @@ try {
   await page.getByRole('heading', { name: '总览' }).waitFor()
   await navigate(page, '工作流')
   const restoredMedia = await page.evaluate(
-    (id) => window.__TAURI_INTERNALS__.invoke('execute', { command: { type: 'workflow_run', args: { id } } }),
+    async (id) =>
+      window.__TAURI_INTERNALS__.invoke('execute', {
+        generation: (await window.__TAURI_INTERNALS__.invoke('server_selection')).session.generation,
+        command: { type: 'workflow_run', args: { id } },
+      }),
     repeatedMedia.id,
   )
   assert.equal(restoredMedia.nodes[0].output.value.count, 1)
@@ -2239,8 +2383,9 @@ try {
     const eventDeadline = Date.now() + 15000
     let eventHistory
     while (Date.now() < eventDeadline) {
-      eventHistory = await page.evaluate(() =>
+      eventHistory = await page.evaluate(async () =>
         window.__TAURI_INTERNALS__.invoke('execute', {
+          generation: (await window.__TAURI_INTERNALS__.invoke('server_selection')).session.generation,
           command: { type: 'plugin_event_history', args: { plugin_id: 'hello-world', page: 1 } },
         }),
       )
@@ -2308,9 +2453,12 @@ try {
     })
     await navigate(page, '订阅')
     const completionProgress = await page.evaluate(async () =>
-      (await window.__TAURI_INTERNALS__.invoke('execute', { command: { type: 'subscription_progress' } })).find(
-        (progress) => progress.subscription_id === 'movie:46',
-      ),
+      (
+        await window.__TAURI_INTERNALS__.invoke('execute', {
+          generation: (await window.__TAURI_INTERNALS__.invoke('server_selection')).session.generation,
+          command: { type: 'subscription_progress' },
+        })
+      ).find((progress) => progress.subscription_id === 'movie:46'),
     )
     assert.equal(completionProgress.state, 'complete', JSON.stringify(completionProgress))
     const completionCard = page
@@ -2324,6 +2472,7 @@ try {
       async () =>
         (
           await window.__TAURI_INTERNALS__.invoke('execute', {
+            generation: (await window.__TAURI_INTERNALS__.invoke('server_selection')).session.generation,
             command: {
               type: 'subscription_history',
               args: { request: { page: 1, media_kind: null, query: 'Native subscription archive' } },
@@ -2345,9 +2494,12 @@ try {
       'Restored completion history did not update',
     )
     const restoredSubscription = await page.evaluate(async () =>
-      (await window.__TAURI_INTERNALS__.invoke('execute', { command: { type: 'subscriptions' } })).find(
-        (sub) => sub.id === 'movie:46',
-      ),
+      (
+        await window.__TAURI_INTERNALS__.invoke('execute', {
+          generation: (await window.__TAURI_INTERNALS__.invoke('server_selection')).session.generation,
+          command: { type: 'subscriptions' },
+        })
+      ).find((sub) => sub.id === 'movie:46'),
     )
     assert.equal(restoredSubscription.enabled, false)
     assert.notEqual(restoredSubscription.revision, completionSubscription.revision)
@@ -2357,6 +2509,7 @@ try {
       async () =>
         (
           await window.__TAURI_INTERNALS__.invoke('execute', {
+            generation: (await window.__TAURI_INTERNALS__.invoke('server_selection')).session.generation,
             command: {
               type: 'subscription_history',
               args: { request: { page: 1, media_kind: null, query: 'Native subscription archive' } },
@@ -2369,8 +2522,9 @@ try {
     await navigate(page, '插件')
     await waitForNative(
       async () => {
-        eventHistory = await page.evaluate(() =>
+        eventHistory = await page.evaluate(async () =>
           window.__TAURI_INTERNALS__.invoke('execute', {
+            generation: (await window.__TAURI_INTERNALS__.invoke('server_selection')).session.generation,
             command: { type: 'plugin_event_history', args: { plugin_id: 'hello-world', page: 1 } },
           }),
         )
@@ -2406,13 +2560,17 @@ try {
         },
       ],
     )
-    await page.evaluate(() =>
-      window.__TAURI_INTERNALS__.invoke('execute', { command: { type: 'process_plugin_events' } }),
+    await page.evaluate(async () =>
+      window.__TAURI_INTERNALS__.invoke('execute', {
+        generation: (await window.__TAURI_INTERNALS__.invoke('server_selection')).session.generation,
+        command: { type: 'process_plugin_events' },
+      }),
     )
     await waitForNative(
       async () => {
-        eventHistory = await page.evaluate(() =>
+        eventHistory = await page.evaluate(async () =>
           window.__TAURI_INTERNALS__.invoke('execute', {
+            generation: (await window.__TAURI_INTERNALS__.invoke('server_selection')).session.generation,
             command: { type: 'plugin_event_history', args: { plugin_id: 'hello-world', page: 1 } },
           }),
         )
@@ -2467,7 +2625,11 @@ try {
     let sdkResult
     while (Date.now() < sdkDeadline) {
       sdkResult = await page.evaluate(
-        (id) => window.__TAURI_INTERNALS__.invoke('execute', { command: { type: 'workflow_run', args: { id } } }),
+        async (id) =>
+          window.__TAURI_INTERNALS__.invoke('execute', {
+            generation: (await window.__TAURI_INTERNALS__.invoke('server_selection')).session.generation,
+            command: { type: 'workflow_run', args: { id } },
+          }),
         pluginRun.id,
       )
       if (!['queued', 'running'].includes(sdkResult.state)) break
@@ -2486,8 +2648,9 @@ try {
     await page.getByRole('button', { name: '核对插件包', exact: true }).click()
     await page.getByRole('button', { name: '更新插件', exact: true }).click()
     await pluginCard.getByText(/v2\.0\.0 · SDK 1/).waitFor()
-    const savedPluginConfiguration = await page.evaluate(() =>
+    const savedPluginConfiguration = await page.evaluate(async () =>
       window.__TAURI_INTERNALS__.invoke('execute', {
+        generation: (await window.__TAURI_INTERNALS__.invoke('server_selection')).session.generation,
         command: { type: 'plugin_configuration', args: { id: 'hello-world' } },
       }),
     )
@@ -2501,16 +2664,26 @@ try {
     await page.getByRole('alertdialog').getByRole('button', { name: '删除', exact: true }).click()
     await page.getByText('尚未安装插件', { exact: true }).waitFor()
     assert.deepEqual(
-      await page.evaluate(() => window.__TAURI_INTERNALS__.invoke('execute', { command: { type: 'plugin_catalog' } })),
+      await page.evaluate(async () =>
+        window.__TAURI_INTERNALS__.invoke('execute', {
+          generation: (await window.__TAURI_INTERNALS__.invoke('server_selection')).session.generation,
+          command: { type: 'plugin_catalog' },
+        }),
+      ),
       [],
     )
     const preservedPluginRun = await page.evaluate(
-      (id) => window.__TAURI_INTERNALS__.invoke('execute', { command: { type: 'workflow_run', args: { id } } }),
+      async (id) =>
+        window.__TAURI_INTERNALS__.invoke('execute', {
+          generation: (await window.__TAURI_INTERNALS__.invoke('server_selection')).session.generation,
+          command: { type: 'workflow_run', args: { id } },
+        }),
       pluginRun.id,
     )
     assert.deepEqual(preservedPluginRun.nodes[0].output.value, { from: 'native workflow', optional: null })
-    const retainedEvents = await page.evaluate(() =>
+    const retainedEvents = await page.evaluate(async () =>
       window.__TAURI_INTERNALS__.invoke('execute', {
+        generation: (await window.__TAURI_INTERNALS__.invoke('server_selection')).session.generation,
         command: { type: 'plugin_event_history', args: { plugin_id: 'hello-world', page: 1 } },
       }),
     )

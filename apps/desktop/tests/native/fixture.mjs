@@ -27,7 +27,10 @@ export async function updateFixture(page, profile, documents, claims = [], delet
   while (Date.now() < deadline) {
     const connected = await page.evaluate(async () => {
       try {
-        await window.__TAURI_INTERNALS__.invoke('execute', { command: { type: 'get_settings' } })
+        await window.__TAURI_INTERNALS__.invoke('execute', {
+          generation: (await window.__TAURI_INTERNALS__.invoke('server_selection')).session.generation,
+          command: { type: 'get_settings' },
+        })
         return true
       } catch {
         return false

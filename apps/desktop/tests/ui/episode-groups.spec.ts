@@ -66,6 +66,15 @@ function initialize(language: 'en' | 'zh-Hans') {
     value: {
       transformCallback: () => 1,
       invoke: async (name: string, payload: CommandPayload) => {
+        if (name === 'server_selection') {
+          const bridge = Reflect.get(window, '__TAURI_INTERNALS__')
+          const settings = await bridge.invoke('execute', { command: { type: 'get_settings' } })
+          return {
+            target: 'local',
+            endpoint: null,
+            session: { target: 'local', endpoint: null, generation: 1, settings },
+          }
+        }
         if (name === 'plugin:event|listen') return 1
         if (name === 'plugin:event|unlisten') return
         const command = payload.command

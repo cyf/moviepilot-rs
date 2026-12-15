@@ -11,7 +11,10 @@ export async function smokeMusicProcessing(page, waitForNative, { root, sourceRo
   const execute = (command) =>
     page.evaluate(async (command) => {
       try {
-        return await window.__TAURI_INTERNALS__.invoke('execute', { command })
+        return await window.__TAURI_INTERNALS__.invoke('execute', {
+          generation: (await window.__TAURI_INTERNALS__.invoke('server_selection')).session.generation,
+          command,
+        })
       } catch (error) {
         throw Error(`${command.type}: ${JSON.stringify(error)}`)
       }

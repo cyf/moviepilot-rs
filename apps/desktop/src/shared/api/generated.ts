@@ -787,7 +787,6 @@ export type McpTestResult = { protocol_version: string, tools: Array<string>, };
 
 export type RemoteStatus = { state: string, version: string, instance: string, };
 
-export type RemoteConnectionStatus = { configured: boolean, connected: boolean, endpoint: string | null, server_version: string | null, error_code: string | null, };
 
 export type ServiceTool = { name: string, description: string, read_only: boolean, input_schema: unknown, };
 

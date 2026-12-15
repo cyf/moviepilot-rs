@@ -13,7 +13,14 @@ import { navigate } from './navigate.mjs'
 // No token is generated, saved, cleared, printed or included in fixture data.
 export async function smokeEpisodeGroups(page, waitForNative, profile) {
   const execute = (command) =>
-    page.evaluate((command) => window.__TAURI_INTERNALS__.invoke('execute', { command }), command)
+    page.evaluate(
+      async (command) =>
+        window.__TAURI_INTERNALS__.invoke('execute', {
+          generation: (await window.__TAURI_INTERNALS__.invoke('server_selection')).session.generation,
+          command,
+        }),
+      command,
+    )
   const previous = await execute({ type: 'get_settings' })
   const server = createServer((_request, response) => {
     response

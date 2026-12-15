@@ -7,7 +7,14 @@ import { navigate } from './navigate.mjs'
 // Anonymous loopback XML-RPC; directory rebinding never transfers fixture data.
 export async function smokeRtorrentDirectory(page, root, waitForNative) {
   const execute = (command) =>
-    page.evaluate((command) => window.__TAURI_INTERNALS__.invoke('execute', { command }), command)
+    page.evaluate(
+      async (command) =>
+        window.__TAURI_INTERNALS__.invoke('execute', {
+          generation: (await window.__TAURI_INTERNALS__.invoke('server_selection')).session.generation,
+          command,
+        }),
+      command,
+    )
   const previous = await execute({ type: 'get_settings' }),
     secrets = await execute({ type: 'secret_status' })
   const fields = [

@@ -9,7 +9,14 @@ import { navigate } from './navigate.mjs'
 // fixture has no artwork, credentials, subscriptions or scheduled work.
 export async function smokeMemoryCache(page, waitForNative, profile) {
   const execute = (command) =>
-    page.evaluate((command) => window.__TAURI_INTERNALS__.invoke('execute', { command }), command)
+    page.evaluate(
+      async (command) =>
+        window.__TAURI_INTERNALS__.invoke('execute', {
+          generation: (await window.__TAURI_INTERNALS__.invoke('server_selection')).session.generation,
+          command,
+        }),
+      command,
+    )
   const previous = await execute({ type: 'get_settings' })
   assert.equal(previous.memory_cache, true, 'A fresh profile enables the optional cache by default')
   const original = await daemonStatus(profile)

@@ -74,6 +74,15 @@ async function boot(
             return callbackId
           },
           invoke: async (command: string, payload: Record<string, unknown> = {}) => {
+            if (command === 'server_selection') {
+              const bridge = Reflect.get(window, '__TAURI_INTERNALS__')
+              const settings = await bridge.invoke('execute', { command: { type: 'get_settings' } })
+              return {
+                target: 'local',
+                endpoint: null,
+                session: { target: 'local', endpoint: null, generation: 1, settings },
+              }
+            }
             fixture.calls.push({ command, payload })
             if (command === 'plugin:event|listen') {
               fixture.listeners.set(++listenerId, payload as unknown as Listener)

@@ -41,7 +41,10 @@ export async function smokeRecordingAcquisition(page, waitForNative) {
   const execute = (command) =>
     page.evaluate(async (command) => {
       try {
-        return await window.__TAURI_INTERNALS__.invoke('execute', { command })
+        return await window.__TAURI_INTERNALS__.invoke('execute', {
+          generation: (await window.__TAURI_INTERNALS__.invoke('server_selection')).session.generation,
+          command,
+        })
       } catch (error) {
         throw new Error(`${command.type}: ${JSON.stringify(error)}`)
       }

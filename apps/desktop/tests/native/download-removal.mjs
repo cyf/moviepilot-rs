@@ -8,7 +8,14 @@ import { navigate } from './navigate.mjs'
 // No fixture credentials are written to the process's shared OS credential store.
 export async function smokeDownloadRemoval(page, root) {
   const execute = (command) =>
-    page.evaluate((command) => window.__TAURI_INTERNALS__.invoke('execute', { command }), command)
+    page.evaluate(
+      async (command) =>
+        window.__TAURI_INTERNALS__.invoke('execute', {
+          generation: (await window.__TAURI_INTERNALS__.invoke('server_selection')).session.generation,
+          command,
+        }),
+      command,
+    )
   const previous = await execute({ type: 'get_settings' })
   const directory = join(root, 'RemovalSources')
   await mkdir(directory)

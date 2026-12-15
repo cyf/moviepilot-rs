@@ -132,7 +132,12 @@ async function setup(page: Page, language: keyof typeof labels) {
       saveGate: null,
       readGates: [],
       finishedReads: 0,
-      emit: () => callbacks.get(eventHandler)?.({ event: 'engine-event', id: 1, payload: { topic: 'subscriptions' } }),
+      emit: () =>
+        callbacks.get(eventHandler)?.({
+          event: 'engine-event',
+          id: 1,
+          payload: { generation: 1, topic: 'subscriptions' },
+        }),
     }
     ;(window as FixtureWindow).subscriptionMutationFixture = fixture
     window.confirm = () => {
@@ -149,6 +154,15 @@ async function setup(page: Page, language: keyof typeof labels) {
           return callbackId
         },
         invoke: async (command: string, payload: { command: CommandRequest; handler: number }) => {
+          if (command === 'server_selection') {
+            const bridge = Reflect.get(window, '__TAURI_INTERNALS__')
+            const settings = await bridge.invoke('execute', { command: { type: 'get_settings' } })
+            return {
+              target: 'local',
+              endpoint: null,
+              session: { target: 'local', endpoint: null, generation: 1, settings },
+            }
+          }
           if (command === 'plugin:event|listen') {
             eventHandler = payload.handler
             return 1

@@ -98,6 +98,15 @@ test('scan, identify explicit episodes, and reconcile missing files in both lang
       value: {
         transformCallback: () => 1,
         invoke: async (cmd: string, payload: CommandPayload) => {
+          if (cmd === 'server_selection') {
+            const bridge = Reflect.get(window, '__TAURI_INTERNALS__')
+            const settings = await bridge.invoke('execute', { command: { type: 'get_settings' } })
+            return {
+              target: 'local',
+              endpoint: null,
+              session: { target: 'local', endpoint: null, generation: 1, settings },
+            }
+          }
           if (cmd === 'plugin:event|listen') return 1
           if (cmd === 'plugin:event|unlisten') return
           const request = payload.command

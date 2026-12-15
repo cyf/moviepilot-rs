@@ -166,6 +166,15 @@ function initializeCalendarFixture({ language, zh }: { language: 'en' | 'zh-Hans
     value: {
       transformCallback: () => 1,
       invoke: async (command: string, payload: CommandPayload) => {
+        if (command === 'server_selection') {
+          const bridge = Reflect.get(window, '__TAURI_INTERNALS__')
+          const settings = await bridge.invoke('execute', { command: { type: 'get_settings' } })
+          return {
+            target: 'local',
+            endpoint: null,
+            session: { target: 'local', endpoint: null, generation: 1, settings },
+          }
+        }
         if (command === 'plugin:event|listen') return 1
         if (command === 'plugin:event|unlisten') return
         const { type, args } = payload.command
@@ -335,6 +344,15 @@ function initializeCalendarFixture1() {
     value: {
       transformCallback: () => 1,
       invoke: async (cmd: string, payload: CommandPayload) => {
+        if (cmd === 'server_selection') {
+          const bridge = Reflect.get(window, '__TAURI_INTERNALS__')
+          const settings = await bridge.invoke('execute', { command: { type: 'get_settings' } })
+          return {
+            target: 'local',
+            endpoint: null,
+            session: { target: 'local', endpoint: null, generation: 1, settings },
+          }
+        }
         if (cmd === 'plugin:event|listen') return 1
         if (cmd === 'plugin:event|unlisten') return
         const { type, args } = payload.command

@@ -21,7 +21,7 @@ for (const language of ['en', 'zh-Hans'] as const) {
     await expect(panel.getByText(c.backupRecoveryQuit, { exact: true })).toBeVisible()
     await expect(panel.getByText(c.backupRecoveryInterrupted, { exact: true })).toBeVisible()
     await expect(
-      panel.getByText('mpc --profile <profile> recovery restore <review-id> --confirm-offline', { exact: true }),
+      panel.getByText('mpd --profile <profile> recovery restore <review-id> --confirm-offline', { exact: true }),
     ).toBeVisible()
     await recovery.screenshot({
       path: `test-results/ui/backup-recovery-${language}.png`,
@@ -317,6 +317,15 @@ function initializeBackups(language: 'en' | 'zh-Hans') {
     value: {
       transformCallback: () => 1,
       invoke: async (command: string, payload: CommandPayload) => {
+        if (command === 'server_selection') {
+          const bridge = Reflect.get(window, '__TAURI_INTERNALS__')
+          const settings = await bridge.invoke('execute', { command: { type: 'get_settings' } })
+          return {
+            target: 'local',
+            endpoint: null,
+            session: { target: 'local', endpoint: null, generation: 1, settings },
+          }
+        }
         if (command === 'plugin:event|listen') return 1
         if (command === 'plugin:event|unlisten') return
         const request = structuredClone(payload.command)

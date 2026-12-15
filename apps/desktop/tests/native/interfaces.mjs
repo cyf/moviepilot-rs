@@ -3,7 +3,7 @@ import { spawn } from 'node:child_process'
 import { createServer } from 'node:net'
 import { isAbsolute, join } from 'node:path'
 import { workspaceRoot } from '../../../../tools/workspace/paths.mjs'
-import { connectToCef } from './cef.mjs'
+import { connectToCef, selectLocalServer } from './cef.mjs'
 import { smokeIntakeDaemonLifetime } from './intake.mjs'
 
 // Every helper uses an explicit test profile. Lifecycle inspection/stop never starts a daemon.
@@ -108,7 +108,14 @@ export async function smokeInterfaces(page, profile, guiPid) {
     assert.equal(attached.instance, initial.instance)
   }
   const execute = (command) =>
-    page.evaluate((command) => window.__TAURI_INTERNALS__.invoke('execute', { command }), command)
+    page.evaluate(
+      async (command) =>
+        window.__TAURI_INTERNALS__.invoke('execute', {
+          generation: (await window.__TAURI_INTERNALS__.invoke('server_selection')).session.generation,
+          command,
+        }),
+      command,
+    )
   assert.deepEqual(await call('get_settings'), await execute({ type: 'get_settings' }))
   const second = await runMpd(profile, [])
   assert.equal(second.code, 2)
@@ -321,6 +328,7 @@ export async function smokeDaemonClientLifetime(profile, executable, original, w
     browser = connection.browser
     assert.notEqual(app.pid, original.pid)
     const { page } = connection
+    await selectLocalServer(page)
     await page.waitForFunction(() => window.__TAURI_INTERNALS__?.invoke && document.querySelector('.app-shell'))
     const restored = await page.evaluate(async (runId) => {
       const invoke = window.__TAURI_INTERNALS__.invoke

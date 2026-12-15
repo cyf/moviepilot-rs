@@ -56,7 +56,14 @@ async function albumTorrent(sourceRoot) {
 // by the organization fixture so coverage can be checked before and after writes.
 export async function beginMusicAcquisition(page, { sourceRoot, groupId, releaseId }) {
   const execute = (command) =>
-    page.evaluate((command) => window.__TAURI_INTERNALS__.invoke('execute', { command }), command)
+    page.evaluate(
+      async (command) =>
+        window.__TAURI_INTERNALS__.invoke('execute', {
+          generation: (await window.__TAURI_INTERNALS__.invoke('server_selection')).session.generation,
+          command,
+        }),
+      command,
+    )
   const { info, size } = await albumTorrent(sourceRoot)
   const metainfo = Buffer.concat([Buffer.from('d4:info'), info, Buffer.from('e')])
   const hash = createHash('sha1').update(info).digest('hex')
