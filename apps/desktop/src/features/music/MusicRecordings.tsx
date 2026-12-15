@@ -72,10 +72,11 @@ const MusicRecordings = component<
   scope.watch(
     () => props.revision,
     () => {
+      const request = busy.value ? attempted.value : { query: appliedQuery.value, page: result.value?.page ?? 1 }
       selected.value = null
       version++
-      busy.value = false
-      if (props.active && appliedQuery.value) void load(appliedQuery.value, result.value?.page ?? 1)
+      if (props.active && request.query) void load(request.query, request.page)
+      else busy.value = false
     },
   )
   scope.dispose(() => {

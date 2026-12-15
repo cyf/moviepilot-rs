@@ -12,13 +12,15 @@ declare global {
       failEdition: boolean
       hold: string | null
       pending: (() => void) | null
+      resumeSettings: (() => void) | null
       settled: string[]
     }
   }
 }
 
-async function boot(page: Page, language: 'en' | 'zh-Hans') {
-  await page.addInitScript((language) => {
+async function boot(page: Page, language: 'en' | 'zh-Hans', deferSettingsRefresh = false) {
+  const options = { language, deferSettingsRefresh }
+  await page.addInitScript(({ language, deferSettingsRefresh }) => {
     Object.defineProperty(window, 'isTauri', { value: true })
     const fixture = {
       calls: [] as Array<{ type: string; args?: Record<string, unknown> }>,
@@ -28,6 +30,7 @@ async function boot(page: Page, language: 'en' | 'zh-Hans') {
       failEdition: false,
       hold: null as string | null,
       pending: null as (() => void) | null,
+      resumeSettings: null as (() => void) | null,
       settled: [] as string[],
     }
     window.recordingFixture = fixture
@@ -106,10 +109,16 @@ async function boot(page: Page, language: 'en' | 'zh-Hans') {
           fixture.settled.push(type)
           const error = { code: 'music_response', message: 'Fixture metadata failure', retryable: true }
           switch (type) {
-            case 'get_settings':
+            case 'get_settings': {
+              const refresh = fixture.calls.filter((call) => call.type === 'get_settings').length === 2
+              if (deferSettingsRefresh && refresh)
+                await new Promise<void>((resolve) => {
+                  fixture.resumeSettings = resolve
+                })
               return {
                 tmdb_url: 'https://api.themoviedb.org/3',
-                musicbrainz_url: 'https://musicbrainz.org/ws/2',
+                musicbrainz_url:
+                  deferSettingsRefresh && refresh ? 'https://music.example/ws/2' : 'https://musicbrainz.org/ws/2',
                 lrclib_url: 'https://lrclib.net',
                 amll_url: 'https://api.amll.dev',
                 theaudiodb_url: 'https://www.theaudiodb.com/api/v1/json',
@@ -124,6 +133,7 @@ async function boot(page: Page, language: 'en' | 'zh-Hans') {
                 media_server_url: '',
                 media_server_kind: 'jellyfin',
               }
+            }
             case 'dashboard':
               return { subscriptions: 0, library_items: 0, active_jobs: 0, recent_jobs: [] }
             case 'secret_status':
@@ -207,7 +217,7 @@ async function boot(page: Page, language: 'en' | 'zh-Hans') {
         },
       },
     })
-  }, language)
+  }, options)
   await page.goto('/')
   const c = language === 'en' ? en : zhHans
   await page.locator('.app-shell').waitFor()
@@ -218,6 +228,30 @@ async function boot(page: Page, language: 'en' | 'zh-Hans') {
   await page.getByRole('combobox', { name: c.musicCatalogMode, exact: true }).selectOption('recordings')
   await expect(page.getByRole('region', { name: c.musicRecordings, exact: true })).toBeVisible()
 }
+
+test('a settings refresh restarts the first pending recording search', async ({ page }) => {
+  await boot(page, 'en', true)
+  const panel = page.getByRole('region', { name: en.musicRecordings, exact: true })
+  const search = panel.getByRole('textbox', { name: en.musicRecordingSearch, exact: true })
+  await page.evaluate(() => {
+    window.recordingFixture.hold = 'music_recordings'
+  })
+  await search.fill('first recording')
+  await search.press('Enter')
+  await expect.poll(() => page.evaluate(() => !!window.recordingFixture.pending)).toBe(true)
+  await expect.poll(() => page.evaluate(() => !!window.recordingFixture.resumeSettings)).toBe(true)
+  await page.evaluate(() => window.recordingFixture.resumeSettings?.())
+  await expect(panel.locator('.recording-result')).toHaveCount(2)
+  expect(
+    await page.evaluate(() =>
+      window.recordingFixture.calls.filter((call) => call.type === 'music_recordings').map((call) => call.args),
+    ),
+  ).toEqual([
+    { query: 'first recording', page: 1 },
+    { query: 'first recording', page: 1 },
+  ])
+  await page.evaluate(() => window.recordingFixture.pending?.())
+})
 
 for (const language of ['en', 'zh-Hans'] as const) {
   test(`recording catalog preserves applied paging and exact edition context in ${language}`, async ({ page }) => {
