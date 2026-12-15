@@ -29,6 +29,7 @@ fn state() -> (tempfile::TempDir, State) {
                 instance: "instance".into(),
                 event_hub,
                 stop_request,
+                phase: watch::channel(Phase::Ready).0,
             },
             requests: Arc::new(Semaphore::new(16)),
             lifecycle_requests: Arc::new(Semaphore::new(16)),

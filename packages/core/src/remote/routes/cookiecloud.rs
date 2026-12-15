@@ -1,4 +1,6 @@
-use super::{api_context_with, api_error, route_api_context, token_equal, Transport};
+use super::{
+    api_error, header_token, route_api_context, route_api_token, server_context, Transport,
+};
 use crate::{db::run_blocking, sites::cookiecloud::LOCAL_UPLOAD_LIMIT, AppError};
 use axum::{
     body::{to_bytes, Body},
@@ -60,7 +62,7 @@ pub(super) async fn preflight(State(state): State<Transport>, mut headers: Heade
         return StatusCode::FORBIDDEN.into_response();
     };
     headers.remove(header::ORIGIN);
-    let (engine, _) = match api_context_with(&state, &headers, |_| true) {
+    let (engine, _) = match server_context(&state, &headers) {
         Ok(value) => value,
         Err(error) => return *error,
     };
@@ -105,14 +107,11 @@ pub(super) async fn upload(State(state): State<Transport>, request: Request<Body
         parts.headers.remove(header::ORIGIN);
     }
     let context = if parts.headers.contains_key("x-cookiecloud-auth") {
-        api_context_with(&state, &parts.headers, |expected| {
-            parts.headers.get_all("x-cookiecloud-auth").iter().count() == 1
-                && parts
-                    .headers
-                    .get("x-cookiecloud-auth")
-                    .and_then(|header| header.to_str().ok())
-                    .is_some_and(|provided| token_equal(provided, expected))
-        })
+        route_api_token(
+            &state,
+            &parts.headers,
+            header_token(&parts.headers, "x-cookiecloud-auth"),
+        )
     } else {
         route_api_context(&state, &parts.headers)
     };

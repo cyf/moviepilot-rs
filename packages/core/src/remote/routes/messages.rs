@@ -1,4 +1,4 @@
-use super::{api_context_with, api_error, route_api_context, token_equal, Transport};
+use super::{api_error, route_api_context, Transport};
 use crate::notifications::WechatCallback;
 use crate::{models::NotificationChannelKind, AppError, Engine, Result};
 use axum::{
@@ -9,7 +9,7 @@ use axum::{
 };
 use serde::Deserialize;
 use serde_json::{json, Value};
-use std::{collections::HashMap, sync::Arc};
+use std::collections::HashMap;
 
 #[derive(Deserialize)]
 pub(super) struct NotificationManage {
@@ -76,26 +76,10 @@ pub(super) async fn manage(
 
 #[derive(Deserialize)]
 pub(super) struct VerifyQuery {
-    token: Option<String>,
     source: Option<String>,
     echostr: Option<String>,
     #[serde(flatten)]
     wechat: Option<WechatCallback>,
-}
-
-pub(super) fn callback_context(
-    state: &Transport,
-    headers: &HeaderMap,
-    token: Option<&str>,
-) -> std::result::Result<(Arc<Engine>, super::super::super::Stored), Box<Response>> {
-    match token {
-        Some(token)
-            if !headers.contains_key("authorization") && !headers.contains_key("x-api-key") =>
-        {
-            api_context_with(state, headers, |expected| token_equal(token, expected))
-        }
-        _ => route_api_context(state, headers),
-    }
 }
 
 pub(super) async fn verify(
@@ -103,7 +87,7 @@ pub(super) async fn verify(
     Query(query): Query<VerifyQuery>,
     headers: HeaderMap,
 ) -> Response {
-    let (engine, _) = match callback_context(&state, &headers, query.token.as_deref()) {
+    let (engine, _) = match route_api_context(&state, &headers) {
         Ok(context) => context,
         Err(response) => return *response,
     };
@@ -175,17 +159,17 @@ pub(super) async fn browser_push(
 pub(super) fn synology(engine: &Engine, source: Option<&str>, bytes: &[u8]) -> Response {
     let form: HashMap<_, _> = url::form_urlencoded::parse(bytes).into_owned().collect();
     let field = |name| form.get(name).map(String::as_str);
-    let result = engine.admit_notification_message(
-        source.unwrap_or_default(),
-        NotificationChannelKind::SynologyChat,
-        field("user_id").unwrap_or_default(),
-        None,
-        field("token"),
-        field("post_id")
+    let result = engine.admit_notification_message(crate::notifications::InboundMessage {
+        source: source.unwrap_or_default(),
+        kind: NotificationChannelKind::SynologyChat,
+        actor: field("user_id").unwrap_or_default(),
+        group: None,
+        provider_token: field("token"),
+        event: field("post_id")
             .or_else(|| field("timestamp"))
             .unwrap_or_default(),
-        field("text").unwrap_or_default(),
-    );
+        text: field("text").unwrap_or_default(),
+    });
     admitted(result)
 }
 
@@ -210,15 +194,15 @@ pub(super) fn voce(engine: &Engine, source: Option<&str>, payload: &Value) -> Re
     let event = field(&payload["mid"])
         .or_else(|| field(&payload["created_at"]))
         .unwrap_or_default();
-    let result = engine.admit_notification_message(
-        source.unwrap_or_default(),
-        NotificationChannelKind::VoceChat,
-        &actor,
-        group.as_deref(),
-        None,
-        &event,
-        detail["content"].as_str().unwrap_or_default(),
-    );
+    let result = engine.admit_notification_message(crate::notifications::InboundMessage {
+        source: source.unwrap_or_default(),
+        kind: NotificationChannelKind::VoceChat,
+        actor: &actor,
+        group: group.as_deref(),
+        provider_token: None,
+        event: &event,
+        text: detail["content"].as_str().unwrap_or_default(),
+    });
     admitted(result)
 }
 

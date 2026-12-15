@@ -5,14 +5,13 @@ import type { CommandPayload, FixtureCommand } from './fixtures'
 import { navigate } from './navigate'
 
 for (const language of ['en', 'zh-Hans'] as const) {
-  test(`MCP settings, scoped tools, token lifecycle and history in ${language}`, async ({ page, context }) => {
+  test(`MCP settings, scoped tools and history in ${language}`, async ({ page }) => {
     const c = language === 'en' ? en : zhHans,
       errors: string[] = []
     page.on('pageerror', (error) => errors.push(error.message))
     page.on('console', (message) => {
       if (message.type() === 'warning' && message.text().includes('[intlify]')) errors.push(message.text())
     })
-    await context.grantPermissions(['clipboard-read', 'clipboard-write'])
     await page.addInitScript(initializeMcpFixture, { language })
     await page.goto('/')
     await navigate(page, c.settingsConnections)
@@ -20,18 +19,6 @@ for (const language of ['en', 'zh-Hans'] as const) {
     await panel.getByRole('button', { name: c.mcpTitle, exact: true }).click()
     await expect(panel.getByText(c.mcpStopped, { exact: true })).toBeVisible()
     const enabled = panel.getByRole('checkbox', { name: c.mcpEnable, exact: true })
-    const generate = panel.getByRole('button', { name: c.mcpCreateToken, exact: true })
-    await enabled.check()
-    await expect(generate).toBeDisabled()
-    await panel.getByRole('button', { name: c.mcpSave, exact: true }).click()
-    await expect(panel.getByRole('alert')).toHaveText(c.errorMcpCredentials)
-    await enabled.uncheck()
-    await generate.click()
-    const token = panel.getByLabel(c.mcpNewToken, { exact: true })
-    await expect(token).toHaveValue('abcdef0123456789'.repeat(4))
-    await panel.getByRole('button', { name: c.mcpCopyToken, exact: true }).click()
-    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('abcdef0123456789'.repeat(4))
-    await expect(panel.getByRole('button', { name: c.mcpCopied, exact: true })).toBeVisible()
     await enabled.check()
     await panel.getByRole('spinbutton', { name: c.mcpPort, exact: true }).fill('33262')
     await panel.getByRole('textbox', { name: c.mcpBindAddress, exact: true }).fill('127.0.0.1')
@@ -49,7 +36,6 @@ for (const language of ['en', 'zh-Hans'] as const) {
       port: 33262,
       tools: ['moviepilot_dashboard', 'moviepilot_start_workflow'],
     })
-    expect(JSON.stringify(await page.evaluate(() => window.mcpFixture.requests))).not.toContain('abcdef0123456789')
     const search = panel.getByRole('searchbox', { name: c.mcpFindTools, exact: true })
     await search.fill('music_recording')
     const operationName = c.mcpOperationName.replace('{name}', 'music_recording_subscriptions')
@@ -73,7 +59,6 @@ for (const language of ['en', 'zh-Hans'] as const) {
     await panel.getByRole('checkbox', { name: c.mcpSelectedOnly, exact: true }).uncheck()
     await panel.getByRole('button', { name: c.mcpTitle, exact: true }).click()
     await panel.getByRole('button', { name: c.mcpTitle, exact: true }).click()
-    await expect(token).toHaveCount(0)
     await page.evaluate(() => {
       const state = window.mcpFixture
       state.history = [
@@ -106,18 +91,6 @@ for (const language of ['en', 'zh-Hans'] as const) {
     await expect(panel.getByRole('alert')).toHaveText(c.errorMcpChanged)
     await panel.getByRole('button', { name: c.mcpReload, exact: true }).click()
     await expect(action).toBeChecked()
-    await page.evaluate(() => (window.mcpFixture.delayRotation = true))
-    await panel.getByRole('button', { name: c.mcpRotateToken, exact: true }).click()
-    await expect.poll(() => page.evaluate(() => typeof window.mcpFixture.resolveRotation)).toBe('function')
-    await panel.getByRole('button', { name: c.mcpTitle, exact: true }).click()
-    await panel.getByRole('button', { name: c.mcpTitle, exact: true }).click()
-    await page.evaluate(() => {
-      const resolve = window.mcpFixture.resolveRotation
-      if (!resolve) throw new Error('Expected a pending token rotation')
-      resolve()
-    })
-    await expect(panel.getByRole('button', { name: c.mcpRotateToken, exact: true })).toBeEnabled()
-    await expect(token).toHaveCount(0)
     await panel.screenshot({
       path: `test-results/ui/mcp-${language}.png`,
       animations: 'disabled',
@@ -144,17 +117,14 @@ function initializeMcpFixture({ language }: { language: 'en' | 'zh-Hans' }) {
       port: 33261,
       tools: ['moviepilot_dashboard'],
     },
-    token: false,
     history: [] as ServiceToolCall[],
     failSave: false,
     requests: [] as FixtureCommand[],
-    delayRotation: false,
-    resolveRotation: null as (() => void) | null,
   }
   Object.assign(window, { mcpFixture: state })
   const status = () => ({
     config: copy(state.config),
-    credential_saved: state.token,
+    credential_saved: true,
     running: state.config.enabled,
     endpoint: state.config.enabled ? `http://127.0.0.1:${state.config.port}/mcp` : null,
     api_endpoint: state.config.enabled ? `http://127.0.0.1:${state.config.port}/api` : null,
@@ -217,18 +187,8 @@ function initializeMcpFixture({ language }: { language: 'en' | 'zh-Hans' }) {
             return copy(state.history)
           case 'save_mcp_config':
             if (state.failSave) throw { code: 'mcp_changed', message: 'Backend English detail' }
-            if (args.config.enabled && !state.token)
-              throw { code: 'mcp_credentials', message: 'Backend English detail' }
             state.config = { ...args.config, revision: crypto.randomUUID() }
             return status()
-          case 'rotate_mcp_token':
-            if (state.delayRotation)
-              await new Promise<void>((resolve) => {
-                state.resolveRotation = resolve
-              })
-            state.token = true
-            state.config.revision = crypto.randomUUID()
-            return { token: 'abcdef0123456789'.repeat(4), state: status() }
           case 'test_mcp_server':
             return { protocol_version: '2025-11-25', tools: state.config.tools }
           default:

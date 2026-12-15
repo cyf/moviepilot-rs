@@ -595,75 +595,51 @@ pub(crate) fn preview_with_recognition_words(
     rules: &NamingRules,
     words: &crate::recognize::words::Words,
 ) -> Result<OrganizationPlan> {
-    preview_classified(
+    preview_classified_with_recognition(
         source,
         library,
         media,
         rules,
         words,
-        None,
-        None,
-        "",
-        &[],
-        &[],
+        PreviewOptions::default(),
     )
+    .map(|(plan, _)| plan)
 }
-#[expect(
-    clippy::too_many_arguments,
-    reason = "The preview boundary carries the complete organization context in one shared call."
-)]
-pub(crate) fn preview_classified(
-    source: &Path,
-    library: &Path,
-    media: &Media,
-    rules: &NamingRules,
-    words: &crate::recognize::words::Words,
-    classification: Option<&ClassificationSnapshot>,
-    catalog: Option<&crate::naming::NamingCatalog>,
-    subtitle_language: &str,
-    exclusions: &[fancy_regex::Regex],
-    customization: &[fancy_regex::Regex],
-) -> Result<OrganizationPlan> {
-    let (plan, _) = preview_classified_with_recognition(
-        source,
-        library,
-        media,
-        rules,
-        words,
-        classification,
-        None,
-        None,
-        catalog,
-        subtitle_language,
-        exclusions,
-        customization,
-        None,
-        0,
-        None,
-    )?;
-    Ok(plan)
+
+#[derive(Default)]
+pub(crate) struct PreviewOptions<'a> {
+    pub classification: Option<&'a ClassificationSnapshot>,
+    pub confirmed: Option<&'a ReleaseRecognition>,
+    pub torrent_files: Option<&'a HashMap<String, bool>>,
+    pub catalog: Option<&'a crate::naming::NamingCatalog>,
+    pub subtitle_language: &'a str,
+    pub exclusions: &'a [fancy_regex::Regex],
+    pub customization: &'a [fancy_regex::Regex],
+    pub movies: Option<&'a HashMap<String, MovieNaming>>,
+    pub minimum_video_bytes: u64,
+    pub tv: Option<&'a TvNaming>,
 }
-#[expect(
-    clippy::too_many_arguments,
-    reason = "The preview boundary carries the complete organization context in one shared call."
-)]
+
 pub(crate) fn preview_classified_with_recognition(
     source: &Path,
     library: &Path,
     media: &Media,
     rules: &NamingRules,
     words: &crate::recognize::words::Words,
-    classification: Option<&ClassificationSnapshot>,
-    confirmed: Option<&ReleaseRecognition>,
-    torrent_files: Option<&HashMap<String, bool>>,
-    catalog: Option<&crate::naming::NamingCatalog>,
-    subtitle_language: &str,
-    exclusions: &[fancy_regex::Regex],
-    customization: &[fancy_regex::Regex],
-    movies: Option<&HashMap<String, MovieNaming>>,
-    minimum_video_bytes: u64,
-    tv: Option<&TvNaming>,
+    options: PreviewOptions<'_>,
 ) -> Result<(OrganizationPlan, HashMap<String, ReleaseRecognition>)> {
+    let PreviewOptions {
+        classification,
+        confirmed,
+        torrent_files,
+        catalog,
+        exclusions,
+        customization,
+        movies,
+        minimum_video_bytes,
+        tv,
+        ..
+    } = options;
     media.require_tmdb()?;
     if !library.is_absolute() {
         return Err(AppError::new(
@@ -858,8 +834,7 @@ pub(crate) fn preview_classified_with_recognition(
         &mut plan,
         &mut destinations,
         words,
-        subtitle_language,
-        exclusions,
+        &options,
     )?;
     validate_entries(&plan)?;
     Ok((plan, recognitions))

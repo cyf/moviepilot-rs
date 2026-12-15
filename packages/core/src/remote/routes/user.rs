@@ -1,4 +1,5 @@
-use super::{api_error, route_api_context, Transport};
+use super::{api_error, Transport};
+use crate::{accounts::Role, remote::auth::route_api_identity};
 use axum::{
     extract::{Path, State},
     http::{HeaderMap, StatusCode},
@@ -26,11 +27,14 @@ fn preference(key: &str) -> bool {
 }
 
 pub(super) async fn current(State(state): State<Transport>, headers: HeaderMap) -> Response {
-    if let Err(response) = route_api_context(&state, &headers) {
-        return *response;
-    }
-    Json(json!({"id": 1, "name": "MoviePilot", "email": null, "is_active": true, "is_superuser": true, "avatar": null, "is_otp": false,
-        "permissions": {"discovery": true, "search": true, "subscribe": true, "manage": true, "admin": true}, "settings": {}})).into_response()
+    let (_, _, principal) = match route_api_identity(&state, &headers) {
+        Ok(context) => context,
+        Err(response) => return *response,
+    };
+    let account = principal.account;
+    let super_admin = account.role == Role::SuperAdmin;
+    Json(json!({"id": account.id, "name": account.username, "email": null, "is_active": account.enabled, "is_superuser": super_admin, "avatar": null, "is_otp": false,
+        "permissions": {"discovery": true, "search": true, "subscribe": true, "manage": true, "admin": super_admin}, "settings": {}})).into_response()
 }
 
 pub(super) async fn read(
@@ -38,11 +42,12 @@ pub(super) async fn read(
     headers: HeaderMap,
     Path(key): Path<String>,
 ) -> Response {
-    let (engine, _) = match route_api_context(&state, &headers) {
+    let (engine, _, principal) = match route_api_identity(&state, &headers) {
         Ok(context) => context,
         Err(response) => return *response,
     };
     let value = if preference(&key) {
+        let key = format!("{}/{key}", principal.account.id);
         crate::db::run_blocking(move || engine.db.get::<Value>(PREFERENCES, &key)).await
     } else {
         Ok(None)
@@ -63,7 +68,7 @@ pub(super) async fn save(
     Path(key): Path<String>,
     Json(value): Json<Value>,
 ) -> Response {
-    let (engine, _) = match route_api_context(&state, &headers) {
+    let (engine, _, principal) = match route_api_identity(&state, &headers) {
         Ok(context) => context,
         Err(response) => return *response,
     };
@@ -73,6 +78,7 @@ pub(super) async fn save(
     if serde_json::to_vec(&value).map_or(true, |bytes| bytes.len() > 65536) {
         return StatusCode::PAYLOAD_TOO_LARGE.into_response();
     }
+    let key = format!("{}/{key}", principal.account.id);
     match crate::db::run_blocking(move || engine.db.put(PREFERENCES, &key, &value)).await {
         Ok(()) => Json(json!({"success": true, "data": null})).into_response(),
         Err(error) => api_error(

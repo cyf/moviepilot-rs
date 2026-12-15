@@ -15,6 +15,8 @@ name = "mpd"
 path = "src/daemon.rs"
 
 [dependencies]
+rpassword = "7"
+zeroize = "1"
 moviepilot-core = { path = "../../packages/core" }
 moviepilot-runtime = { path = "../../packages/runtime" }
 clap = { version = "4", features = ["derive"] }

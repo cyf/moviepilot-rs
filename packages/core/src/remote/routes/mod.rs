@@ -1,4 +1,6 @@
-use super::{api_context_with, api_error, route_api_context, token_equal, Transport};
+use super::{
+    api_error, header_token, route_api_context, route_api_token, server_context, Transport,
+};
 use crate::{metadata::HttpArtwork, providers::ArtworkProvider, AppError, Engine};
 use axum::{
     body::{to_bytes, Body},
@@ -1365,7 +1367,6 @@ async fn handle_api_storage_list(
 #[derive(serde::Deserialize)]
 struct MessageQuery {
     source: Option<String>,
-    token: Option<String>,
     #[serde(flatten)]
     wechat: Option<crate::notifications::WechatCallback>,
 }
@@ -1378,20 +1379,13 @@ async fn handle_api_message(
     let (parts, body) = request.into_parts();
     let headers = &parts.headers;
     let context = if headers.contains_key("x-telegram-bot-api-secret-token") {
-        api_context_with(&state, headers, |expected| {
-            let name = "x-telegram-bot-api-secret-token";
-            headers.get_all(name).iter().count() == 1
-                && headers
-                    .get(name)
-                    .and_then(|value| value.to_str().ok())
-                    .is_some_and(|token| {
-                        let secret =
-                            hex::encode(Sha256::digest(format!("telegram-webhook:{expected}")));
-                        token_equal(token, &secret)
-                    })
-        })
+        route_api_token(
+            &state,
+            headers,
+            header_token(headers, "x-telegram-bot-api-secret-token"),
+        )
     } else {
-        messages::callback_context(&state, headers, query.token.as_deref())
+        route_api_context(&state, headers)
     };
     let (engine, _) = match context {
         Ok(context) => context,
@@ -1483,7 +1477,7 @@ async fn handle_api_seerr(State(state): State<Transport>, request: Request<Body>
         if let Some(token) = parts.headers[header::AUTHORIZATION]
             .to_str()
             .ok()
-            .filter(|value| value.len() == 64)
+            .filter(|value| value.starts_with("mp_"))
         {
             if let Ok(mut value) = HeaderValue::from_str(&format!("Bearer {token}")) {
                 value.set_sensitive(true);

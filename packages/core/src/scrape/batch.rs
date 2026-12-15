@@ -91,6 +91,11 @@ fn shared(a: &ScrapePlan, left: &ScrapeEntry, b: &ScrapePlan, right: &ScrapeEntr
         _ => false,
     }
 }
+struct ScrapeTargets {
+    nfo: bool,
+    artwork: bool,
+}
+
 impl Engine {
     pub fn scrape_batches(&self) -> Result<Vec<ScrapeBatch>> {
         self.read_scrape_batches(false)
@@ -190,23 +195,29 @@ impl Engine {
         let flag = Arc::new(AtomicBool::new(false));
         lock(&self.cancellations)?.insert(job.id.clone(), flag.clone());
         let result = self
-            .prepare_scrape_batch(requests, nfo, artwork, settings, root, &job.id, &flag)
+            .prepare_scrape_batch(
+                requests,
+                ScrapeTargets { nfo, artwork },
+                settings,
+                root,
+                &job.id,
+                &flag,
+            )
             .await;
         lock(&self.cancellations)?.remove(&job.id);
         self.finish(job, &result.as_ref().map(|_| ()).map_err(Clone::clone))?;
         result
     }
-    #[allow(clippy::too_many_arguments)]
     async fn prepare_scrape_batch(
         self: &Arc<Self>,
         requests: Vec<ScrapeBatchRequest>,
-        nfo: bool,
-        artwork: bool,
+        targets: ScrapeTargets,
         settings: Settings,
         root: PathBuf,
         job_id: &str,
         flag: &Arc<AtomicBool>,
     ) -> Result<ScrapeBatch> {
+        let ScrapeTargets { nfo, artwork } = targets;
         let mut batch = ScrapeBatch {
             id: id(),
             root: root.to_string_lossy().into_owned(),

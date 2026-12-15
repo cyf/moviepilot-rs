@@ -13,6 +13,126 @@ servers:
 security:
   - bearerAuth: []
 paths:
+  /api/v1/auth/login:
+    post:
+      operationId: signIn
+      security: []
+      description: Exchange a MoviePilot username and password for a desktop session token.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [username, password]
+              properties:
+                username: { type: string }
+                password: { type: string, format: password, writeOnly: true }
+      responses:
+        "200": { $ref: "#/components/responses/AccountEnvelope" }
+        "401": { description: Invalid credentials }
+        "429": { description: Too many sign-in attempts }
+  /api/v1/auth/session:
+    get:
+      operationId: getSignedInAccount
+      description: Return the account associated with the desktop session.
+      responses:
+        "200": { $ref: "#/components/responses/AccountEnvelope" }
+    delete:
+      operationId: signOut
+      description: Revoke the current desktop session.
+      responses:
+        "200": { $ref: "#/components/responses/AccountEnvelope" }
+  /api/v1/accounts:
+    get:
+      operationId: listAccounts
+      description: List accounts as a super administrator.
+      responses:
+        "200": { $ref: "#/components/responses/AccountEnvelope" }
+        "403": { description: Super administrator session required }
+    post:
+      operationId: createAccount
+      description: Create an account as a super administrator.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [username, password, role]
+              properties:
+                username: { type: string }
+                password: { type: string, format: password, writeOnly: true }
+                role: { $ref: "#/components/schemas/AccountRole" }
+      responses:
+        "200": { $ref: "#/components/responses/AccountEnvelope" }
+        "403": { description: Super administrator session required }
+  /api/v1/accounts/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    patch:
+      operationId: setAccountAccess
+      description: Change a role or suspend an account as a super administrator.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [role, enabled]
+              properties:
+                role: { $ref: "#/components/schemas/AccountRole" }
+                enabled: { type: boolean }
+      responses:
+        "200": { $ref: "#/components/responses/AccountEnvelope" }
+        "403": { description: Super administrator session required }
+        "409": { description: The last enabled super administrator must retain access }
+  /api/v1/auth/tokens:
+    get:
+      operationId: listAccountTokens
+      description: List active token metadata for the signed-in account.
+      responses:
+        "200": { $ref: "#/components/responses/AccountEnvelope" }
+    post:
+      operationId: issueAccountToken
+      description: Issue an independent REST or HTTP MCP bearer token. The response is the only time the token secret is returned.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [access, days]
+              properties:
+                days: { type: integer, minimum: 1, maximum: 365 }
+                access:
+                  oneOf:
+                    - type: object
+                      additionalProperties: false
+                      required: [kind, operations]
+                      properties:
+                        kind: { const: rest }
+                        operations: { type: array, minItems: 1, uniqueItems: true, items: { type: string } }
+                    - type: object
+                      additionalProperties: false
+                      required: [kind, tools]
+                      properties:
+                        kind: { const: mcp }
+                        tools: { type: array, minItems: 1, uniqueItems: true, items: { type: string } }
+      responses:
+        "200": { $ref: "#/components/responses/AccountEnvelope" }
+  /api/v1/auth/tokens/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    delete:
+      operationId: revokeAccountToken
+      description: Revoke a token issued to the signed-in account.
+      responses:
+        "200": { $ref: "#/components/responses/AccountEnvelope" }
   /api/v1/status:
     get:
       operationId: getServerStatus
@@ -188,6 +308,11 @@ paths:
         "401": { description: Missing or invalid bearer token }
 components:
   responses:
+    AccountEnvelope:
+      description: Account or token response
+      content:
+        application/json: { schema: { $ref: "#/components/schemas/Envelope" } }
+  responses:
     TorrentFiles:
       description: Torrent files and the current selection revision.
       content:
@@ -206,6 +331,9 @@ components:
       content:
         application/json: { schema: { $ref: "#/components/schemas/MediaCoverageQuery" } }
   schemas:
+    AccountRole:
+      type: string
+      enum: [super_admin, admin, operator, viewer]
     TorrentFiles:
       type: object
       required: [hash, revision, files, read_at]

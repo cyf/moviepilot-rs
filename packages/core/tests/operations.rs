@@ -155,7 +155,6 @@ fn new_operations_default_to_actions_and_credential_administration_stays_local()
         }
     }
     for name in [
-        "rotate_mcp_token",
         "save_mcp_config",
         "test_mcp_server",
         "set_secret",

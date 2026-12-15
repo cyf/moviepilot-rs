@@ -148,9 +148,14 @@ function ServerChooser({
 }) {
   const [target, setTarget] = useState(selection.session?.target ?? selection.target)
   const [endpoint, setEndpoint] = useState(selection.endpoint ?? '')
-  const [token, setToken] = useState('')
+  const [remoteUsername, setRemoteUsername] = useState('')
+  const [remotePassword, setRemotePassword] = useState('')
   const [busy, setBusy] = useState(false)
   const [failure, setFailure] = useState('')
+  const [setup, setSetup] = useState(false)
+  const [username, setUsername] = useState('')
+  const [password, setPassword] = useState('')
+  const [confirmation, setConfirmation] = useState('')
   const rememberedEndpoint = !!selection.endpoint && endpoint.trim() === selection.endpoint
   const title = t(cancel ? 'switchServer' : 'chooseServer')
 
@@ -160,14 +165,42 @@ function ServerChooser({
     setBusy(true)
     setFailure('')
     try {
+      if (setup && target === 'local') {
+        if (password !== confirmation) {
+          setFailure(t('initialPasswordMismatch'))
+          return
+        }
+        await invoke('initialize_local', { username: username.trim(), password })
+        setSetup(false)
+        setPassword('')
+        setConfirmation('')
+      }
       const session = await invoke<ServerSession>('select_server', {
         target,
         endpoint: target === 'remote' ? endpoint.trim() : null,
-        token: target === 'remote' ? token.trim() || null : null,
+        username: target === 'remote' ? remoteUsername.trim() || null : null,
+        password: target === 'remote' ? remotePassword || null : null,
       })
+      setRemotePassword('')
       connected(session)
     } catch (error) {
-      setFailure(errorMessage(error))
+      if (
+        target === 'local' &&
+        error &&
+        typeof error === 'object' &&
+        'code' in error &&
+        error.code === 'setup_required'
+      ) {
+        setSetup(true)
+      } else {
+        if (error && typeof error === 'object' && 'code' in error && error.code === 'already_initialized') {
+          setSetup(false)
+          setPassword('')
+          setConfirmation('')
+        }
+        setFailure(errorMessage(error))
+      }
+    } finally {
       setBusy(false)
     }
   }
@@ -181,11 +214,42 @@ function ServerChooser({
         onChange={(_, { value }) => {
           setTarget(value === 'remote' ? 'remote' : 'local')
           setFailure('')
+          setPassword('')
+          setConfirmation('')
+          setRemotePassword('')
         }}
       >
         <Radio value="local" label={t('serverLocal')} disabled={busy} />
         <Radio value="remote" label={t('serverRemote')} disabled={busy} />
       </RadioGroup>
+      {target === 'local' && setup && (
+        <>
+          <Field label={t('initialAdminUsername')} required>
+            <Input
+              value={username}
+              autoComplete="username"
+              maxLength={128}
+              onChange={(_, { value }) => setUsername(value)}
+            />
+          </Field>
+          <Field label={t('initialAdminPassword')} hint={t('initialPasswordHint')} required>
+            <Input
+              type="password"
+              value={password}
+              autoComplete="new-password"
+              onChange={(_, { value }) => setPassword(value)}
+            />
+          </Field>
+          <Field label={t('initialAdminConfirmPassword')} required>
+            <Input
+              type="password"
+              value={confirmation}
+              autoComplete="new-password"
+              onChange={(_, { value }) => setConfirmation(value)}
+            />
+          </Field>
+        </>
+      )}
       {target === 'remote' && (
         <>
           <Field label={t('remoteConnectionEndpoint')} required>
@@ -197,17 +261,25 @@ function ServerChooser({
               onChange={(_, { value }) => setEndpoint(value)}
             />
           </Field>
+          <Field label={t('remoteAccountUsername')} required={!rememberedEndpoint}>
+            <Input
+              value={remoteUsername}
+              autoComplete="username"
+              disabled={busy}
+              onChange={(_, { value }) => setRemoteUsername(value)}
+            />
+          </Field>
           <Field
-            label={t('remoteConnectionToken')}
+            label={t('initialAdminPassword')}
             required={!rememberedEndpoint}
-            hint={rememberedEndpoint ? t('savedServerToken') : undefined}
+            hint={rememberedEndpoint ? t('remoteSavedSession') : undefined}
           >
             <Input
               type="password"
-              value={token}
-              autoComplete="off"
+              value={remotePassword}
+              autoComplete="current-password"
               disabled={busy}
-              onChange={(_, { value }) => setToken(value)}
+              onChange={(_, { value }) => setRemotePassword(value)}
             />
           </Field>
         </>
@@ -228,7 +300,9 @@ function ServerChooser({
           </Button>
         )}
         <Button appearance="primary" type="submit" disabled={busy} icon={busy ? <Spinner size="tiny" /> : undefined}>
-          {t(busy ? 'startupConnecting' : 'remoteConnectionConnect')}
+          {t(
+            busy ? 'startupConnecting' : target === 'local' && setup ? 'createInitialAdmin' : 'remoteConnectionConnect',
+          )}
         </Button>
       </div>
     </form>

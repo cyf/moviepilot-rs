@@ -90,6 +90,68 @@ impl Fixture {
 }
 
 #[tokio::test]
+async fn daemon_setup_allows_only_local_status_and_initialization_until_ready() {
+    use moviepilot_core::accounts::Role;
+
+    let root = tempfile::tempdir().unwrap();
+    let lease = RuntimeLease::acquire(root.path()).unwrap();
+    let engine = Engine::with_vault(root.path(), Arc::new(NoVault)).unwrap();
+    let server = control::start_daemon(engine.clone(), &lease).await.unwrap();
+    let client = Client::connect(root.path()).unwrap();
+    let initial_status = client.status().await.unwrap();
+    assert_eq!(initial_status.state, "setup_required");
+    let request = json!({"type": "get_settings"});
+    assert_eq!(
+        client.execute(&request).await.unwrap_err().code,
+        "setup_required"
+    );
+    assert_eq!(
+        client.events(None, 0).await.unwrap_err().code,
+        "setup_required"
+    );
+    assert_eq!(client.stop(true).await.unwrap_err().code, "setup_required");
+    assert_eq!(
+        client
+            .initialize("owner".into(), "short".into())
+            .await
+            .unwrap_err()
+            .code,
+        "password_invalid"
+    );
+    let password = "fixture-long-password";
+    let (result, ()) = tokio::join!(client.initialize("owner".into(), password.into()), async {
+        server.initialized().await;
+        assert_eq!(client.status().await.unwrap().state, "starting");
+        server.mark_ready();
+    });
+    let account = result.unwrap();
+    assert_eq!(account.role, Role::SuperAdmin);
+    let status = client.status().await.unwrap();
+    assert_eq!(status.state, "running");
+    assert_eq!(status.instance, initial_status.instance);
+    assert!(client.execute(&request).await.is_ok());
+    assert_eq!(
+        client
+            .initialize("second".into(), password.into())
+            .await
+            .unwrap_err()
+            .code,
+        "already_initialized"
+    );
+    server.shutdown().await;
+    drop(engine);
+
+    let engine = Engine::with_vault(root.path(), Arc::new(NoVault)).unwrap();
+    let server = control::start_daemon(engine, &lease).await.unwrap();
+    server.initialized().await;
+    let restarted = Client::connect(root.path()).unwrap();
+    assert_eq!(restarted.status().await.unwrap().state, "starting");
+    server.mark_ready();
+    assert!(restarted.execute(&request).await.is_ok());
+    server.shutdown().await;
+}
+
+#[tokio::test]
 async fn control_credential_updates_refresh_indicators_with_safe_events_only_after_publication() {
     let vault = Arc::new(MemoryVault::default());
     let fixture = Fixture::with_vault(vault.clone()).await;

@@ -1,9 +1,10 @@
-#[path = "common/recording_subscriptions.rs"]
-mod fixture;
-#[path = "common/fjall.rs"]
-mod fjall;
-use fixture::*;
-use fjall::{collection_len, events_with_prefix, payload_for_event};
+#[path = "../common/history_counts.rs"]
+mod history_counts;
+use super::fixture::*;
+#[path = "../common/event_payload.rs"]
+mod event_payload;
+use event_payload::payload_for_event;
+use history_counts::{collection_len, events_with_prefix};
 use moviepilot_core::{
     db::WriteFailure,
     models::{DownloadTaskState, Job, Notification},

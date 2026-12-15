@@ -145,6 +145,12 @@ pub(crate) async fn preview_cancellable<T>(
     }
 }
 
+pub(crate) struct MovieIdentification<'a> {
+    pub identify_each_movie: bool,
+    pub rules: &'a NamingRules,
+    pub policy_revision: Option<&'a str>,
+}
+
 impl Engine {
     pub fn postprocess_tasks(&self) -> Result<Vec<PostprocessTask>> {
         self.db.list("postprocess")
@@ -404,17 +410,19 @@ impl Engine {
         Ok(None)
     }
 
-    #[allow(clippy::too_many_arguments)]
     pub(crate) async fn identify_download_movies(
         &self,
         files: &[PathBuf],
         words: &crate::recognize::words::Words,
         primary: &Media,
-        identify_each_movie: bool,
-        rules: &NamingRules,
-        policy_revision: Option<&str>,
+        options: MovieIdentification<'_>,
         flag: &AtomicBool,
     ) -> Result<std::collections::HashMap<String, crate::organize::MovieNaming>> {
+        let MovieIdentification {
+            identify_each_movie,
+            rules,
+            policy_revision,
+        } = options;
         let mut movies = std::collections::HashMap::new();
         if files.len() < 2 {
             return Ok(movies);

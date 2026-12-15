@@ -255,7 +255,6 @@ impl Inventory {
             .cloned()
             .collect()
     }
-    #[allow(clippy::too_many_arguments)]
     pub(super) fn append_companions(
         &self,
         source: &Path,
@@ -263,9 +262,10 @@ impl Inventory {
         plan: &mut OrganizationPlan,
         destinations: &mut HashSet<String>,
         words: &Words,
-        subtitle_language: &str,
-        exclusions: &[fancy_regex::Regex],
+        options: &super::PreviewOptions<'_>,
     ) -> Result<()> {
+        let subtitle_language = options.subtitle_language;
+        let exclusions = options.exclusions;
         let selected = plan
             .entries
             .iter()

@@ -10663,23 +10663,6 @@
     "has_args": true
   },
   {
-    "name": "rotate_mcp_token",
-    "description": "Rotate mcp token.",
-    "input_schema": {
-      "type": "object",
-      "properties": {
-        "revision": {
-          "type": "string"
-        }
-      },
-      "required": ["revision"],
-      "additionalProperties": false
-    },
-    "read_only": false,
-    "mcp_exposed": false,
-    "has_args": true
-  },
-  {
     "name": "rotate_media_server_callback_token",
     "description": "Rotate media server callback token.",
     "input_schema": {

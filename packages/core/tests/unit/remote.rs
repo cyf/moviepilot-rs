@@ -93,8 +93,21 @@ async fn torrent_file_rest_endpoints_check_authentication_and_apply_a_reviewed_s
         .mount(&downloader)
         .await;
     let root = tempfile::tempdir().unwrap();
-    let token = "d".repeat(64);
-    let engine = Engine::with_vault(root.path(), Arc::new(TokenVault(token.clone()))).unwrap();
+    let engine = Engine::with_vault(root.path(), Arc::new(TokenVault("fixture".into()))).unwrap();
+    let accounts = crate::accounts::Accounts::new(&engine.db);
+    use crate::accounts::Access;
+    let owner = accounts
+        .initialize("fixture-owner", "fixture-only long passphrase")
+        .unwrap();
+    let token = accounts
+        .issue_token(
+            owner.id,
+            Access::Rest {
+                operations: ["compatibility_api".into()].into(),
+            },
+            chrono::TimeDelta::hours(1),
+        )
+        .unwrap();
     let mut settings = engine.settings().unwrap();
     settings.qbittorrent_url = downloader.uri();
     engine.save_settings(settings).unwrap();
@@ -107,7 +120,6 @@ async fn torrent_file_rest_endpoints_check_authentication_and_apply_a_reviewed_s
             port,
             ..Default::default()
         },
-        token_revision: Some("test-token".into()),
     };
     engine.db.put("mcp", "server", &stored).unwrap();
     engine.mcp_runtime.lock().unwrap().port = Some(port);
@@ -125,7 +137,7 @@ async fn torrent_file_rest_endpoints_check_authentication_and_apply_a_reviewed_s
     assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
     let listed: Value = client
         .get(&files)
-        .bearer_auth(&token)
+        .bearer_auth(&token.token)
         .send()
         .await
         .unwrap()
@@ -137,7 +149,7 @@ async fn torrent_file_rest_endpoints_check_authentication_and_apply_a_reviewed_s
     let change = json!({"revision":listed["data"]["revision"],"wanted":[0,1],"confirmed":true});
     let updated: Value = client
         .put(&files)
-        .bearer_auth(&token)
+        .bearer_auth(&token.token)
         .json(&change)
         .send()
         .await
@@ -152,7 +164,7 @@ async fn torrent_file_rest_endpoints_check_authentication_and_apply_a_reviewed_s
     assert_ne!(updated["data"]["revision"], listed["data"]["revision"]);
     let stale = client
         .put(&files)
-        .bearer_auth(&token)
+        .bearer_auth(&token.token)
         .json(&change)
         .send()
         .await
@@ -188,8 +200,22 @@ async fn manual_rest_transfer_includes_matching_sidecars_for_a_selected_video() 
         std::fs::write(incoming.join(name), bytes).unwrap();
     }
 
-    let token = "f".repeat(64);
-    let engine = Engine::with_vault(profile.path(), Arc::new(TokenVault(token.clone()))).unwrap();
+    let engine =
+        Engine::with_vault(profile.path(), Arc::new(TokenVault("fixture".into()))).unwrap();
+    let accounts = crate::accounts::Accounts::new(&engine.db);
+    use crate::accounts::Access;
+    let owner = accounts
+        .initialize("fixture-owner", "fixture-only long passphrase")
+        .unwrap();
+    let token = accounts
+        .issue_token(
+            owner.id,
+            Access::Rest {
+                operations: ["compatibility_api".into()].into(),
+            },
+            chrono::TimeDelta::hours(1),
+        )
+        .unwrap();
     let mut settings = engine.settings().unwrap();
     settings.library_path = library.path().to_str().unwrap().into();
     settings.tmdb_url = metadata.uri();
@@ -206,7 +232,6 @@ async fn manual_rest_transfer_includes_matching_sidecars_for_a_selected_video() 
             port,
             ..Default::default()
         },
-        token_revision: Some("test-token".into()),
     };
     engine.db.put("mcp", "server", &stored).unwrap();
     engine.mcp_runtime.lock().unwrap().port = Some(port);
@@ -227,7 +252,7 @@ async fn manual_rest_transfer_includes_matching_sidecars_for_a_selected_video() 
     for preview in [true, false] {
         let response: Value = client
             .post(format!("http://{address}/api/v1/transfer/manual"))
-            .bearer_auth(&token)
+            .bearer_auth(&token.token)
             .json(&json!({
                 "fileitem": {"path": format!("{library_path}/Incoming/Film.mkv")},
                 "target_path": library_path,
@@ -270,8 +295,24 @@ async fn manual_rest_transfer_includes_matching_sidecars_for_a_selected_video() 
 #[tokio::test]
 async fn http2_multiplexes_rest_and_mcp_while_an_event_poll_waits() {
     let root = tempfile::tempdir().unwrap();
-    let token = "a".repeat(64);
-    let engine = Engine::with_vault(root.path(), Arc::new(TokenVault(token.clone()))).unwrap();
+    let engine = Engine::with_vault(root.path(), Arc::new(TokenVault("fixture".into()))).unwrap();
+    let accounts = crate::accounts::Accounts::new(&engine.db);
+    use crate::accounts::Access;
+    let owner = accounts
+        .initialize("fixture-owner", "fixture-only long passphrase")
+        .unwrap();
+    let token = accounts
+        .issue_token(owner.id, Access::Desktop, chrono::TimeDelta::hours(1))
+        .unwrap();
+    let mcp = accounts
+        .issue_token(
+            owner.id,
+            Access::Mcp {
+                tools: ["moviepilot_dashboard".into()].into(),
+            },
+            chrono::TimeDelta::hours(1),
+        )
+        .unwrap();
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let address = listener.local_addr().unwrap();
     let port = address.port();
@@ -281,7 +322,6 @@ async fn http2_multiplexes_rest_and_mcp_while_an_event_poll_waits() {
             port,
             ..Default::default()
         },
-        token_revision: Some("test-token".into()),
     };
     engine.db.put("mcp", "server", &stored).unwrap();
     engine.mcp_runtime.lock().unwrap().port = Some(port);
@@ -318,7 +358,7 @@ async fn http2_multiplexes_rest_and_mcp_while_an_event_poll_waits() {
     let events_url = format!("{base}/api/v1/events");
     let initial = client
         .post(&events_url)
-        .bearer_auth(&token)
+        .bearer_auth(&token.token)
         .json(&json!({}))
         .send()
         .await
@@ -329,7 +369,7 @@ async fn http2_multiplexes_rest_and_mcp_while_an_event_poll_waits() {
     let initial: Value = initial.json().await.unwrap();
     let poll = client
         .post(&events_url)
-        .bearer_auth(&token)
+        .bearer_auth(&token.token)
         .header("x-test-event-poll", "1")
         .json(&json!({"cursor":initial["data"]["cursor"],"wait_seconds":25}));
     let pending = tokio::spawn(async move { poll.send().await.unwrap() });
@@ -339,11 +379,11 @@ async fn http2_multiplexes_rest_and_mcp_while_an_event_poll_waits() {
 
     let api = client
         .get(format!("{base}/api/v1/status"))
-        .bearer_auth(&token)
+        .bearer_auth(&token.token)
         .send();
     let mcp = client
         .post(format!("{base}/mcp"))
-        .bearer_auth(&token)
+        .bearer_auth(&mcp.token)
         .header("accept", "application/json, text/event-stream")
         .json(&json!({
             "jsonrpc":"2.0", "id":1, "method":"initialize",

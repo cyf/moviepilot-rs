@@ -1798,9 +1798,11 @@ impl Engine {
                 &movie_files,
                 &words,
                 &media,
-                identify_each_movie,
-                &rules,
-                policy_revision.as_deref(),
+                crate::postprocess::MovieIdentification {
+                    identify_each_movie,
+                    rules: &rules,
+                    policy_revision: policy_revision.as_deref(),
+                },
                 flag,
             ))
             .await?
@@ -1822,16 +1824,18 @@ impl Engine {
                     &media_copy,
                     rules,
                     &words,
-                    classification.as_ref(),
-                    None,
-                    torrent_files.as_ref(),
-                    catalog.as_ref(),
-                    &subtitle_language,
-                    &exclusions,
-                    &customization,
-                    Some(&movies),
-                    minimum_video_bytes,
-                    (media_copy.kind == "tv").then_some(&tv),
+                    organize::PreviewOptions {
+                        classification: classification.as_ref(),
+                        torrent_files: torrent_files.as_ref(),
+                        catalog: catalog.as_ref(),
+                        subtitle_language: &subtitle_language,
+                        exclusions: &exclusions,
+                        customization: &customization,
+                        movies: Some(&movies),
+                        minimum_video_bytes,
+                        tv: (media_copy.kind == "tv").then_some(&tv),
+                        ..Default::default()
+                    },
                 );
                 let (mut plan, recognitions) = preview(&rules)?;
                 let alternate = if default_upgrade_naming

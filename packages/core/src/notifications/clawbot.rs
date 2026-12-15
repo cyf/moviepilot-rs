@@ -460,15 +460,15 @@ impl Engine {
             }) {
                 self.save_clawbot_state(channel, &context_key(channel), context)?;
             }
-            match self.admit_notification_message(
-                &channel.config.id,
-                NotificationChannelKind::WechatClawBot,
+            match self.admit_notification_message(crate::notifications::InboundMessage {
+                source: &channel.config.id,
+                kind: NotificationChannelKind::WechatClawBot,
                 actor,
-                None,
-                Some(&channel.revision),
-                &event,
-                &text,
-            ) {
+                group: None,
+                provider_token: Some(&channel.revision),
+                event: &event,
+                text: &text,
+            }) {
                 Ok(()) => {}
                 Err(error)
                     if matches!(error.code.as_str(), "message_forbidden" | "message_input") => {}

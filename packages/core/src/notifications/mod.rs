@@ -3,6 +3,7 @@ mod clawbot;
 mod discord_gateway;
 mod enterprise;
 mod inbound;
+pub(crate) use inbound::InboundMessage;
 mod slack_socket;
 mod transport;
 mod wechat_callback;

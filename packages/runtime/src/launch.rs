@@ -153,13 +153,14 @@ async fn ready(profile: &Path) -> Result<Option<Client>> {
     if status.version != env!("CARGO_PKG_VERSION") {
         return Err(AppError::new("daemon_version", "The running daemon belongs to another application version. Stop it with the matching mpc client before restarting this version."));
     }
-    if status.state != "running" {
-        return Err(AppError::retryable(
+    match status.state.as_str() {
+        "running" | "setup_required" => Ok(Some(client)),
+        "starting" => Ok(None),
+        _ => Err(AppError::retryable(
             "daemon_stopping",
             "The daemon is stopping. Wait for it to finish before starting it again.",
-        ));
+        )),
     }
-    Ok(Some(client))
 }
 
 fn reap(child: Option<Process>) {

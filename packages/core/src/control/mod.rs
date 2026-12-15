@@ -25,7 +25,7 @@ use tokio::{
     task::JoinHandle,
 };
 
-const DISCOVERY_VERSION: u32 = 3;
+const DISCOVERY_VERSION: u32 = 4;
 const DISCOVERY_FILE: &str = "control.json";
 pub const MAX_REQUEST_BYTES: usize = 16 * 1024 * 1024;
 pub const MAX_RESPONSE_BYTES: usize = 16 * 1024 * 1024;
@@ -72,6 +72,14 @@ struct Lifecycle {
     instance: String,
     event_hub: Arc<events::EventHub>,
     stop_request: watch::Sender<bool>,
+    phase: watch::Sender<Phase>,
+}
+
+#[derive(Clone, Copy, Eq, PartialEq)]
+enum Phase {
+    SetupRequired,
+    Starting,
+    Ready,
 }
 
 struct ListenerExit {
@@ -96,7 +104,11 @@ impl Lifecycle {
             state: if *self.stop_request.borrow() {
                 "stopping"
             } else {
-                "running"
+                match *self.phase.borrow() {
+                    Phase::SetupRequired => "setup_required",
+                    Phase::Starting => "starting",
+                    Phase::Ready => "running",
+                }
             }
             .into(),
             pid: std::process::id(),
@@ -134,9 +146,19 @@ pub struct ControlServer {
     stop_signal: watch::Sender<bool>,
     event_hub: Arc<events::EventHub>,
     event_task: JoinHandle<()>,
+    phase: watch::Sender<Phase>,
 }
 
 impl ControlServer {
+    pub fn mark_ready(&self) {
+        self.phase.send_replace(Phase::Ready);
+    }
+
+    pub async fn initialized(&self) {
+        let mut phase = self.phase.subscribe();
+        let _ = phase.wait_for(|phase| *phase != Phase::SetupRequired).await;
+    }
+
     pub async fn stop_requested(&self) {
         let mut receiver = self.stop_request.clone();
         loop {
@@ -200,6 +222,23 @@ impl Drop for ControlServer {
 }
 
 pub async fn start(engine: Arc<Engine>, lease: &RuntimeLease) -> Result<ControlServer> {
+    start_with_phase(engine, lease, Phase::Ready).await
+}
+
+pub async fn start_daemon(engine: Arc<Engine>, lease: &RuntimeLease) -> Result<ControlServer> {
+    let phase = if crate::accounts::Accounts::new(&engine.db).initialized()? {
+        Phase::Starting
+    } else {
+        Phase::SetupRequired
+    };
+    start_with_phase(engine, lease, phase).await
+}
+
+async fn start_with_phase(
+    engine: Arc<Engine>,
+    lease: &RuntimeLease,
+    phase: Phase,
+) -> Result<ControlServer> {
     if engine.root.canonicalize()? != lease.profile() {
         return Err(AppError::new(
             "control_profile",
@@ -225,14 +264,18 @@ pub async fn start(engine: Arc<Engine>, lease: &RuntimeLease) -> Result<ControlS
             "This engine already has a local control listener.",
         ));
     }
-    let result = start_inner(engine, lease).await;
+    let result = start_inner(engine, lease, phase).await;
     if result.is_err() {
         lease.0.started.store(false, Ordering::Release);
     }
     result
 }
 
-async fn start_inner(engine: Arc<Engine>, lease: &RuntimeLease) -> Result<ControlServer> {
+async fn start_inner(
+    engine: Arc<Engine>,
+    lease: &RuntimeLease,
+    phase: Phase,
+) -> Result<ControlServer> {
     let listener = TcpListener::bind((std::net::Ipv4Addr::LOCALHOST, 0)).await?;
     let port = listener.local_addr()?.port();
     let accepting = Arc::new(AtomicBool::new(true));
@@ -244,6 +287,7 @@ async fn start_inner(engine: Arc<Engine>, lease: &RuntimeLease) -> Result<Contro
         instance,
         event_hub: event_hub.clone(),
         stop_request,
+        phase: watch::channel(phase).0,
     };
     let socket_name = format!("moviepilot-{}", uuid::Uuid::new_v4().simple());
     let name = rpc::socket_name(&socket_name)?;
@@ -261,7 +305,13 @@ async fn start_inner(engine: Arc<Engine>, lease: &RuntimeLease) -> Result<Contro
         accepting: accepting.clone(),
         event_hub: event_hub.clone(),
     };
-    let router = transport::router(engine, port, lease.clone(), accepting.clone());
+    let router = transport::router(
+        engine,
+        port,
+        lease.clone(),
+        accepting.clone(),
+        lifecycle.phase.subscribe(),
+    );
     let discovery = lease.profile().join("run").join(DISCOVERY_FILE);
     files::publish(
         &discovery,
@@ -297,6 +347,7 @@ async fn start_inner(engine: Arc<Engine>, lease: &RuntimeLease) -> Result<Contro
         stop_signal: lifecycle.stop_request,
         event_hub,
         event_task,
+        phase: lifecycle.phase,
     })
 }
 
@@ -306,6 +357,25 @@ pub struct DaemonStatus {
     pub pid: u32,
     pub version: String,
     pub instance: String,
+}
+
+#[derive(Serialize, Deserialize)]
+pub(crate) struct InitialAdministrator {
+    username: String,
+    password: String,
+}
+
+impl std::fmt::Debug for InitialAdministrator {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("InitialAdministrator")
+    }
+}
+
+impl Drop for InitialAdministrator {
+    fn drop(&mut self) {
+        use zeroize::Zeroize;
+        self.password.zeroize();
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -409,6 +479,33 @@ impl Client {
         match client.status(context).await {
             Ok(Ok(status)) => Ok(status),
             Ok(Err(error)) => Err(error),
+            Err(error) => Err(self.rpc_failed(error).await),
+        }
+    }
+
+    pub async fn manage_accounts(&self, request: crate::accounts::AccountRequest) -> Result<Value> {
+        self.validate_discovery()?;
+        let client = self.rpc_client().await?;
+        let mut context = tarpc::context::current();
+        context.deadline = Instant::now() + Duration::from_secs(30);
+        match client.manage_accounts(context, request).await {
+            Ok(result) => result,
+            Err(error) => Err(self.rpc_failed(error).await),
+        }
+    }
+
+    pub async fn initialize(
+        &self,
+        username: String,
+        password: String,
+    ) -> Result<crate::accounts::Account> {
+        let administrator = InitialAdministrator { username, password };
+        self.validate_discovery()?;
+        let client = self.rpc_client().await?;
+        let mut context = tarpc::context::current();
+        context.deadline = Instant::now() + Duration::from_secs(30);
+        match client.initialize(context, administrator).await {
+            Ok(result) => result,
             Err(error) => Err(self.rpc_failed(error).await),
         }
     }

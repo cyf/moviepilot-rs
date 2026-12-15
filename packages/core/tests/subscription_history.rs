@@ -1,7 +1,7 @@
-#[path = "common/fjall.rs"]
-mod fjall;
+#[path = "common/event_payload.rs"]
+mod event_payload;
 use chrono::{Duration, Utc};
-use fjall::payload_for_event;
+use event_payload::payload_for_event;
 use moviepilot_core::db::WriteFailure;
 use moviepilot_core::{models::*, recognize, vault::Vault, AppError, Engine, Result};
 use serde_json::{json, Value};

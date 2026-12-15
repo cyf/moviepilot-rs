@@ -13,7 +13,7 @@ use std::{
 use tokio::{net::TcpListener, sync::oneshot};
 
 pub(crate) async fn refresh_listener(engine: &Arc<Engine>, stored: &Stored) -> Result<()> {
-    let credential_ready = engine.mcp_secret(stored)?.is_some();
+    let credential_ready = crate::accounts::Accounts::new(&engine.db).initialized()?;
     let ready = !lock(&engine.mcp_runtime)?.stopped && stored.config.enabled && credential_ready;
     let previous = {
         let mut runtime = lock(&engine.mcp_runtime)?;

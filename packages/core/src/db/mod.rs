@@ -39,6 +39,7 @@ pub(crate) struct OrganizedDownloadFile {
 }
 
 const ORGANIZED_DOWNLOAD_FILES: &str = "organized_download_files";
+type WorkflowEventFilter<'a> = dyn Fn(&StoredEvent, Option<&serde_json::Value>) -> bool + 'a;
 
 use crate::{models::*, AppError, Result};
 use codec as errmap;
@@ -880,13 +881,12 @@ impl Database {
         Ok(())
     }
 
-    #[allow(clippy::type_complexity)]
     pub(crate) fn next_workflow_event(
         &self,
         cursor: u32,
         kind: WorkflowEventKind,
         subject: Option<&str>,
-        filter: Option<&dyn Fn(&StoredEvent, Option<&serde_json::Value>) -> bool>,
+        filter: Option<&WorkflowEventFilter<'_>>,
     ) -> Result<Option<crate::models::WorkflowEvent>> {
         let snap = self.inner.db.read_tx();
         for item in snap.prefix(&self.inner.spaces.events, "seq/") {

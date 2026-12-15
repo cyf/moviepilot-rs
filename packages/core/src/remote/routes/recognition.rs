@@ -1,6 +1,4 @@
-use super::{
-    api_context_with, api_error, parse_media_provider, route_api_context, token_equal, Transport,
-};
+use super::{api_error, parse_media_provider, route_api_context, Transport};
 use crate::{
     library::matching::hints,
     models::{Media, MetadataProviderKind, ReleaseRecognition},
@@ -9,7 +7,7 @@ use crate::{
 };
 use axum::{
     extract::{Path as AxumPath, Query, State},
-    http::{HeaderMap, StatusCode, Uri},
+    http::{HeaderMap, StatusCode},
     response::{IntoResponse, Response},
     Json,
 };
@@ -87,23 +85,20 @@ pub(super) struct TitleQuery {
     subtitle: Option<String>,
     custom_words: Option<String>,
     media_source: Option<String>,
-    token: Option<String>,
 }
 
 #[derive(Deserialize)]
 pub(super) struct FileQuery {
     path: String,
     media_source: Option<String>,
-    token: Option<String>,
 }
 
 pub(super) async fn title(
     State(state): State<Transport>,
     headers: HeaderMap,
-    uri: Uri,
     Query(query): Query<TitleQuery>,
 ) -> Response {
-    let (engine, _) = match context(&state, &headers, &uri, query.token.as_deref()) {
+    let (engine, _) = match route_api_context(&state, &headers) {
         Ok(value) => value,
         Err(response) => return *response,
     };
@@ -143,10 +138,9 @@ pub(super) async fn title(
 pub(super) async fn file(
     State(state): State<Transport>,
     headers: HeaderMap,
-    uri: Uri,
     Query(query): Query<FileQuery>,
 ) -> Response {
-    let (engine, _) = match context(&state, &headers, &uri, query.token.as_deref()) {
+    let (engine, _) = match route_api_context(&state, &headers) {
         Ok(value) => value,
         Err(response) => return *response,
     };
@@ -174,18 +168,6 @@ pub(super) async fn file(
     }
     .await;
     reply(result)
-}
-
-fn context(
-    state: &Transport,
-    headers: &HeaderMap,
-    uri: &Uri,
-    token: Option<&str>,
-) -> std::result::Result<(std::sync::Arc<Engine>, super::super::super::Stored), Box<Response>> {
-    if let Some(token) = token.filter(|_| uri.path().ends_with('2')) {
-        return api_context_with(state, headers, |expected| token_equal(token, expected));
-    }
-    route_api_context(state, headers)
 }
 
 fn source(value: Option<&str>) -> Result<Option<MetadataProviderKind>> {

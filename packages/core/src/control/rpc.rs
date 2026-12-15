@@ -1,6 +1,9 @@
 //! Typed tarpc service over an interprocess local socket.
 
-use super::{DaemonStatus, EventPage, Lifecycle, MAX_REQUEST_BYTES, MAX_RESPONSE_BYTES};
+use super::{
+    DaemonStatus, EventPage, InitialAdministrator, Lifecycle, Phase, MAX_REQUEST_BYTES,
+    MAX_RESPONSE_BYTES,
+};
 use crate::{AppError, Engine, Result};
 use futures_util::{pin_mut, StreamExt};
 use interprocess::local_socket::{
@@ -32,9 +35,15 @@ const MAX_RPC_FRAME_BYTES: usize = MAX_RESPONSE_BYTES.saturating_mul(6) + 1024 *
 const MAX_CONNECTIONS: usize = 64;
 
 #[tarpc::service]
-pub trait LocalControl {
+pub(super) trait LocalControl {
     async fn execute(command: Value) -> std::result::Result<Value, AppError>;
     async fn status() -> std::result::Result<DaemonStatus, AppError>;
+    async fn manage_accounts(
+        request: crate::accounts::AccountRequest,
+    ) -> std::result::Result<Value, AppError>;
+    async fn initialize(
+        administrator: InitialAdministrator,
+    ) -> std::result::Result<crate::accounts::Account, AppError>;
     async fn stop(instance: String, confirmed: bool)
         -> std::result::Result<DaemonStatus, AppError>;
     async fn events(
@@ -158,6 +167,10 @@ pub(super) fn serve(
 }
 
 async fn serve_connection(stream: SocketStream, state: State) {
+    #[cfg(unix)]
+    if authorize_peer(&stream).is_err() {
+        return;
+    }
     let framed = LengthDelimitedCodec::builder()
         .max_frame_length(MAX_RPC_FRAME_BYTES)
         .new_framed(stream);
@@ -170,6 +183,28 @@ async fn serve_connection(stream: SocketStream, state: State) {
 }
 
 impl LocalControl for State {
+    async fn manage_accounts(
+        self,
+        _: Context,
+        request: crate::accounts::AccountRequest,
+    ) -> Result<Value> {
+        self.require_ready()?;
+        if !self.accepting.load(Ordering::Acquire) {
+            return Err(rejected(
+                "control_stopped",
+                "The local control listener is shutting down.",
+            ));
+        }
+        let _permit = self
+            .requests
+            .try_acquire()
+            .map_err(|_| rejected("control_busy", "Too many local commands are running."))?;
+        crate::db::run_blocking(move || {
+            crate::accounts::Accounts::new(&self.engine.db).manage(&request)
+        })
+        .await
+    }
+
     async fn execute(self, _: Context, command: Value) -> std::result::Result<Value, AppError> {
         if !self.accepting.load(Ordering::Acquire) {
             return Err(rejected(
@@ -177,6 +212,7 @@ impl LocalControl for State {
                 "The local control listener is shutting down.",
             ));
         }
+        self.require_ready()?;
         let encoded = serde_json::to_vec(&command)?;
         if encoded.len() > MAX_REQUEST_BYTES {
             return Err(rejected(
@@ -219,12 +255,55 @@ impl LocalControl for State {
         Ok(self.lifecycle.status())
     }
 
+    async fn initialize(
+        self,
+        _: Context,
+        administrator: InitialAdministrator,
+    ) -> Result<crate::accounts::Account> {
+        let _permit = self.lifecycle_requests.try_acquire().map_err(|_| {
+            rejected(
+                "control_busy",
+                "Too many local lifecycle commands are running.",
+            )
+        })?;
+        if !self.accepting.load(Ordering::Acquire)
+            || *self.lifecycle.phase.borrow() != Phase::SetupRequired
+        {
+            return Err(rejected(
+                "already_initialized",
+                "The initial administrator already exists or setup is unavailable.",
+            ));
+        }
+        let engine = self.engine.clone();
+        let phase = self.lifecycle.phase.clone();
+        // Continue publishing the state if the caller disconnects during the durable write.
+        let account = crate::db::run_blocking(move || {
+            let account = crate::accounts::Accounts::new(&engine.db)
+                .initialize(&administrator.username, &administrator.password)?;
+            phase.send_replace(Phase::Starting);
+            Ok(account)
+        })
+        .await?;
+        let mut phase = self.lifecycle.phase.subscribe();
+        phase
+            .wait_for(|phase| *phase == Phase::Ready)
+            .await
+            .map_err(|_| {
+                rejected(
+                    "control_stopped",
+                    "The daemon stopped after saving the administrator.",
+                )
+            })?;
+        Ok(account)
+    }
+
     async fn stop(
         self,
         _: Context,
         instance: String,
         confirmed: bool,
     ) -> std::result::Result<DaemonStatus, AppError> {
+        self.require_ready()?;
         if instance != self.lifecycle.instance {
             return Err(rejected(
                 "daemon_changed",
@@ -255,6 +334,7 @@ impl LocalControl for State {
         cursor: Option<String>,
         wait_seconds: u32,
     ) -> std::result::Result<EventPage, AppError> {
+        self.require_ready()?;
         if wait_seconds > 25 || cursor.as_ref().is_some_and(|cursor| cursor.len() > 128) {
             return Err(rejected(
                 "daemon_arguments",
@@ -269,6 +349,22 @@ impl LocalControl for State {
             .event_hub
             .poll(cursor.as_deref(), wait_seconds)
             .await
+    }
+}
+
+impl State {
+    fn require_ready(&self) -> Result<()> {
+        match *self.lifecycle.phase.borrow() {
+            Phase::Ready => Ok(()),
+            Phase::SetupRequired => Err(rejected(
+                "setup_required",
+                "Create the first administrator using mpc init or the local desktop.",
+            )),
+            Phase::Starting => Err(AppError::retryable(
+                "daemon_starting",
+                "The daemon is starting its services.",
+            )),
+        }
     }
 }
 

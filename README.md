@@ -42,7 +42,7 @@ docker exec moviepilot mpc --profile /data/profile daemon status
 docker exec moviepilot mpc --profile /data/profile operations
 ```
 
-The API and MCP listener is disabled by default. Enable it with `mpc describe rotate_mcp_token` and `mpc describe save_mcp_config`, and set its bind address to `0.0.0.0` before publishing port 33261. The daemon writes logs under `/data/profile/logs/`, so `docker logs` only shows startup failures.
+On first launch, run `docker exec -it moviepilot mpc --profile /data/profile init` to create the super administrator. The API and MCP listener is disabled by default. Use `mpc describe save_mcp_config` to inspect its configuration. Bind to `0.0.0.0` to publish port 33261, and use an HTTPS reverse proxy for remote desktop sign-in. Daemon logs are under `/data/profile/logs/`.
 
 To build the image locally:
 
@@ -52,7 +52,9 @@ docker build -t moviepilot .
 
 ## Desktop connection
 
-Choose **Local** or **Remote** when MoviePilot Desktop opens. Local connects to the daemon on this computer. Remote uses the server URL and its API and MCP access token. Use **Switch server** at the bottom of the sidebar to change servers.
+Choose **Local** or **Remote** when MoviePilot Desktop opens. Local connections use the daemon's operating-system account. On first launch, enter a username and password to create the super administrator, or run `mpc init` in a terminal. The daemon starts its normal services after initialization. Remote connections use the server URL and a MoviePilot username and password. Use **Switch server** at the bottom of the sidebar to change servers.
+
+Open **Services and connections → Accounts and access tokens** to create accounts, assign roles, disable accounts, and issue or revoke client tokens. REST and HTTP MCP use separate bearer tokens. Grant a REST token the operation names its client will call, or grant an MCP token the tool names it needs. The `compatibility_api` scope grants administrators access to provider-compatible REST routes. System administrators can run `mpc accounts --input -` locally. For example, send `{"type":"list"}` on standard input to list accounts.
 
 ## Command line
 

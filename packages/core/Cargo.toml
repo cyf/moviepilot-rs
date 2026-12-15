@@ -14,11 +14,12 @@ futures-util = { version = "0.3", features = ["sink"] }
 tarpc = { version = "0.38", features = ["serde-transport-json"] }
 interprocess = { version = "2.4.10", features = ["tokio"] }
 tracing.workspace = true
-uuid.workspace = true
+uuid = { workspace = true, features = ["serde"] }
 moka.workspace = true
 notify.workspace = true
 reqwest = { version = "0.13", default-features = false, features = ["rustls", "http2", "json", "cookies", "multipart", "stream", "socks", "query", "form"] }
 hkdf = "0.13"
+argon2 = { version = "0.6", features = ["zeroize"] }
 ml-kem = { version = "0.3.8", features = ["getrandom", "zeroize"] }
 zeroize = "1"
 async-trait = "0.1"

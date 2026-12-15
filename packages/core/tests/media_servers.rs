@@ -739,14 +739,24 @@ async fn media_availability_uses_revision_matched_snapshots_and_episode_scope() 
         json!([{"season":2,"episodes":[2]}])
     );
     let state = engine.mcp_state().unwrap();
-    let remote = engine
-        .rotate_mcp_token(&state.config.revision)
-        .await
+    let accounts = moviepilot_core::accounts::Accounts::new(&engine.db);
+    use moviepilot_core::accounts::Access;
+    let owner = accounts
+        .initialize("fixture-owner", "fixture-only long passphrase")
+        .unwrap();
+    let remote = accounts
+        .issue_token(
+            owner.id,
+            Access::Rest {
+                operations: ["compatibility_api".into()].into(),
+            },
+            chrono::TimeDelta::hours(1),
+        )
         .unwrap();
     let listener = std::net::TcpListener::bind(("127.0.0.1", 0)).unwrap();
     let address = listener.local_addr().unwrap();
     drop(listener);
-    let mut config = remote.state.config;
+    let mut config = state.config;
     config.port = address.port();
     config.enabled = true;
     assert!(engine.save_mcp_config(config).await.unwrap().running);

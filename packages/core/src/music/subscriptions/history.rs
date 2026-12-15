@@ -109,12 +109,14 @@ fn push_doc(
     Ok(())
 }
 
+type EvidenceLookup<'a> = dyn Fn(&str, &str) -> Result<Option<Value>> + 'a;
+type EvidenceList<'a> = dyn Fn(&str) -> Result<Vec<(String, Value)>> + 'a;
+
 /// Follow only this edition's receipts and acquisition graph. File and artifact
 /// rows use indexed ID lookups; unrelated library inventories are never scanned.
-#[allow(clippy::type_complexity)]
 fn evidence_rows(
-    get: &dyn Fn(&str, &str) -> Result<Option<Value>>,
-    list: &dyn Fn(&str) -> Result<Vec<(String, Value)>>,
+    get: &EvidenceLookup<'_>,
+    list: &EvidenceList<'_>,
     scope: &EvidenceScope,
 ) -> Result<Vec<(String, String, String)>> {
     let mut plan_ids = Vec::new();

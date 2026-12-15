@@ -55,6 +55,24 @@ where
 {
     let engine = Engine::open(lease.profile())?;
     engine.set_desktop_notifier(Arc::new(NativeNotifications))?;
+    let server = control::start_daemon(engine.clone(), lease).await?;
+    let signal = signal();
+    tokio::pin!(shutdown, signal);
+    tokio::select! {
+        _ = server.initialized() => {}
+        _ = server.stop_requested() => {
+            server.shutdown().await;
+            return Ok(());
+        }
+        result = &mut signal => {
+            server.shutdown().await;
+            return result;
+        }
+        _ = &mut shutdown => {
+            server.shutdown().await;
+            return Ok(());
+        }
+    }
     let mut workers = tokio::task::JoinSet::new();
     workers.spawn(engine.clone().run_scheduler());
     workers.spawn(engine.clone().run_notification_worker());
@@ -73,12 +91,12 @@ where
     if let Err(error) = engine.start_media_server_callbacks().await {
         tracing::warn!(code=%error.code, "Media-server callback startup deferred");
     }
-    let server = control::start(engine.clone(), lease).await?;
+    server.mark_ready();
     tracing::info!(pid = std::process::id(), "MoviePilot daemon ready");
     let outcome = tokio::select! {
         _=server.stop_requested()=>Ok(()),
-        result=signal()=>result,
-        _=shutdown=>Ok(()),
+        result=&mut signal=>result,
+        _=&mut shutdown=>Ok(()),
         _=workers.join_next()=>Err(AppError::new("daemon_worker", "A daemon background worker stopped unexpectedly. Review the daily daemon log before restarting.")),
     };
     // Stop admission and the scheduling loops before requesting cancellation.

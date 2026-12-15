@@ -31,4 +31,16 @@ export async function selectLocalServer(page) {
   await chooser
     .getByRole('button', { name: /^(Connect to server|连接到服务端|连接服务器|连接到服务器|连接服务端)$/ })
     .click()
+  const setup = chooser.getByRole('button', { name: /^(Create super administrator|创建超级管理员)$/ })
+  const app = page.locator('.app-shell')
+  const alert = chooser.getByRole('alert')
+  await setup.or(app).or(alert).first().waitFor()
+  if (await setup.isVisible()) {
+    await chooser
+      .getByRole('textbox', { name: /^(Super administrator username|超级管理员用户名)$/ })
+      .fill('fixture-owner')
+    await chooser.getByLabel(/^(Password|密码)/).fill('native fixture test passphrase')
+    await chooser.getByLabel(/^(Confirm password|确认密码)/).fill('native fixture test passphrase')
+    await setup.click()
+  }
 }

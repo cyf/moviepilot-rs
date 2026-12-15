@@ -95,6 +95,11 @@ fn fixture_command(executable: &str) -> Command {
 }
 
 fn init_vault(profile: &std::path::Path) {
+    prepare_vault(profile);
+    init_accounts(profile);
+}
+
+fn prepare_vault(profile: &std::path::Path) {
     let result = envelope(
         daemon()
             .arg("--profile")
@@ -103,6 +108,13 @@ fn init_vault(profile: &std::path::Path) {
             .captured_output(),
     );
     assert_eq!(result["ok"], true, "{result}");
+}
+
+fn init_accounts(profile: &std::path::Path) {
+    let database = moviepilot_core::db::Database::open(&profile.join("moviepilot.db")).unwrap();
+    moviepilot_core::accounts::Accounts::new(&database)
+        .initialize("fixture-owner", "cli fixture test passphrase")
+        .unwrap();
 }
 
 fn output(args: &[&str]) -> Output {
@@ -508,6 +520,26 @@ impl DaemonFixture {
         init_vault(root.path());
         Self { root }
     }
+    fn awaiting_setup() -> Self {
+        let root = tempfile::tempdir().unwrap();
+        prepare_vault(root.path());
+        Self { root }
+    }
+
+    fn initialize_running(&self) {
+        tokio::runtime::Builder::new_current_thread()
+            .enable_all()
+            .build()
+            .unwrap()
+            .block_on(async {
+                let client = moviepilot_core::control::Client::connect(self.root.path()).unwrap();
+                let owner = client
+                    .initialize("fixture-owner".into(), "cli fixture test passphrase".into())
+                    .await
+                    .unwrap();
+                assert_eq!(owner.role, moviepilot_core::accounts::Role::SuperAdmin);
+            });
+    }
     fn command(&self, args: &[&str]) -> Value {
         envelope(
             cli()
@@ -530,15 +562,23 @@ impl Drop for DaemonFixture {
 
 #[test]
 fn on_demand_daemon_survives_cli_and_mcp_exit_and_only_explicit_stop_ends_it() {
-    let fixture = DaemonFixture::new();
+    let fixture = DaemonFixture::awaiting_setup();
     assert_eq!(
         fixture.command(&["daemon", "status"])["data"]["state"],
         "stopped"
     );
     assert!(!fixture.root.path().join("moviepilot.db").exists());
+    assert_eq!(
+        fixture.command(&["call", "get_settings"])["error"]["code"],
+        "setup_required"
+    );
+    let pending = fixture.command(&["daemon", "status"])["data"].clone();
+    assert_eq!(pending["state"], "setup_required");
+    fixture.initialize_running();
     assert_eq!(fixture.command(&["call", "get_settings"])["ok"], true);
     let first = fixture.command(&["daemon", "status"])["data"].clone();
     assert_eq!(first["state"], "running");
+    assert_eq!(first["instance"], pending["instance"]);
     assert_ne!(first["pid"].as_u64().unwrap(), std::process::id() as u64);
     assert_eq!(
         fixture.command(&["daemon", "start"])["data"]["instance"],
@@ -657,7 +697,7 @@ fn an_mcp_client_can_launch_the_daemon_without_a_gui_or_prior_cli_call() {
 
 #[test]
 fn daemon_startup_failure_is_reported_before_dispatch_and_can_be_repaired() {
-    let fixture = DaemonFixture::new();
+    let fixture = DaemonFixture::awaiting_setup();
     let logs = fixture.root.path().join("logs");
     std::fs::write(&logs, "fixture-invalid-log-directory").unwrap();
     let failed = fixture.command(&["call", "get_settings"]);
@@ -671,8 +711,9 @@ fn daemon_startup_failure_is_reported_before_dispatch_and_can_be_repaired() {
     std::fs::remove_file(logs).unwrap();
     assert_eq!(
         fixture.command(&["daemon", "start"])["data"]["state"],
-        "running"
+        "setup_required"
     );
+    fixture.initialize_running();
     assert_eq!(fixture.command(&["call", "get_settings"])["ok"], true);
 }
 

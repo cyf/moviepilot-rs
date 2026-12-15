@@ -42,6 +42,7 @@ import OrganizationHistoryPanel from '@/features/library/OrganizationHistoryPane
 import ScanPaths from '@/features/library/ScanPaths'
 import ServerLibraryPanel from '@/features/library/ServerLibraryPanel'
 import { loadMediaServers, mediaServers } from '@/features/library/server-connections'
+import Accounts from '@/features/mcp/Accounts'
 import McpClientsSettings from '@/features/mcp/McpClientsSettings'
 import McpSettings from '@/features/mcp/McpSettings'
 import MusicPanel from '@/features/music/MusicPanel'
@@ -3430,6 +3431,7 @@ const App = component<{
                         <ModelSettings />
                         <McpClientsSettings />
                         <McpSettings />
+                        <Accounts />
                       </>
                     ) : null}
                     {renderedPage === 'settingsOrganization' ? <ClassificationPanel /> : null}

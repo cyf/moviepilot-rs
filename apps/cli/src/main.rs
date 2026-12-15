@@ -28,6 +28,14 @@ struct Arguments {
 
 #[derive(Subcommand)]
 enum Command {
+    /// Interactively create the first administrator on the local daemon
+    Init,
+    /// Manage local accounts and access tokens
+    Accounts {
+        /// Read a JSON account request from a protected file or use - for stdin
+        #[arg(long, value_name = "PATH")]
+        input: PathBuf,
+    },
     /// Start, inspect or explicitly stop the background daemon
     Daemon {
         #[command(subcommand)]
@@ -206,6 +214,39 @@ async fn daemon_stop(profile: &Path, service_aware: bool) -> Result<Value> {
 async fn run(arguments: Arguments) -> Result<Value> {
     let service_aware = arguments.profile.is_none();
     match arguments.command {
+        Command::Init => {
+            let client = connect_daemon(&profile_path(arguments.profile)?, service_aware).await?;
+            if client.status().await?.state != "setup_required" {
+                return Err(AppError::new(
+                    "already_initialized",
+                    "The initial administrator already exists or setup is unavailable.",
+                ));
+            }
+            eprint!("Administrator username: ");
+            std::io::stderr().flush()?;
+            let mut username = String::new();
+            std::io::stdin().read_line(&mut username)?;
+            let password = zeroize::Zeroizing::new(rpassword::prompt_password("Password: ")?);
+            let repeated =
+                zeroize::Zeroizing::new(rpassword::prompt_password("Confirm password: ")?);
+            if *password != *repeated {
+                return Err(AppError::new(
+                    "password_mismatch",
+                    "The passwords do not match.",
+                ));
+            }
+            let account = client
+                .initialize(username.trim().to_owned(), password.to_string())
+                .await?;
+            Ok(serde_json::to_value(account)?)
+        }
+        Command::Accounts { input } => {
+            let request = account_request(&input)?;
+            connect_daemon(&profile_path(arguments.profile)?, service_aware)
+                .await?
+                .manage_accounts(request)
+                .await
+        }
         Command::Operations { filter } => {
             let filter = filter
                 .map(|value| normalized(&value).to_lowercase())
@@ -278,6 +319,28 @@ async fn run(arguments: Arguments) -> Result<Value> {
             }
         }
     }
+}
+
+fn account_request(path: &Path) -> Result<moviepilot_core::accounts::AccountRequest> {
+    let source: Box<dyn Read> = if path == Path::new("-") {
+        Box::new(std::io::stdin())
+    } else {
+        Box::new(std::fs::File::open(path)?)
+    };
+    let mut bytes = zeroize::Zeroizing::new(Vec::new());
+    source.take(128 * 1024 + 1).read_to_end(&mut bytes)?;
+    if bytes.len() > 128 * 1024 {
+        return Err(AppError::new(
+            "cli_arguments",
+            "The account request exceeds 128 KiB.",
+        ));
+    }
+    serde_json::from_slice(&bytes).map_err(|_| {
+        AppError::new(
+            "cli_arguments",
+            "The account request does not match the expected JSON fields.",
+        )
+    })
 }
 
 fn main() {

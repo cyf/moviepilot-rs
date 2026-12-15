@@ -80,12 +80,21 @@ async fn seerr_applies_tv_approvals_atomically_and_preserves_existing_seasons() 
         .unwrap();
 
     let config = fixture.engine.mcp_state().unwrap().config;
-    let remote = fixture
-        .engine
-        .rotate_mcp_token(&config.revision)
-        .await
+    let accounts = moviepilot_core::accounts::Accounts::new(&fixture.engine.db);
+    use moviepilot_core::accounts::Access;
+    let owner = accounts
+        .initialize("fixture-owner", "fixture-only long passphrase")
         .unwrap();
-    let mut config = remote.state.config;
+    let remote = accounts
+        .issue_token(
+            owner.id,
+            Access::Rest {
+                operations: ["compatibility_api".into()].into(),
+            },
+            chrono::TimeDelta::hours(1),
+        )
+        .unwrap();
+    let mut config = config;
     config.enabled = true;
     config.port = free_port();
     let url = format!("http://127.0.0.1:{}/api/v1/subscribe/seerr", config.port);

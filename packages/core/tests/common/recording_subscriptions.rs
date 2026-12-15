@@ -1,4 +1,3 @@
-#![allow(dead_code)]
 use moviepilot_core::{
     models::{DownloadTask, Job, RssFeed},
     music::{
@@ -22,7 +21,6 @@ use wiremock::{
 
 pub const RECORDING: &str = "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb";
 pub const OTHER: &str = "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa";
-pub const TITLE: &str = "Daft Punk - One More Time 夜曲";
 pub const LOSSY: &str = "Daft Punk - One More Time 夜曲 MP3 320kbps";
 pub const HIRES: &str = "Daft Punk - One More Time 夜曲 FLAC 24bit 96kHz";
 pub const BEST: &str = "Daft Punk - One More Time 夜曲 FLAC 24bit 192kHz";

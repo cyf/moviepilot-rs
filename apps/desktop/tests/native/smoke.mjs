@@ -194,7 +194,7 @@ try {
   assert.equal(await page.locator('.theme-color-field input').inputValue(), '150')
   await page.getByRole('combobox', { name: 'Theme', exact: true }).selectOption('light')
   await navigate(page, 'Services & connections')
-  // The temporary SQLite profile shares the real OS vault. Never generate fixture tokens here.
+  // Test listener configuration without issuing a client token.
   const mcpPanel = page.getByRole('region', { name: 'Remote API and MCP', exact: true })
   await mcpPanel.getByRole('button', { name: 'Remote API and MCP', exact: true }).click()
   await mcpPanel.getByText('API and MCP server is stopped', { exact: true }).waitFor()
@@ -209,18 +209,11 @@ try {
       )
     ).length,
   )
-  await mcpPanel.getByRole('checkbox', { name: 'Enable API and MCP server', exact: true }).check()
-  await mcpPanel.getByRole('button', { name: 'Save MCP settings', exact: true }).click()
-  await mcpPanel
-    .getByRole('alert')
-    .filter({ hasText: 'Generate an access token before enabling API and MCP.' })
-    .waitFor()
-  await mcpPanel.getByRole('checkbox', { name: 'Enable API and MCP server', exact: true }).uncheck()
   await mcpPanel.getByRole('checkbox', { name: /Start workflow/ }).check()
   await mcpPanel.getByRole('spinbutton', { name: 'Server port', exact: true }).fill('33262')
   await mcpPanel.getByRole('button', { name: 'Save MCP settings', exact: true }).click()
   await waitForNative(
-    () => mcpPanel.getByRole('button', { name: 'Generate access token', exact: true }).isEnabled(),
+    async () => !(await mcpPanel.getByRole('button', { name: 'Save MCP settings', exact: true }).isEnabled()),
     'MCP settings did not save',
   )
   await mcpPanel.screenshot({ path: 'test-results/native/mcp-en-light.png', animations: 'disabled' })
@@ -371,7 +364,7 @@ try {
   assert.equal(savedMcp.config.port, 33262)
   assert.equal(savedMcp.config.tools.length, 10)
   assert(savedMcp.config.tools.includes('moviepilot_start_workflow'))
-  assert.equal(savedMcp.credential_saved, false)
+  assert.equal(savedMcp.credential_saved, true)
   assert.equal(savedMcp.running, false)
   await navigate(page, '服务与连接')
   const localizedMcp = page.getByRole('region', { name: '远程 API 与 MCP', exact: true })

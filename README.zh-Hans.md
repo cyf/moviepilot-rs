@@ -42,7 +42,7 @@ docker exec moviepilot mpc --profile /data/profile daemon status
 docker exec moviepilot mpc --profile /data/profile operations
 ```
 
-API 和 MCP 监听默认关闭。通过 `mpc describe rotate_mcp_token` 和 `mpc describe save_mcp_config` 启用，并在发布 33261 端口前把监听地址设为 `0.0.0.0`。后台服务的日志位于 `/data/profile/logs/`，`docker logs` 只显示启动失败信息。
+首次启动后，执行 `docker exec -it moviepilot mpc --profile /data/profile init` 创建超级管理员。API 和 MCP 监听默认关闭。运行 `mpc describe save_mcp_config` 查看配置字段。发布 33261 端口时将监听地址设为 `0.0.0.0`，远程桌面登录通过 HTTPS 反向代理。后台服务日志位于 `/data/profile/logs/`。
 
 本地构建镜像：
 
@@ -52,7 +52,9 @@ docker build -t moviepilot .
 
 ## 桌面连接
 
-启动 MoviePilot 桌面客户端时，可以选择 **本地** 或 **远程**。本地连接此电脑上的后台服务。远程连接需要服务器 URL 和 API 与 MCP 访问令牌。可以在侧栏底部使用 **切换服务端** 更换连接。
+启动 MoviePilot 桌面客户端时，可以选择 **本地** 或 **远程**。本地连接使用后台服务所属的操作系统账号。首次启动时，在本地桌面输入用户名和密码创建超级管理员，或在终端运行 `mpc init`。后台服务会在初始化后自动启动业务。远程连接使用服务器 URL 和 MoviePilot 用户名、密码。可以在侧栏底部使用 **切换服务端** 更换连接。
+
+打开 **服务与连接 → 账号与访问令牌**，创建账号、分配角色、禁用账号或签发和撤销令牌。REST 和 HTTP MCP 使用各自的 Bearer 令牌。REST 令牌指定允许的操作名，MCP 令牌指定允许的工具名。管理员令牌可使用 `compatibility_api` 范围访问兼容 REST 接口。在本机运行 `mpc accounts --input -`，然后通过标准输入传入 `{"type":"list"}`，即可列出账号。
 
 ## 命令行
 

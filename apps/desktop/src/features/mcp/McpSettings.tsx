@@ -5,7 +5,7 @@ import { component, derived, desktopStrings, state as observableState } from '@/
 import { localizedError } from '@/shared/i18n'
 import { McpConnection } from './Connections'
 
-const McpSettings = component((scope) => {
+const McpSettings = component(() => {
   const { t, te, locale } = desktopStrings()
   const state = observableState<McpState | null>(null),
     draft = observableState<McpConfig | null>(null),
@@ -13,11 +13,8 @@ const McpSettings = component((scope) => {
     calls = observableState<ServiceToolCall[]>([])
   const busy = observableState(''),
     error = observableState<unknown>(null),
-    token = observableState(''),
-    copied = observableState(false),
     testCount = observableState<number | null>(null),
     open = observableState(false)
-  let tokenSession = 0
   const toolQuery = observableState(''),
     selectedOnly = observableState(false)
   const toolLabel = (name: string) =>
@@ -48,8 +45,6 @@ const McpSettings = component((scope) => {
   }
   async function load() {
     await task('load', async () => {
-      token.value = ''
-      copied.value = false
       const [next, catalog, history] = await Promise.all([
         api({ type: 'mcp_state' }),
         api({ type: 'service_tools' }),
@@ -61,19 +56,11 @@ const McpSettings = component((scope) => {
       tools.value = catalog
       calls.value = history
       testCount.value = null
-      token.value = ''
-      copied.value = false
     })
-  }
-  function dismissToken() {
-    tokenSession++
-    token.value = ''
-    copied.value = false
   }
   function toggle(value: boolean) {
     open.value = value
     if (value && !state.value && desktop) void load()
-    if (!value) dismissToken()
   }
   async function save() {
     if (!draft.value) return
@@ -87,26 +74,6 @@ const McpSettings = component((scope) => {
       testCount.value = null
     })
   }
-  async function rotate() {
-    if (!state.value) return
-    await task('token', async () => {
-      if (!state.value) return
-      token.value = ''
-      copied.value = false
-      const session = tokenSession
-      const result = await api({ type: 'rotate_mcp_token', args: { revision: state.value.config.revision } })
-      token.value = open.value && session === tokenSession ? result.token : ''
-      state.value = result.state
-      draft.value = clone(result.state.config)
-      testCount.value = null
-    })
-  }
-  async function copy() {
-    await task('copy', async () => {
-      await navigator.clipboard.writeText(token.value)
-      copied.value = true
-    })
-  }
   async function test() {
     await task('test', async () => {
       const result = await api({ type: 'test_mcp_server' })
@@ -114,7 +81,6 @@ const McpSettings = component((scope) => {
     })
   }
   const date = (value: string) => new Date(value).toLocaleString(locale.value)
-  scope.dispose(dismissToken)
 
   function changeTool(name: string, selected: boolean) {
     const current = draft.value
@@ -138,8 +104,6 @@ const McpSettings = component((scope) => {
       selected: selectedOnly.value,
       tools: visibleTools.value,
       toolCount: tools.value.length,
-      token: token.value,
-      copied: copied.value,
       testCount: testCount.value,
       calls: calls.value,
       callLabel: (call) =>
@@ -159,9 +123,6 @@ const McpSettings = component((scope) => {
       changeTool,
       save,
       reload: load,
-      rotate,
-      copy,
-      dismiss: dismissToken,
       test,
       t,
     })

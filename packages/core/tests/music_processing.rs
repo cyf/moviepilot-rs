@@ -2,6 +2,8 @@
 //! a selected resource title alone must never authorize an album publication.
 #[path = "common/music_processing.rs"]
 mod fixture;
+#[path = "scenarios/music_subscription_history.rs"]
+mod history;
 use fixture::*;
 use moviepilot_core::music::{
     organization::{MusicOrganizationState, MusicTransferMethod},

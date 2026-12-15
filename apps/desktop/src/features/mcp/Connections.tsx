@@ -70,8 +70,6 @@ export function McpConnection({
   selected,
   tools,
   toolCount,
-  token,
-  copied,
   testCount,
   calls,
   callLabel,
@@ -84,9 +82,6 @@ export function McpConnection({
   changeTool,
   save,
   reload,
-  rotate,
-  copy,
-  dismiss,
   test,
   t,
 }: {
@@ -103,8 +98,6 @@ export function McpConnection({
   selected: boolean
   tools: ServiceTool[]
   toolCount: number
-  token: string
-  copied: boolean
   testCount: number | null
   calls: ServiceToolCall[]
   callLabel: (call: ServiceToolCall) => string
@@ -117,9 +110,6 @@ export function McpConnection({
   changeTool: (name: string, selected: boolean) => void
   save: () => void
   reload: () => void
-  rotate: () => void
-  copy: () => void
-  dismiss: () => void
   test: () => void
   t: Translate
 }) {
@@ -235,27 +225,10 @@ export function McpConnection({
           </form>
           <div className="connection-group">
             <div className="connection-actions">
-              <Button disabled={!!busy || dirty} onClick={rotate}>
-                {t(state.credential_saved ? 'mcpRotateToken' : 'mcpCreateToken')}
-              </Button>
               <Button disabled={!!busy || dirty || !state.running} onClick={test}>
                 {t('test')}
               </Button>
             </div>
-            <p className="connection-secondary">{t('mcpTokenHint')}</p>
-            {token && (
-              <div className="connection-token">
-                <Field label={t('mcpNewToken')}>
-                  <Input value={token} type="password" readOnly autoComplete="off" spellCheck={false} />
-                </Field>
-                <Button disabled={!!busy} onClick={copy}>
-                  {t(copied ? 'mcpCopied' : 'mcpCopyToken')}
-                </Button>
-                <Button appearance="subtle" onClick={dismiss}>
-                  {t('mcpDismissToken')}
-                </Button>
-              </div>
-            )}
             {testCount !== null && <p role="status">{t('mcpTestSuccess', { count: testCount })}</p>}
           </div>
           <div className="connection-group">

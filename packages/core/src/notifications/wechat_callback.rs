@@ -181,14 +181,14 @@ impl Engine {
         if message.msg_type != "text" {
             return Ok(());
         }
-        self.admit_notification_message(
-            &channel.config.id,
-            NotificationChannelKind::Wechat,
-            &message.from_user_name,
-            None,
-            Some(&channel.revision),
-            message.msg_id.as_deref().unwrap_or_default(),
-            message.content.as_deref().unwrap_or_default(),
-        )
+        self.admit_notification_message(crate::notifications::InboundMessage {
+            source: &channel.config.id,
+            kind: NotificationChannelKind::Wechat,
+            actor: &message.from_user_name,
+            group: None,
+            provider_token: Some(&channel.revision),
+            event: message.msg_id.as_deref().unwrap_or_default(),
+            text: message.content.as_deref().unwrap_or_default(),
+        })
     }
 }

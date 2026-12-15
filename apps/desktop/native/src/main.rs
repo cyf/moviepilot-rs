@@ -11,6 +11,7 @@ mod backend;
 mod site_login;
 use backend::{Backend, Selection, Session, Target};
 use moviepilot_core::{
+    accounts::{Account, AccountRequest},
     commands::CommandRequest,
     models::{EngineEvent, Settings},
     AppError,
@@ -52,16 +53,59 @@ async fn server_selection(
 }
 
 #[tauri::command]
+async fn active_account(
+    window: WebviewWindow,
+    backend: tauri::State<'_, Arc<Backend>>,
+    generation: u64,
+) -> Result<Option<Account>, AppError> {
+    main_window(&window)?;
+    let result = match &backend.current(generation)?.connection {
+        backend::Connection::Local(_) => Ok(None),
+        backend::Connection::Remote(client) => client.account().await.map(Some),
+    };
+    backend.current(generation)?;
+    result
+}
+
+#[tauri::command]
+async fn manage_accounts(
+    window: WebviewWindow,
+    backend: tauri::State<'_, Arc<Backend>>,
+    generation: u64,
+    request: AccountRequest,
+) -> Result<serde_json::Value, AppError> {
+    main_window(&window)?;
+    let result = match &backend.current(generation)?.connection {
+        backend::Connection::Local(client) => client.manage_accounts(request).await,
+        backend::Connection::Remote(client) => client.manage_accounts(&request).await,
+    };
+    backend.current(generation)?;
+    result
+}
+
+#[tauri::command]
+async fn initialize_local(
+    window: WebviewWindow,
+    backend: tauri::State<'_, Arc<Backend>>,
+    username: String,
+    password: String,
+) -> Result<(), AppError> {
+    main_window(&window)?;
+    backend.initialize_local(username, password).await
+}
+
+#[tauri::command]
 async fn select_server(
     window: WebviewWindow,
     app: AppHandle,
     backend: tauri::State<'_, Arc<Backend>>,
     target: Target,
     endpoint: Option<String>,
-    token: Option<String>,
+    username: Option<String>,
+    password: Option<String>,
 ) -> Result<Session, AppError> {
     main_window(&window)?;
-    let session = backend.select(target, endpoint, token).await?;
+    let session = backend.select(target, endpoint, username, password).await?;
     let prefix = format!("site-login-{}-", session.generation);
     for (label, child) in app.webview_windows() {
         if label.starts_with("site-login-") && !label.starts_with(&prefix) {
@@ -124,6 +168,9 @@ fn run() -> tauri::Result<()> {
         .invoke_handler(tauri::generate_handler![
             execute,
             server_selection,
+            initialize_local,
+            active_account,
+            manage_accounts,
             select_server,
             site_login::open_site_login,
             site_login::save_site_login

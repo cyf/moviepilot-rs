@@ -1,12 +1,10 @@
 //! Album completion requires current, measured publications or an explicit
 //! current server policy. Download acceptance alone never archives a subscription.
-#[path = "common/music_processing.rs"]
-mod fixture;
-#[path = "common/fjall.rs"]
-mod fjall;
+#[path = "../common/history_counts.rs"]
+mod history_counts;
 
-use fixture::*;
-use fjall::{collection_len, events_with_prefix};
+use super::fixture::*;
+use history_counts::{collection_len, events_with_prefix};
 use moviepilot_core::{
     db::WriteFailure,
     media_server::connections::MediaServerConfig,

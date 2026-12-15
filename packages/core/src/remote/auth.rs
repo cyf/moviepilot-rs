@@ -1,4 +1,5 @@
 use super::transport::Transport;
+use crate::accounts::{Access, Accounts, Principal, Role};
 use crate::{control::Response as ControlResponse, AppError, Engine};
 use axum::{
     extract::Request,
@@ -7,31 +8,19 @@ use axum::{
     response::{IntoResponse, Response},
     Json,
 };
-use sha2::{Digest, Sha256};
 use std::sync::Arc;
 
-pub(super) fn token_matches(headers: &HeaderMap, expected: &str) -> bool {
+pub(super) fn bearer(headers: &HeaderMap) -> Option<&str> {
     if headers.get_all("authorization").iter().count() != 1 {
-        return false;
+        return None;
     }
-    let Some((scheme, token)) = headers
+    let (scheme, token) = headers
         .get("authorization")
         .and_then(|v| v.to_str().ok())
-        .and_then(|v| v.split_once(' '))
-    else {
-        return false;
-    };
-    scheme.eq_ignore_ascii_case("Bearer") && token_equal(token, expected)
+        .and_then(|v| v.split_once(' '))?;
+    scheme.eq_ignore_ascii_case("Bearer").then_some(token)
 }
 
-pub(super) fn token_equal(token: &str, expected: &str) -> bool {
-    if token.len() != 64 {
-        return false;
-    }
-    let a = Sha256::digest(token.as_bytes());
-    let b = Sha256::digest(expected.as_bytes());
-    a.iter().zip(b).fold(0u8, |diff, (a, b)| diff | (a ^ b)) == 0
-}
 pub(super) fn accepted(headers: &HeaderMap) -> bool {
     let types = headers
         .get_all("accept")
@@ -136,17 +125,9 @@ pub(super) fn allowed_host(headers: &HeaderMap, bind_address: &str, port: u16) -
         && matches!(normalized, "127.0.0.1" | "localhost" | "::1")
 }
 
-pub(super) fn api_context(
+pub(super) fn server_context(
     state: &Transport,
     headers: &HeaderMap,
-) -> std::result::Result<(Arc<Engine>, crate::mcp::Stored), Box<Response>> {
-    api_context_with(state, headers, |token| token_matches(headers, token))
-}
-
-pub(super) fn api_context_with(
-    state: &Transport,
-    headers: &HeaderMap,
-    authorized: impl FnOnce(&str) -> bool,
 ) -> std::result::Result<(Arc<Engine>, crate::mcp::Stored), Box<Response>> {
     let engine = state.engine.upgrade().ok_or_else(|| {
         Box::new(api_error(
@@ -192,27 +173,53 @@ pub(super) fn api_context_with(
             "Remote API and MCP requests must be sent by a non-browser client.",
         )));
     }
-    let token = engine.mcp_secret(&stored).ok().flatten().ok_or_else(|| {
-        Box::new(api_error(
-            StatusCode::SERVICE_UNAVAILABLE,
-            "remote_credentials",
-            "The remote access token is unavailable.",
-        ))
-    })?;
-    if !authorized(&token) {
-        return Err(Box::new(
-            (
-                StatusCode::UNAUTHORIZED,
-                [("WWW-Authenticate", "Bearer realm=\"MoviePilot API\"")],
-                Json(ControlResponse::from_result(Err(AppError::new(
-                    "remote_authentication",
-                    "The remote access token is missing or invalid.",
-                )))),
-            )
-                .into_response(),
-        ));
-    }
     Ok((engine, stored))
+}
+
+pub(super) fn unauthorized() -> Response {
+    (
+        StatusCode::UNAUTHORIZED,
+        [("WWW-Authenticate", "Bearer realm=\"MoviePilot\"")],
+        Json(ControlResponse::from_result(Err(AppError::new(
+            "remote_authentication",
+            "The remote access token is missing, expired or invalid.",
+        )))),
+    )
+        .into_response()
+}
+
+pub(super) async fn account_context(
+    state: &Transport,
+    headers: &HeaderMap,
+) -> std::result::Result<(Arc<Engine>, Principal), Box<Response>> {
+    let (engine, _) = server_context(state, headers)?;
+    let token = bearer(headers).ok_or_else(|| Box::new(unauthorized()))?;
+    let worker = engine.clone();
+    let token = zeroize::Zeroizing::new(token.to_owned());
+    let principal =
+        crate::db::run_blocking(move || Accounts::new(&worker.db).authorize_token(&token))
+            .await
+            .map_err(|_| Box::new(unauthorized()))?;
+    Ok((engine, principal))
+}
+
+pub(super) async fn rest_context(
+    state: &Transport,
+    headers: &HeaderMap,
+) -> std::result::Result<(Arc<Engine>, Principal), Box<Response>> {
+    let (engine, principal) = account_context(state, headers).await?;
+    if matches!(principal.token.access, Access::Mcp { .. }) {
+        return Err(Box::new(forbidden()));
+    }
+    Ok((engine, principal))
+}
+
+pub(super) fn forbidden() -> Response {
+    api_error(
+        StatusCode::FORBIDDEN,
+        "forbidden",
+        "The account or token lacks permission for this operation.",
+    )
 }
 
 pub(super) fn json_content_type(headers: &HeaderMap) -> bool {
@@ -234,21 +241,48 @@ pub(super) fn route_api_context(
     state: &Transport,
     headers: &HeaderMap,
 ) -> std::result::Result<(Arc<Engine>, crate::mcp::Stored), Box<Response>> {
-    if headers.contains_key(header::AUTHORIZATION)
-        || headers.get_all("x-api-key").iter().count() != 1
-    {
-        return api_context(state, headers);
+    route_api_identity(state, headers).map(|(engine, stored, _)| (engine, stored))
+}
+
+pub(super) fn route_api_identity(
+    state: &Transport,
+    headers: &HeaderMap,
+) -> std::result::Result<(Arc<Engine>, crate::mcp::Stored, Principal), Box<Response>> {
+    let token = if headers.contains_key(header::AUTHORIZATION) {
+        bearer(headers)
+    } else {
+        header_token(headers, "x-api-key")
+    };
+    compatibility_context(state, headers, token)
+}
+
+pub(super) fn header_token<'a>(headers: &'a HeaderMap, name: &str) -> Option<&'a str> {
+    (headers.get_all(name).iter().count() == 1)
+        .then(|| headers.get(name)?.to_str().ok())
+        .flatten()
+}
+
+pub(super) fn route_api_token(
+    state: &Transport,
+    headers: &HeaderMap,
+    token: Option<&str>,
+) -> std::result::Result<(Arc<Engine>, crate::mcp::Stored), Box<Response>> {
+    compatibility_context(state, headers, token).map(|(engine, stored, _)| (engine, stored))
+}
+
+fn compatibility_context(
+    state: &Transport,
+    headers: &HeaderMap,
+    token: Option<&str>,
+) -> std::result::Result<(Arc<Engine>, crate::mcp::Stored, Principal), Box<Response>> {
+    let (engine, stored) = server_context(state, headers)?;
+    let token = token.ok_or_else(|| Box::new(unauthorized()))?;
+    let principal = Accounts::new(&engine.db)
+        .authorize_token(token)
+        .map_err(|_| Box::new(unauthorized()))?;
+    let has_scope = matches!(&principal.token.access, Access::Rest { operations } if operations.contains("compatibility_api"));
+    if !has_scope || !matches!(principal.account.role, Role::SuperAdmin | Role::Admin) {
+        return Err(Box::new(forbidden()));
     }
-    let mut headers = headers.clone();
-    if let Some(token) = headers
-        .get("x-api-key")
-        .and_then(|value| value.to_str().ok())
-        .filter(|token| token.len() == 64)
-    {
-        if let Ok(mut value) = HeaderValue::from_str(&format!("Bearer {token}")) {
-            value.set_sensitive(true);
-            headers.insert(header::AUTHORIZATION, value);
-        }
-    }
-    api_context(state, &headers)
+    Ok((engine, stored, principal))
 }

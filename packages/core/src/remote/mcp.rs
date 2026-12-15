@@ -1,5 +1,5 @@
 use super::{
-    auth::{accepted, allowed_host, token_equal, token_matches},
+    auth::{accepted, account_context, forbidden},
     transport::Transport,
 };
 use crate::mcp::PROTOCOL_VERSIONS;
@@ -24,15 +24,17 @@ fn success(id: Value, result: Value) -> Response {
     Json(json!({"jsonrpc":"2.0","id":id,"result":result})).into_response()
 }
 
-fn request_key(id: &Value) -> Option<String> {
+fn request_key(token_id: uuid::Uuid, id: &Value) -> Option<String> {
     if !(id.as_str().is_some_and(|value| value.len() <= 128) || id.is_i64() || id.is_u64()) {
         return None;
     }
-    serde_json::to_string(id).ok()
+    serde_json::to_string(id)
+        .ok()
+        .map(|id| format!("{token_id}/{id}"))
 }
 
-fn cancel_requests(engine: &crate::Engine, request_id: &Value) {
-    let Some(key) = request_key(request_id) else {
+fn cancel_requests(engine: &crate::Engine, token_id: uuid::Uuid, request_id: &Value) {
+    let Some(key) = request_key(token_id, request_id) else {
         return;
     };
     let Ok(mut requests) = crate::service::lock(&engine.mcp_cancellations) else {
@@ -78,9 +80,13 @@ fn unregister_cancellation(
 }
 
 pub(super) async fn handle_mcp(State(state): State<Transport>, request: Request<Body>) -> Response {
-    let Some(engine) = state.engine.upgrade() else {
-        return StatusCode::SERVICE_UNAVAILABLE.into_response();
+    let (engine, principal) = match account_context(&state, request.headers()).await {
+        Ok(context) => context,
+        Err(response) => return *response,
     };
+    if !matches!(principal.token.access, crate::accounts::Access::Mcp { .. }) {
+        return forbidden();
+    }
     if !crate::service::lock(&engine.mcp_runtime)
         .is_ok_and(|runtime| !runtime.stopped && runtime.port == Some(state.port))
     {
@@ -99,30 +105,6 @@ pub(super) async fn handle_mcp(State(state): State<Transport>, request: Request<
         return StatusCode::SERVICE_UNAVAILABLE.into_response();
     }
     let (parts, body) = request.into_parts();
-    if !allowed_host(&parts.headers, &stored.config.bind_address, state.port) {
-        return StatusCode::FORBIDDEN.into_response();
-    }
-    if parts.headers.contains_key("origin") {
-        return StatusCode::FORBIDDEN.into_response();
-    }
-    let Ok(Some(token)) = engine.mcp_secret(&stored) else {
-        return StatusCode::SERVICE_UNAVAILABLE.into_response();
-    };
-    let api_key = parts.uri.path() == "/api/v1/mcp"
-        && !parts.headers.contains_key("authorization")
-        && parts.headers.get_all("x-api-key").iter().count() == 1
-        && parts
-            .headers
-            .get("x-api-key")
-            .and_then(|header| header.to_str().ok())
-            .is_some_and(|header| token_equal(header, &token));
-    if !api_key && !token_matches(&parts.headers, &token) {
-        return (
-            StatusCode::UNAUTHORIZED,
-            [("WWW-Authenticate", "Bearer realm=\"MoviePilot MCP\"")],
-        )
-            .into_response();
-    }
     if parts.method != axum::http::Method::POST {
         return (StatusCode::METHOD_NOT_ALLOWED, [("Allow", "POST")]).into_response();
     }
@@ -210,7 +192,7 @@ pub(super) async fn handle_mcp(State(state): State<Transport>, request: Request<
     let params = message.get("params").cloned().unwrap_or_else(|| json!({}));
     if id.is_none() && method.starts_with("notifications/") {
         if method == "notifications/cancelled" && params.is_object() {
-            cancel_requests(&engine, &params["requestId"]);
+            cancel_requests(&engine, principal.token.id, &params["requestId"]);
         }
         return StatusCode::ACCEPTED.into_response();
     }
@@ -299,14 +281,19 @@ pub(super) async fn handle_mcp(State(state): State<Transport>, request: Request<
         "tools/list" => {
             let mut tools: Vec<_> = crate::tools::catalog()
                 .into_iter()
-                .filter(|tool| stored.config.tools.contains(&tool.name))
+                .filter(|tool| {
+                    stored.config.tools.contains(&tool.name) && principal.permits_tool(tool)
+                })
                 .collect();
             let compact = parts
                 .headers
                 .get("x-mcp-schema-mode")
                 .and_then(|value| value.to_str().ok())
                 .is_some_and(|value| value.trim().eq_ignore_ascii_case("compact"));
-            let mut revision = stored.config.revision;
+            let mut revision = format!(
+                "{}/{}:{:?}",
+                stored.config.revision, principal.token.id, principal.account.role
+            );
             if compact {
                 for tool in &mut tools {
                     if crate::mcp::compact_schema(&mut tool.input_schema).is_err() {
@@ -334,7 +321,11 @@ pub(super) async fn handle_mcp(State(state): State<Transport>, request: Request<
             let Some(name) = params["name"].as_str() else {
                 return error(StatusCode::OK, id, -32602, "A tool name is required.");
             };
-            if !stored.config.tools.iter().any(|allowed| allowed == name) {
+            if !stored.config.tools.iter().any(|allowed| allowed == name)
+                || !crate::tools::catalog()
+                    .iter()
+                    .any(|tool| tool.name == name && principal.permits_tool(tool))
+            {
                 return error(
                     StatusCode::OK,
                     id,
@@ -354,7 +345,7 @@ pub(super) async fn handle_mcp(State(state): State<Transport>, request: Request<
                     "Tool arguments must be an object.",
                 );
             }
-            let Some(request_key) = request_key(&id) else {
+            let Some(request_key) = request_key(principal.token.id, &id) else {
                 return error(
                     StatusCode::BAD_REQUEST,
                     Value::Null,

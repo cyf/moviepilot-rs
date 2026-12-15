@@ -850,16 +850,35 @@ async fn malformed_oversized_and_timed_out_processes_fail_without_tool_replay() 
 async fn outbound_client_interoperates_with_the_actual_authenticated_rust_mcp_service() {
     let root = tempdir().unwrap();
     let host = Engine::with_vault(root.path(), Arc::new(MemoryVault::default())).unwrap();
-    let token = host
-        .rotate_mcp_token(&host.mcp_state().unwrap().config.revision)
-        .await
+    let accounts = crate::accounts::Accounts::new(&host.db);
+    use crate::accounts::Access;
+    let owner = accounts
+        .initialize("fixture-owner", "fixture-only long passphrase")
+        .unwrap();
+    let token = accounts
+        .issue_token(
+            owner.id,
+            Access::Mcp {
+                tools: ["moviepilot_dashboard".into()].into(),
+            },
+            chrono::TimeDelta::hours(1),
+        )
         .unwrap();
     let port = std::net::TcpListener::bind((std::net::Ipv4Addr::LOCALHOST, 0))
         .unwrap()
         .local_addr()
         .unwrap()
         .port();
-    let mut config_host = token.state.config;
+    let rest = accounts
+        .issue_token(
+            owner.id,
+            Access::Rest {
+                operations: ["compatibility_api".into()].into(),
+            },
+            chrono::TimeDelta::hours(1),
+        )
+        .unwrap();
+    let mut config_host = host.mcp_state().unwrap().config;
     config_host.port = port;
     config_host.enabled = true;
     config_host.tools = vec!["moviepilot_dashboard".into()];
@@ -873,7 +892,7 @@ async fn outbound_client_interoperates_with_the_actual_authenticated_rust_mcp_se
     );
     let options = http
         .get(&storage_options)
-        .header("x-api-key", &token.token)
+        .header("x-api-key", &rest.token)
         .send()
         .await
         .unwrap()
@@ -888,7 +907,7 @@ async fn outbound_client_interoperates_with_the_actual_authenticated_rust_mcp_se
     );
     assert_eq!(
         http.get(&storage_options)
-            .header("x-api-key", &token.token)
+            .header("x-api-key", &rest.token)
             .header("Host", format!("invalid.example:{port}"))
             .send()
             .await

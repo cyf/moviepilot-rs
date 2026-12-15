@@ -50,7 +50,7 @@ use moviepilot_core::{
     mcp::clients::{
         McpClient, McpClientConfig, McpClientCredentials, McpClientTool, McpClientTransport,
     },
-    mcp::{McpConfig, McpState, McpTestResult, McpToken},
+    mcp::{McpConfig, McpState, McpTestResult},
     scrape::batch::{ScrapeBatch, ScrapeBatchEntry, ScrapeBatchRequest},
     sites::cookiecloud::{
         CookieCloudConfig, CookieCloudCredentials, CookieCloudEntry, CookieCloudEntryState,
@@ -380,7 +380,6 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         AgentSessionPage::decl(&config),
         McpConfig::decl(&config),
         McpState::decl(&config),
-        McpToken::decl(&config),
         McpTestResult::decl(&config),
         RemoteStatus::decl(&config),
         ServiceTool::decl(&config),

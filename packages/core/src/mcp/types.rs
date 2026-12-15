@@ -35,11 +35,6 @@ pub struct McpState {
     pub error_code: Option<String>,
 }
 #[derive(Debug, Serialize, TS)]
-pub struct McpToken {
-    pub token: String,
-    pub state: McpState,
-}
-#[derive(Debug, Serialize, TS)]
 pub struct McpTestResult {
     pub protocol_version: String,
     pub tools: Vec<String>,

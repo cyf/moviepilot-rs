@@ -1,5 +1,5 @@
 use super::{
-    auth::{api_context, api_error, json_content_type},
+    auth::{api_error, forbidden, json_content_type, rest_context},
     transport::Transport,
 };
 use crate::{
@@ -29,7 +29,7 @@ pub(super) async fn handle_openapi(
             "Use GET for the OpenAPI contract.",
         );
     }
-    if let Err(response) = api_context(&state, &parts.headers) {
+    if let Err(response) = rest_context(&state, &parts.headers).await {
         return *response;
     }
     (
@@ -52,7 +52,7 @@ pub(super) async fn handle_api_status(
             "Use GET or POST for remote server status.",
         );
     }
-    if let Err(response) = api_context(&state, &parts.headers) {
+    if let Err(response) = rest_context(&state, &parts.headers).await {
         return *response;
     }
     Json(ControlResponse::from_result(Ok(json!(RemoteStatus {
@@ -75,10 +75,14 @@ pub(super) async fn handle_api_operations(
             "Use GET for the remote operation catalog.",
         );
     }
-    if let Err(response) = api_context(&state, &parts.headers) {
-        return *response;
-    }
-    let operations = crate::operations::catalog();
+    let (_, principal) = match rest_context(&state, &parts.headers).await {
+        Ok(context) => context,
+        Err(response) => return *response,
+    };
+    let operations: Vec<_> = crate::operations::catalog()
+        .iter()
+        .filter(|operation| principal.permits_operation(&operation.name))
+        .collect();
     Json(ControlResponse::from_result(Ok(json!({
         "total": operations.len(),
         "operations": operations,
@@ -98,8 +102,12 @@ pub(super) async fn handle_api_events(
             "Use POST for remote event polling.",
         );
     }
-    if let Err(response) = api_context(&state, &parts.headers) {
-        return *response;
+    let (_, principal) = match rest_context(&state, &parts.headers).await {
+        Ok(context) => context,
+        Err(response) => return *response,
+    };
+    if principal.token.access != crate::accounts::Access::Desktop {
+        return forbidden();
     }
     if parts.uri.query().is_some() || !json_content_type(&parts.headers) {
         return api_error(
@@ -180,7 +188,7 @@ pub(super) async fn handle_api(State(state): State<Transport>, request: Request<
             "Use POST for remote application commands.",
         );
     }
-    let (engine, _) = match api_context(&state, &parts.headers) {
+    let (engine, principal) = match rest_context(&state, &parts.headers).await {
         Ok(context) => context,
         Err(response) => return *response,
     };
@@ -239,11 +247,23 @@ pub(super) async fn handle_api(State(state): State<Transport>, request: Request<
         let name = request["type"]
             .as_str()
             .ok_or_else(|| AppError::new("remote_arguments", "A command type is required."))?;
+        if !principal.permits_operation(name) {
+            return Err(AppError::new(
+                "forbidden",
+                "The account or token lacks permission for this operation.",
+            ));
+        }
         let args = request.get("args").cloned().unwrap_or_else(|| json!({}));
         let command = crate::operations::deserialize(name, &args)?;
         engine.execute(command).await
     }
     .await;
+    if result
+        .as_ref()
+        .is_err_and(|error| error.code == "forbidden")
+    {
+        return forbidden();
+    }
     let response = ControlResponse::from_result(result);
     match serde_json::to_vec(&response) {
         Ok(bytes) if bytes.len() <= crate::control::MAX_RESPONSE_BYTES => (

@@ -42,7 +42,7 @@ pub(super) async fn files(
     Query(query): Query<FileQuery>,
     headers: HeaderMap,
 ) -> Response {
-    let (engine, _) = match crate::remote::auth::api_context(&state, &headers) {
+    let (engine, _) = match crate::remote::auth::route_api_context(&state, &headers) {
         Ok(context) => context,
         Err(response) => return *response,
     };
@@ -62,7 +62,7 @@ pub(super) async fn set_files(
     Query(query): Query<FileQuery>,
     request: Request<Body>,
 ) -> Response {
-    let (engine, _) = match crate::remote::auth::api_context(&state, request.headers()) {
+    let (engine, _) = match crate::remote::auth::route_api_context(&state, request.headers()) {
         Ok(context) => context,
         Err(response) => return *response,
     };

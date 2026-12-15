@@ -136,15 +136,15 @@ impl Engine {
             .unwrap_or_default()
             .replace(&format!("<@{bot}>"), "")
             .replace(&format!("<@!{bot}>"), "");
-        if let Err(error) = self.admit_notification_message(
-            &channel.config.id,
-            NotificationChannelKind::Discord,
+        if let Err(error) = self.admit_notification_message(crate::notifications::InboundMessage {
+            source: &channel.config.id,
+            kind: NotificationChannelKind::Discord,
             actor,
-            Some(target),
-            Some(&channel.revision),
-            id,
-            &text,
-        ) {
+            group: Some(target),
+            provider_token: Some(&channel.revision),
+            event: id,
+            text: &text,
+        }) {
             if error.code == "message_busy" {
                 tracing::warn!(code = %error.code, "Discord message could not be admitted");
             }

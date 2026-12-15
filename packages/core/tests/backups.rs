@@ -1,6 +1,6 @@
-#[path = "common/fjall.rs"]
-mod fjall;
-use fjall::{open_backup_database, tamper_backup_schema_version, unzip_mpbak};
+#[path = "common/backup_archive.rs"]
+mod backup_archive;
+use backup_archive::{open_backup_database, tamper_backup_schema_version, unzip_mpbak};
 use moviepilot_core::{
     backups::*,
     db::{Database, WriteFailure, CURRENT_SCHEMA_VERSION},

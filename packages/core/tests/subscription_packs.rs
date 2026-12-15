@@ -866,23 +866,28 @@ async fn season_pack_after_episode_one_downloads_only_the_selected_files() {
         .all(|group| { group.files.download.is_empty() && group.files.library.is_empty() }));
 
     let engine = &fixture.engine;
-    let mut remote = engine
-        .rotate_mcp_token(&engine.mcp_state().unwrap().config.revision)
-        .await
+    let accounts = moviepilot_core::accounts::Accounts::new(&engine.db);
+    use moviepilot_core::accounts::Access;
+    let owner = accounts
+        .initialize("fixture-owner", "fixture-only long passphrase")
+        .unwrap();
+    let remote = accounts
+        .issue_token(
+            owner.id,
+            Access::Rest {
+                operations: ["compatibility_api".into(), "subscription_files".into()].into(),
+            },
+            chrono::TimeDelta::hours(1),
+        )
         .unwrap();
     let listener = std::net::TcpListener::bind(("127.0.0.1", 0)).unwrap();
     let address = listener.local_addr().unwrap();
     drop(listener);
-    remote.state.config.port = address.port();
-    remote.state.config.enabled = true;
-    remote.state.config.tools = vec!["mpc_subscription_files".into()];
-    assert!(
-        engine
-            .save_mcp_config(remote.state.config)
-            .await
-            .unwrap()
-            .running
-    );
+    let mut config = engine.mcp_state().unwrap().config;
+    config.port = address.port();
+    config.enabled = true;
+    config.tools = vec!["mpc_subscription_files".into()];
+    assert!(engine.save_mcp_config(config).await.unwrap().running);
 
     let client = reqwest::Client::new();
     let base = format!("http://{address}/api/v1");

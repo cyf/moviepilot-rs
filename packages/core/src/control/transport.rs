@@ -1,6 +1,6 @@
 //! Private HTTP listener for media-server and workflow webhook ingress.
 
-use super::RuntimeLease;
+use super::{Phase, RuntimeLease};
 use crate::{AppError, Engine};
 use axum::{
     body::{to_bytes, Body},
@@ -27,6 +27,7 @@ struct Transport {
     requests: Arc<Semaphore>,
     _lease: RuntimeLease,
     accepting: Arc<AtomicBool>,
+    phase: tokio::sync::watch::Receiver<Phase>,
 }
 
 pub(super) fn router(
@@ -34,6 +35,7 @@ pub(super) fn router(
     port: u16,
     lease: RuntimeLease,
     accepting: Arc<AtomicBool>,
+    phase: tokio::sync::watch::Receiver<Phase>,
 ) -> Router {
     Router::new()
         .route("/webhooks/{id}", any(handle))
@@ -43,6 +45,7 @@ pub(super) fn router(
             requests: Arc::new(Semaphore::new(16)),
             _lease: lease,
             accepting,
+            phase,
         })
 }
 
@@ -69,6 +72,13 @@ fn bearer(headers: &HeaderMap) -> Option<&str> {
 }
 
 async fn handle(State(state): State<Transport>, request: Request<Body>) -> HttpResponse {
+    if *state.phase.borrow() != Phase::Ready {
+        return error(
+            StatusCode::SERVICE_UNAVAILABLE,
+            "setup_required",
+            "The daemon is not ready to accept webhook deliveries.",
+        );
+    }
     if !state.accepting.load(Ordering::Acquire) {
         return error(
             StatusCode::SERVICE_UNAVAILABLE,

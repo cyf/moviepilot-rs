@@ -325,7 +325,6 @@ const localOnly = new Set([
   'test_telegram_connection',
   'save_intake_source',
   'delete_intake_source',
-  'rotate_mcp_token',
   'save_mcp_config',
   'export_profile',
   'preview_profile_import',

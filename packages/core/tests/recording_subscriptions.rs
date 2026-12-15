@@ -1,5 +1,7 @@
 #[path = "common/recording_subscriptions.rs"]
 mod fixture;
+#[path = "scenarios/recording_subscription_history.rs"]
+mod history;
 use fixture::*;
 use moviepilot_core::{
     models::{DownloadTask, DownloadTaskState, SubscriptionSource},

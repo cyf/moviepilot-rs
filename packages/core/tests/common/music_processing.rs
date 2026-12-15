@@ -1,6 +1,5 @@
 //! Actual tagged audio and observed downloader completion, shared by processing
 //! and subscription-completion contracts. Each integration crate uses a subset.
-#![allow(dead_code)]
 
 use moviepilot_core::{
     models::{DownloadTask, DownloadTaskState, Job, PathMapping},

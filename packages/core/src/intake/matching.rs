@@ -450,16 +450,15 @@ impl Engine {
                             &media_copy,
                             &rules,
                             &words,
-                            category.as_ref(),
-                            Some(&recognition),
-                            None,
-                            catalog.as_ref(),
-                            &subtitle_language,
-                            &exclusions,
-                            &customization,
-                            None,
-                            0,
-                            None,
+                            crate::organize::PreviewOptions {
+                                classification: category.as_ref(),
+                                confirmed: Some(&recognition),
+                                catalog: catalog.as_ref(),
+                                subtitle_language: &subtitle_language,
+                                exclusions: &exclusions,
+                                customization: &customization,
+                                ..Default::default()
+                            },
                         )?;
                     let signatures = plan
                         .entries

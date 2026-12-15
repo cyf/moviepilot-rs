@@ -12,6 +12,7 @@ type Call = {
   generation?: number
   command?: { type: string }
   handler?: number
+  request?: { type: string; username?: string; role?: string; enabled?: boolean; access?: unknown }
 }
 const endpoint = 'http://192.0.2.10:33261'
 
@@ -21,6 +22,8 @@ declare global {
       attempts: Target[]
       rejectRemote: boolean
       recoveryPending: boolean
+      setupRequired: boolean
+      initializedUsername: string | null
       libraryCount: number
       emit: (generation: number) => void
     }
@@ -56,10 +59,14 @@ function install({
   let callbackId = 0
   const callbacks = new Map<number, (event: unknown) => void>()
   const listeners = new Set<number>()
+  const accounts = [{ id: 'owner', username: 'owner', role: 'super_admin', enabled: true }]
+  let tokens: Array<{ id: string; expires_at: string; access: unknown }> = []
   window.serverFixture = {
     attempts: [],
     rejectRemote: !session,
     recoveryPending: false,
+    setupRequired: false,
+    initializedUsername: null,
     libraryCount: session?.target === 'remote' ? 25 : 15,
     emit: (generation) => {
       for (const id of listeners) {
@@ -77,10 +84,40 @@ function install({
         callbacks.set(++callbackId, fn)
         return callbackId
       },
-      invoke: async (name: string, payload: Call = {}) => {
+      invoke: async (name: string, payload: Call & { username?: string } = {}) => {
         switch (name) {
           case 'server_selection':
             return { target: session?.target ?? 'remote', endpoint, session }
+          case 'initialize_local':
+            window.serverFixture.initializedUsername = payload.username ?? null
+            window.serverFixture.setupRequired = false
+            return
+          case 'active_account':
+            return null
+          case 'manage_accounts':
+            switch (payload.request?.type) {
+              case 'list':
+                return accounts.map((account) => ({ ...account }))
+              case 'create': {
+                const account = {
+                  id: 'guest',
+                  username: payload.request.username ?? '',
+                  role: payload.request.role ?? 'viewer',
+                  enabled: true,
+                }
+                accounts.push(account)
+                return account
+              }
+              case 'tokens':
+                return tokens
+              case 'issue_token':
+                tokens = [{ id: 'test-token', expires_at: '2030-01-01T00:00:00Z', access: payload.request.access }]
+                return { token: 'mp_fixture_scoped_token' }
+              case 'revoke_token':
+                tokens = []
+                return null
+            }
+            return undefined
           case 'select_server': {
             const target = payload.target ?? 'local'
             window.serverFixture.attempts.push(target)
@@ -89,6 +126,9 @@ function install({
             }
             if (target === 'local' && window.serverFixture.recoveryPending) {
               throw { code: 'restore_pending', message: 'Database recovery is incomplete.' }
+            }
+            if (target === 'local' && window.serverFixture.setupRequired) {
+              throw { code: 'setup_required', message: 'Create the first administrator.' }
             }
             window.serverFixture.libraryCount = target === 'remote' ? 25 : 15
             session = {
@@ -141,6 +181,61 @@ for (const [language, theme] of [
   ['en', 'light'],
   ['zh-Hans', 'dark'],
 ] as const) {
+  test(`local owner manages accounts and revokes a scoped token in ${language}`, async ({ page }) => {
+    const t = language === 'en' ? en : zhHans
+    await page.addInitScript(install, { language, theme, endpoint })
+    await page.goto('/')
+    await page.getByRole('radio', { name: t.serverLocal, exact: true }).check()
+    await page.getByRole('button', { name: t.remoteConnectionConnect, exact: true }).click()
+    await navigate(page, t.settingsConnections)
+    const panel = page.getByRole('region', { name: t.accountManagement, exact: true })
+    await panel.getByRole('button', { name: t.accountManagement, exact: true }).click()
+    await panel.getByRole('textbox', { name: t.remoteAccountUsername, exact: true }).fill('Guest')
+    await panel.getByLabel(new RegExp(`^${t.initialAdminPassword}`)).fill('guest fixture long passphrase')
+    await panel.getByRole('button', { name: t.accountCreate, exact: true }).click()
+    await expect(panel.getByText('Guest', { exact: true }).first()).toBeVisible()
+    await panel.getByRole('combobox', { name: t.tokenAccount }).selectOption('guest')
+    await panel.getByRole('textbox', { name: t.tokenOperations }).fill('dashboard')
+    await panel.getByRole('button', { name: t.tokenIssue }).click()
+    await expect(panel.getByLabel(t.mcpNewToken)).toHaveValue('mp_fixture_scoped_token')
+    await panel.getByRole('button', { name: t.tokenRevoke }).click()
+    await expect(panel.getByLabel(t.mcpNewToken)).toHaveCount(0)
+    await expect(panel.getByRole('button', { name: t.tokenRevoke })).toHaveCount(0)
+    await panel.screenshot({
+      path: `test-results/ui/accounts-${language}-${theme}.png`,
+      animations: 'disabled',
+      style: '.fluent-topbar { visibility: hidden }',
+    })
+  })
+
+  test(`local desktop creates the first administrator in ${language}`, async ({ page }) => {
+    const t = language === 'en' ? en : zhHans
+    await page.setViewportSize({ width: 360, height: 780 })
+    await page.addInitScript(install, { language, theme, endpoint })
+    await page.goto('/')
+    await page.evaluate(() => {
+      window.serverFixture.setupRequired = true
+    })
+    const card = page.locator('.startup-card')
+    await card.getByRole('radio', { name: t.serverLocal, exact: true }).check()
+    await card.getByRole('button', { name: t.remoteConnectionConnect, exact: true }).click()
+    const username = card.getByRole('textbox', { name: t.initialAdminUsername, exact: true })
+    await expect(username).toBeVisible()
+    await page.screenshot({ path: `test-results/ui/initial-administrator-${language}-${theme}.png` })
+    await username.fill('owner')
+    await card.getByLabel(new RegExp(`^${t.initialAdminPassword}`)).fill('fixture-long-password')
+    const confirmation = card.getByLabel(t.initialAdminConfirmPassword)
+    await confirmation.fill('a different password')
+    const create = card.getByRole('button', { name: t.createInitialAdmin, exact: true })
+    await create.click()
+    await expect(card.getByRole('alert')).toHaveText(t.initialPasswordMismatch)
+    expect(await page.evaluate(() => window.serverFixture.initializedUsername)).toBeNull()
+    await confirmation.fill('fixture-long-password')
+    await create.click()
+    await expect(page.locator('.app-shell')).toBeVisible()
+    expect(await page.evaluate(() => window.serverFixture.initializedUsername)).toBe('owner')
+  })
+
   test(`startup recovery alert and actions fit the card in ${language}`, async ({ page }) => {
     const t = language === 'en' ? en : zhHans
     await page.setViewportSize({ width: 360, height: 780 })

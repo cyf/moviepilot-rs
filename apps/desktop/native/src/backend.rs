@@ -174,28 +174,42 @@ impl Backend {
         &self,
         target: Target,
         endpoint: Option<String>,
-        token: Option<String>,
+        username: Option<String>,
+        password: Option<String>,
     ) -> Result<Session> {
         let _guard = self.gate.lock().await;
         let mut saved = self.preference();
-        let token = token.filter(|token| !token.is_empty());
+        let password = password
+            .filter(|password| !password.is_empty())
+            .map(zeroize::Zeroizing::new);
+        let mut session_token = None;
         let connection = match target {
             Target::Local => Connection::Local(self.start_local().await?),
             Target::Remote => {
                 let endpoint = moviepilot_core::remote::normalize_endpoint(
                     endpoint.as_deref().unwrap_or_default(),
                 )?;
-                let credential = match &token {
-                    Some(token) => token.clone(),
-                    None if saved.endpoint.as_deref() == Some(endpoint.as_str()) => remote_token()?,
-                    None => {
+                let client = match (
+                    username.as_deref().filter(|username| !username.is_empty()),
+                    password.as_ref(),
+                ) {
+                    (Some(username), Some(password)) => {
+                        let client = RemoteClient::login(&endpoint, username, password).await?;
+                        session_token =
+                            Some(zeroize::Zeroizing::new(client.session_token().to_owned()));
+                        client
+                    }
+                    (None, None) if saved.endpoint.as_deref() == Some(endpoint.as_str()) => {
+                        let token = zeroize::Zeroizing::new(remote_token()?);
+                        RemoteClient::connect(&endpoint, &token).await?
+                    }
+                    _ => {
                         return Err(AppError::new(
                             "remote_credentials",
-                            "Enter the access token for this server.",
+                            "Enter the username and password for this server.",
                         ))
                     }
                 };
-                let client = RemoteClient::connect(&endpoint, &credential).await?;
                 saved.endpoint = Some(client.endpoint().into());
                 Connection::Remote(client)
             }
@@ -203,14 +217,14 @@ impl Backend {
         let settings = connection.settings().await?;
         saved.target = Some(target);
 
-        let previous = if let (Target::Remote, Some(token)) = (target, token) {
+        let previous = if let Some(token) = session_token {
             let previous = match get_remote_token() {
                 Ok(token) => token,
                 Err(error) if error.code == "credentials" => String::new(),
                 Err(error) => return Err(error),
             };
             set_remote_token(&token)?;
-            Some(previous)
+            Some(zeroize::Zeroizing::new(previous))
         } else {
             None
         };
@@ -242,6 +256,14 @@ impl Backend {
             connection,
         }));
         Ok(session)
+    }
+
+    pub async fn initialize_local(&self, username: String, password: String) -> Result<()> {
+        self.start_local()
+            .await?
+            .initialize(username, password)
+            .await?;
+        Ok(())
     }
 
     pub async fn reconnect_local(&self, generation: u64) -> Result<()> {
@@ -334,18 +356,18 @@ fn remote_token() -> Result<String> {
         if error.code == "credentials" {
             AppError::new(
                 "remote_credentials",
-                "Enter the access token for this server.",
+                "Sign in to this server with your username and password.",
             )
         } else {
             error
         }
     })?;
-    if token.len() == 64 && token.bytes().all(|byte| byte.is_ascii_hexdigit()) {
+    if token.starts_with("mp_") && token.len() == 67 {
         Ok(token)
     } else {
         Err(AppError::new(
             "remote_credentials",
-            "Enter the access token for this server.",
+            "Sign in to this server with your username and password.",
         ))
     }
 }

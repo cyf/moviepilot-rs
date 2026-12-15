@@ -21,18 +21,27 @@ struct Message {
     text: Option<String>,
 }
 
+pub(crate) struct InboundMessage<'a> {
+    pub source: &'a str,
+    pub kind: NotificationChannelKind,
+    pub actor: &'a str,
+    pub group: Option<&'a str>,
+    pub provider_token: Option<&'a str>,
+    pub event: &'a str,
+    pub text: &'a str,
+}
+
 impl Engine {
-    #[allow(clippy::too_many_arguments)]
-    pub(crate) fn admit_notification_message(
-        &self,
-        source: &str,
-        kind: NotificationChannelKind,
-        actor: &str,
-        group: Option<&str>,
-        provider_token: Option<&str>,
-        event: &str,
-        text: &str,
-    ) -> Result<()> {
+    pub(crate) fn admit_notification_message(&self, message: InboundMessage<'_>) -> Result<()> {
+        let InboundMessage {
+            source,
+            kind,
+            actor,
+            group,
+            provider_token,
+            event,
+            text,
+        } = message;
         let _gate = lock(&self.notification_config_gate)?;
         let mut channels = self
             .db

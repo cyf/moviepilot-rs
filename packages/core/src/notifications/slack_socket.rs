@@ -215,15 +215,17 @@ impl Engine {
                         .iter()
                         .find(|channel| channel.config.target == target)
                     {
-                        if let Err(error) = self.admit_notification_message(
-                            &channel.config.id,
-                            NotificationChannelKind::Slack,
-                            actor,
-                            Some(target),
-                            Some(&channel.revision),
-                            event_id,
-                            text,
-                        ) {
+                        if let Err(error) =
+                            self.admit_notification_message(crate::notifications::InboundMessage {
+                                source: &channel.config.id,
+                                kind: NotificationChannelKind::Slack,
+                                actor,
+                                group: Some(target),
+                                provider_token: Some(&channel.revision),
+                                event: event_id,
+                                text,
+                            })
+                        {
                             if error.code == "message_busy" {
                                 return Err(error);
                             }
