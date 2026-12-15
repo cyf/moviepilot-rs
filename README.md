@@ -23,14 +23,25 @@ Finished files are hardlinked when possible and copied when the source and libra
 
 ## Docker
 
-The container runs the daemon and `mpc`; it does not include the desktop app. Pushes to the default branch and version tags publish an image to `ghcr.io/<owner>/<repository>`. GHCR packages start private; change the package visibility if the pulling host cannot authenticate.
+The container runs the daemon and `mpc`. Images are built and published to `ghcr.io/cyf/moviepilot-rs` after the same commit passes Checks and CodeQL on `main`.
+
+| Image tag          | Version                                                           |
+| ------------------ | ----------------------------------------------------------------- |
+| `latest`, `stable` | Latest stable release                                             |
+| `beta`             | Latest beta release                                               |
+| `nightly`          | Newest checked commit on `main` with a successful container build |
+| `v1.2.3`           | Specific stable release                                           |
+| `v1.2.3-beta.1`    | Specific beta release                                             |
+| `sha-abcdef0`      | Specific commit                                                   |
+
+Release tags use `vX.Y.Z` for stable and `vX.Y.Z-beta` or `vX.Y.Z-beta.N` for beta. Apply the Git tag to a checked commit on `main`.
 
 ```sh
 docker run -d --name moviepilot \
   -p 33261:33261 \
   -v moviepilot:/data \
   -e TZ=UTC \
-  ghcr.io/<owner>/<repository>:latest
+  ghcr.io/cyf/moviepilot-rs:nightly
 ```
 
 The profile lives in `/data`. A named volume inherits the image's `1000:1000` ownership; for a bind mount, make it writable by UID 1000. Mount download and library directories at stable paths inside the container and configure those container paths in Settings. For credential-backed integrations, mount the Vault master key as a Docker Secret.

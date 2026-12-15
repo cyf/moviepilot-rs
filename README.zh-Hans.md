@@ -23,14 +23,25 @@ pnpm desktop
 
 ## Docker
 
-容器只运行后台服务和 `mpc`，不包含桌面应用。推送到默认分支和版本标签时，镜像会发布到 `ghcr.io/<owner>/<repository>`。GHCR 包默认是私有的；拉取镜像的主机无法通过认证时，请修改包的可见性。
+容器运行后台服务和 `mpc`。同一提交在 `main` 上通过 Checks 和 CodeQL 后，才会构建镜像并上传到 `ghcr.io/cyf/moviepilot-rs`。
+
+| 镜像标签           | 版本                                      |
+| ------------------ | ----------------------------------------- |
+| `latest`、`stable` | 最新稳定版                                |
+| `beta`             | 最新 Beta                                 |
+| `nightly`          | `main` 上通过检查且容器构建成功的最新提交 |
+| `v1.2.3`           | 指定稳定版本                              |
+| `v1.2.3-beta.1`    | 指定 Beta 版本                            |
+| `sha-abcdef0`      | 指定提交                                  |
+
+稳定版使用 `vX.Y.Z`，Beta 使用 `vX.Y.Z-beta` 或 `vX.Y.Z-beta.N`。请将 Git 版本标签打在 `main` 上已通过检查的提交。
 
 ```sh
 docker run -d --name moviepilot \
   -p 33261:33261 \
   -v moviepilot:/data \
   -e TZ=UTC \
-  ghcr.io/<owner>/<repository>:latest
+  ghcr.io/cyf/moviepilot-rs:nightly
 ```
 
 配置目录位于 `/data`。命名卷会继承镜像中 `1000:1000` 的属主；使用绑定挂载时，请让 UID 1000 可写。下载目录和媒体库目录需要挂载到容器内的固定路径，并在设置中使用这些容器路径。使用需要凭据的集成时，请将凭据库主密钥作为 Docker Secret 挂载。
