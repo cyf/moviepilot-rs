@@ -1,14 +1,21 @@
-name: Build standalone packages
-on: workflow_dispatch
+name: Publish release packages
+on:
+  release:
+    types: [published]
 permissions:
   contents: read
+concurrency:
+  group: package-${{ github.event.release.tag_name }}
 
 jobs:
   desktop:
-    name: Desktop (${{ matrix.target }})
+    name: ${{ matrix.edition }} (${{ matrix.target }})
+    permissions:
+      contents: write
     env:
       CARGO_BUILD_JOBS: "2"
       RUST_TARGET: ${{ matrix.target }}
+      EDITION: ${{ matrix.edition }}
       PACKAGE_DIR: target/${{ matrix.target }}/release
       MOVIEPILOT_PACKAGED_STARTUP_FIXTURE: target/${{ matrix.target }}/debug/examples/native_fixture
       LINUX_PACKAGES: >-
@@ -57,13 +64,18 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
+        edition: [client, full]
+        target:
+          - x86_64-pc-windows-msvc
+          - aarch64-pc-windows-msvc
+          - aarch64-apple-darwin
+          - x86_64-unknown-linux-gnu
+          - aarch64-unknown-linux-gnu
         include:
           - runner: windows-latest
             target: x86_64-pc-windows-msvc
           - runner: windows-11-arm
             target: aarch64-pc-windows-msvc
-          - runner: macos-26-intel
-            target: x86_64-apple-darwin
           - runner: macos-26
             target: aarch64-apple-darwin
           - runner: ubuntu-26.04
@@ -73,6 +85,8 @@ jobs:
     runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - name: Read pinned Rust toolchain
         id: rust
         shell: bash
@@ -96,12 +110,13 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - name: Build desktop installers
         shell: bash
-        run: pnpm package:full --target "$RUST_TARGET"
+        run: pnpm "package:$EDITION" --target "$RUST_TARGET"
       - name: Build the packaged startup fixture
+        if: matrix.edition == 'full'
         shell: bash
         run: cargo build --locked --target "$RUST_TARGET" -p moviepilot-core --example native_fixture
       - name: CEF smoke test of the Windows installer payload
-        if: runner.os == 'Windows'
+        if: matrix.edition == 'full' && runner.os == 'Windows'
         shell: pwsh
         run: |
           $installer = @(Get-ChildItem "$env:PACKAGE_DIR/bundle/nsis" -Filter '*-setup.exe' -File)
@@ -111,13 +126,19 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           node apps/desktop/tests/native/startup.ts --packaged $env:PACKAGE_DIR $payload
       - name: CEF smoke test of the macOS application bundle
-        if: runner.os == 'macOS'
+        if: matrix.edition == 'full' && runner.os == 'macOS'
         run: |
           app="$PACKAGE_DIR/bundle/macos/MoviePilot.app"
           node apps/desktop/tests/native/startup.ts --packaged "$app/Contents/MacOS" "$app/Contents/MacOS"
-          tar -czf "$PACKAGE_DIR/bundle/moviepilot-$RUST_TARGET.app.tar.gz" -C "$(dirname "$app")" MoviePilot.app
+      - name: Archive the macOS application bundle
+        if: runner.os == 'macOS'
+        shell: bash
+        run: |
+          version=$(node -p "require('./apps/desktop/native/tauri.conf.json').version")
+          tar -czf "$PACKAGE_DIR/bundle/moviepilot-$version-$EDITION-macos-arm64.app.tar.gz" \
+            -C "$PACKAGE_DIR/bundle/macos" MoviePilot.app
       - name: CEF smoke test of the Linux Debian package payload
-        if: runner.os == 'Linux'
+        if: matrix.edition == 'full' && runner.os == 'Linux'
         run: |
           sudo apt-get install -y xvfb xauth dbus-x11
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
@@ -127,21 +148,40 @@ jobs:
           payload="$RUNNER_TEMP/moviepilot-deb"
           dpkg-deb -x "${packages[0]}" "$payload"
           dbus-run-session -- xvfb-run -a node apps/desktop/tests/native/startup.ts --packaged "$PACKAGE_DIR" "$payload/usr/bin"
-      - uses: actions/upload-artifact@v7
-        with:
-          name: moviepilot-desktop-${{ matrix.target }}-unsigned
-          if-no-files-found: error
-          path: |
-            ${{ env.PACKAGE_DIR }}/bundle/*/*.msi
-            ${{ env.PACKAGE_DIR }}/bundle/nsis/*-setup.exe
-            ${{ env.PACKAGE_DIR }}/bundle/*/*.dmg
-            ${{ env.PACKAGE_DIR }}/bundle/*.app.tar.gz
-            ${{ env.PACKAGE_DIR }}/bundle/*/*.deb
-            ${{ env.PACKAGE_DIR }}/bundle/*/*.rpm
-            ${{ env.PACKAGE_DIR }}/bundle/*/*.AppImage
+      - name: Upload installers to the release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+        run: |
+          shopt -s nullglob
+          bundle="$PACKAGE_DIR/bundle"
+          installers=(
+            "$bundle"/msi/*.msi
+            "$bundle"/nsis/*-setup.exe
+            "$bundle"/dmg/*.dmg
+            "$bundle"/*.app.tar.gz
+            "$bundle"/deb/*.deb
+            "$bundle"/rpm/*.rpm
+            "$bundle"/appimage/*.AppImage
+            "$bundle"/pacman/*.tar.gz
+          )
+          if (( ${#installers[@]} == 0 )); then
+            echo "::error::No $EDITION installers for $RUST_TARGET."
+            exit 1
+          fi
+          for installer in "${installers[@]}"; do
+            case "${installer##*/}" in
+              moviepilot-*-"$EDITION"-*) ;;
+              *) echo "::error::Unexpected installer filename $installer."; exit 1 ;;
+            esac
+          done
+          gh release upload --repo "$GITHUB_REPOSITORY" --clobber -- "$RELEASE_TAG" "${installers[@]}"
 
   cli:
-    name: CLI (${{ matrix.target }})
+    name: Headless (${{ matrix.target }})
+    permissions:
+      contents: write
     strategy:
       fail-fast: false
       matrix:
@@ -150,8 +190,6 @@ jobs:
             target: x86_64-pc-windows-msvc
           - runner: windows-11-arm
             target: aarch64-pc-windows-msvc
-          - runner: macos-26-intel
-            target: x86_64-apple-darwin
           - runner: macos-26
             target: aarch64-apple-darwin
           - runner: ubuntu-26.04
@@ -169,6 +207,8 @@ jobs:
       PACKAGE_DIR: target/${{ matrix.target }}/release
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - name: Read pinned Rust toolchain
         id: rust
         shell: bash
@@ -197,18 +237,26 @@ jobs:
             export TARGET_CC=musl-gcc
             export RUSTFLAGS="-C linker=musl-gcc"
           fi
-          node tools/package/build.mjs minimal --target "$RUST_TARGET"
+          node tools/package/build.mjs headless --target "$RUST_TARGET"
       - name: Smoke-test the extracted ZIP on Alpine
         if: endsWith(matrix.target, '-musl')
         run: |
           payload="$(mktemp -d "$RUNNER_TEMP/moviepilot-musl.XXXXXX")"
-          bsdtar -xf "$PACKAGE_DIR"/bundle/moviepilot-*-minimal-*-musl.zip -C "$payload"
+          bsdtar -xf "$PACKAGE_DIR"/bundle/moviepilot-*-headless-*-musl.zip -C "$payload"
           docker run --rm \
             -v "$payload:/package:ro" \
             -v "$PWD/apps/cli/tests/package/alpine.sh:/smoke.sh:ro" \
             alpine:3 sh /smoke.sh
-      - uses: actions/upload-artifact@v7
-        with:
-          name: moviepilot-cli-${{ matrix.target }}
-          if-no-files-found: error
-          path: ${{ env.PACKAGE_DIR }}/bundle/moviepilot-*-minimal-*.zip
+      - name: Upload ZIP to the release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+        run: |
+          shopt -s nullglob
+          packages=("$PACKAGE_DIR"/bundle/moviepilot-*-headless-*.zip)
+          if (( ${#packages[@]} != 1 )); then
+            echo "::error::Expected one headless ZIP for $RUST_TARGET."
+            exit 1
+          fi
+          gh release upload --repo "$GITHUB_REPOSITORY" --clobber -- "$RELEASE_TAG" "${packages[0]}"

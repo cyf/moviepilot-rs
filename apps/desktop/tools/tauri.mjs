@@ -1,4 +1,4 @@
-import { execFileSync } from 'node:child_process'
+import { execFileSync, execSync } from 'node:child_process'
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -55,14 +55,13 @@ function prepareCompanions() {
   // generate_context! embeds frontendDist for custom-protocol builds, and this
   // runs before Tauri's beforeBuildCommand. Tauri rebuilds the frontend later.
   if (args[0] === 'build' || release) {
-    execFileSync('pnpm', ['--filter', '@moviepilot/desktop', 'build'], {
-      cwd: workspaceRoot,
+    execSync('pnpm --filter @moviepilot/desktop build', {
+      ...cargoArgs,
       stdio: 'inherit',
-      windowsHide: true,
-      shell: process.platform === 'win32',
     })
   }
-  const bundle = args[0] === 'build' && !options.includes('--no-bundle') && packageType !== 'graphic-only'
+  const bundle = args[0] === 'build' && !options.includes('--no-bundle')
+  const bundleCompanions = bundle && packageType === 'full'
   const universal = target === 'universal-apple-darwin'
   const targets = universal ? ['aarch64-apple-darwin', 'x86_64-apple-darwin'] : [target]
   const { target_directory: output, build_directory: buildOutput = output } = JSON.parse(
@@ -73,7 +72,8 @@ function prepareCompanions() {
   for (const buildTarget of targets) {
     // One resolve for the client, daemon, and GUI. A separate desktop invocation enables
     // extra features on shared crates such as serde, and Cargo then rebuilds those crates.
-    const build = ['build', '--locked', '-p', 'moviepilot-cli', '-p', 'moviepilot-desktop', '--bins']
+    const build = ['build', '--locked', '-p', 'moviepilot-desktop', '--bins']
+    if (packageType === 'full') build.push('-p', 'moviepilot-cli')
     if (release) build.push('--release')
     if (args[0] === 'build' || release) build.push('--features', 'moviepilot-desktop/custom-protocol')
     if (buildTarget) build.push('--target', buildTarget)
@@ -90,7 +90,7 @@ function prepareCompanions() {
       // unbundled builds need a sibling copy for the CEF loader.
       stageCefFramework(artifacts, buildTarget)
     }
-    if (!bundle) continue
+    if (!bundleCompanions) continue
     const triple = buildTarget ?? /^host: (\S+)$/m.exec(execFileSync('rustc', ['-vV'], cargoArgs).toString())?.[1]
     if (!triple) throw Error('Could not determine the Rust target triple.')
     const extension = triple.includes('windows') ? '.exe' : ''
@@ -99,7 +99,7 @@ function prepareCompanions() {
       copyFileSync(join(artifacts, `${name}${extension}`), join(staged, `${name}-${triple}${extension}`))
     }
   }
-  if (bundle && universal) {
+  if (bundleCompanions && universal) {
     for (const name of companions) {
       execFileSync(
         'lipo',
@@ -113,7 +113,7 @@ function prepareCompanions() {
       )
     }
   }
-  if (bundle) {
+  if (bundleCompanions) {
     // Tauri's bundler embeds the CEF distribution and creates the macOS helper
     // apps itself (bundle.cef.embed defaults to true); only the companion
     // binaries need staging here.

@@ -4,14 +4,14 @@ import { join } from 'node:path'
 import { workspaceRoot } from '../workspace/paths.mjs'
 import { structureFromTriple } from './name.mjs'
 
-const types = ['minimal', 'full', 'graphic-only']
+const types = ['headless', 'client', 'full']
 const type = process.argv[2]
 const extra = process.argv.slice(3)
 if (!types.includes(type)) {
   process.stderr.write(`Usage: node tools/package/build.mjs <${types.join('|')}> [build args]\n`)
   process.exitCode = 1
-} else if (type === 'minimal') {
-  packageMinimal(extra)
+} else if (type === 'headless') {
+  packageHeadless(extra)
 } else {
   execFileSync(process.execPath, [join(workspaceRoot, 'apps/desktop/tools/tauri.mjs'), 'build', ...extra], {
     cwd: workspaceRoot,
@@ -21,7 +21,7 @@ if (!types.includes(type)) {
   })
 }
 
-function packageMinimal(args) {
+function packageHeadless(args) {
   const targetFlag = args.indexOf('--target')
   const target =
     (targetFlag < 0 ? args.find((arg) => arg.startsWith('--target='))?.slice(9) : args[targetFlag + 1]) ??
@@ -44,7 +44,7 @@ function packageMinimal(args) {
   const bundle = join(artifacts, 'bundle')
   mkdirSync(bundle, { recursive: true })
   const version = JSON.parse(readFileSync(join(workspaceRoot, 'apps/desktop/native/tauri.conf.json'), 'utf8')).version
-  const archive = join(bundle, `moviepilot-${version}-minimal-${structureFromTriple(triple)}.zip`)
+  const archive = join(bundle, `moviepilot-${version}-headless-${structureFromTriple(triple)}.zip`)
   const pending = `${archive}.${process.pid}.tmp`
   const tar =
     process.platform === 'win32'

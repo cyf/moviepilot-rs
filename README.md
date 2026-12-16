@@ -10,6 +10,10 @@ The desktop app runs on Windows, macOS, and Linux. It can manage a local daemon 
 
 ### Desktop
 
+Choose the `full` package to run MoviePilot locally or the `client` package to connect to an existing daemon. For servers without a desktop, use `headless`. Linux `headless` packages support glibc and musl. The desktop packages use glibc on Linux. [GitHub Releases](https://github.com/cyf/moviepilot-rs/releases)
+
+To build from source, follow the steps below.
+
 Install the latest Node.js LTS, pnpm, and the Rust toolchain pinned in `rust-toolchain.toml`. Windows requires the MSVC C++ build tools. macOS requires Xcode Command Line Tools. Linux build and runtime packages are listed in CI. [Linux dependencies](.github/workflows/ci.yml)
 
 ```sh
@@ -44,7 +48,9 @@ The automation engine lives in `packages/core`, daemon lifecycle and local commu
 | Smoke-test a native Windows debug build                     | `pnpm test:desktop`                                   |
 | Check formatting and types                                  | `pnpm format`, `pnpm lint`, `pnpm typecheck`          |
 | Regenerate bindings after changing Rust operations or types | `pnpm bindings`                                       |
-| Build a desktop installer                                   | `pnpm package:full`                                   |
+| Package `mpc` and `mpd` for headless hosts                  | `pnpm package:headless`                               |
+| Package `mpg` for connecting to a daemon                    | `pnpm package:client`                                 |
+| Package `mpg`, `mpc`, and `mpd` together                    | `pnpm package:full`                                   |
 
 ## License
 

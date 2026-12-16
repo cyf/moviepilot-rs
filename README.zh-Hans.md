@@ -10,6 +10,10 @@ MoviePilot 是可自行部署的媒体自动化应用，支持电影、剧集和
 
 ### 桌面
 
+在本机运行 MoviePilot 时选择 `full`，连接已有后台服务时选择 `client`。无桌面环境的服务器可使用 `headless`。Linux 的 `headless` 包提供 glibc 和 musl 两种版本，桌面包使用 glibc。[GitHub Releases](https://github.com/cyf/moviepilot-rs/releases)
+
+从源码构建时，按以下步骤操作。
+
 安装最新 LTS 版 Node.js、pnpm 和 `rust-toolchain.toml` 指定的 Rust 工具链。Windows 需要 MSVC C++ 生成工具，macOS 需要 Xcode Command Line Tools。Linux 的构建和运行依赖见 CI 配置。[Linux 依赖](.github/workflows/ci.yml)
 
 ```sh
@@ -44,7 +48,9 @@ docker exec -it moviepilot mpc init
 | 对 Windows 原生调试构建运行冒烟测试 | `pnpm test:desktop`                                   |
 | 格式化、检查代码和类型              | `pnpm format`、`pnpm lint`、`pnpm typecheck`          |
 | 修改 Rust 操作或类型后重新生成绑定  | `pnpm bindings`                                       |
-| 构建桌面安装包                      | `pnpm package:full`                                   |
+| 打包 `mpc` 和 `mpd`，用于无桌面环境 | `pnpm package:headless`                               |
+| 打包 `mpg`，用于连接已有的后台服务  | `pnpm package:client`                                 |
+| 一起打包 `mpg`、`mpc` 和 `mpd`      | `pnpm package:full`                                   |
 
 ## 许可证
 

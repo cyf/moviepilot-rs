@@ -14,9 +14,9 @@ scripts:
   bindings: cargo run --locked --profile test -p moviepilot-bindings
   mpc: cargo build -p moviepilot-cli --bins && cargo run -p moviepilot-cli --bin mpc --
   "cli:build": cargo build -p moviepilot-cli --release
-  "package:minimal": node tools/package/build.mjs minimal
+  "package:headless": node tools/package/build.mjs headless
+  "package:client": node tools/package/build.mjs client
   "package:full": node tools/package/build.mjs full
-  "package:graphic-only": node tools/package/build.mjs graphic-only
   lint: biome check --error-on-warnings .
   format: biome format --write --error-on-warnings .
   "plugins:build": node tools/plugins/build.mjs
