@@ -1,0 +1,17 @@
+services:
+  moviepilot:
+    image: ghcr.io/cyf/moviepilot-rs:nightly
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:33261:33261"
+    volumes:
+      - moviepilot:/data
+    secrets:
+      - moviepilot-vault-key
+
+volumes:
+  moviepilot:
+
+secrets:
+  moviepilot-vault-key:
+    file: ${MOVIEPILOT_VAULT_KEY_FILE:?Set the path to your Vault key file}
