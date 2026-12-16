@@ -34,8 +34,7 @@ COPY docker/entrypoint.sh /usr/local/bin/docker-entrypoint.sh
 RUN chmod 755 /usr/local/bin/docker-entrypoint.sh
 
 ENV DOCKER_CONTAINER=true \
-    USER=moviepilot \
-    LOGNAME=moviepilot
+    USER=moviepilot
 VOLUME ["/data"]
 EXPOSE 3032 33262
 WORKDIR /data
