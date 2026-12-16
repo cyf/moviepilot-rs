@@ -21,6 +21,8 @@ Mount persistent storage at `/data`, the default profile directory. A bind mount
 
 For offline maintenance, stop the container and run the `mpd` maintenance command in a temporary container with the same image and data and key mounts.
 
+The container uses `/usr/bin/python3` for Python plugins. Set the Python interpreter path in Settings to use a different interpreter.
+
 ## Remote access
 
 The HTTP listener is off by default. Enable it in settings or inspect its configuration with `mpc describe save_mcp_config`. For Docker, set the listener to `0.0.0.0:3032`. Compose maps it to `127.0.0.1:3032` on the host. Set `PORT` in `.env` to choose a different host port for your HTTPS reverse proxy.

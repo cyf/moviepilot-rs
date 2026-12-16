@@ -397,7 +397,7 @@ fn validate_menu(manifest: &PluginManifest) -> Result<()> {
     Ok(())
 }
 /// Build the process for a protocol-v2 session. Python packages run through the
-/// compatibility host; the interpreter is user-supplied and never bundled.
+/// compatibility host with the configured or deployment-provided interpreter.
 pub fn plugin_command(
     directory: &Path,
     manifest: &PluginManifest,
@@ -412,7 +412,8 @@ pub fn plugin_command(
             .runtime
             .as_ref()
             .ok_or_else(|| AppError::new("plugin_manifest", "Plugin runtime is missing."))?;
-        let interpreter = python.ok_or_else(|| {
+        let default_python = std::env::var_os("MOVIEPILOT_PYTHON_PATH").map(PathBuf::from);
+        let interpreter = python.or(default_python.as_deref()).ok_or_else(|| {
             AppError::new(
                 "plugin_runtime",
                 "Set the Python interpreter path in Settings before running this plugin.",
