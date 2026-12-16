@@ -13,6 +13,7 @@ use std::{io::Write, path::PathBuf, process::ExitCode, time::Duration};
 #[derive(Parser)]
 #[command(version, about = "Run the MoviePilot daemon")]
 struct Arguments {
+    /// Profile directory (defaults to /data in Docker or the local application data directory)
     #[arg(long, global = true, value_name = "PATH")]
     profile: Option<PathBuf>,
     #[arg(long, hide = true)]

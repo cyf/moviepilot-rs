@@ -38,12 +38,20 @@ pub enum Command {
 }
 
 pub fn run(profile: Option<&Path>, command: Command) -> Result<Value> {
-    let profile = profile.filter(|path| path.is_absolute()).ok_or_else(|| {
-        AppError::new(
-            "recovery_arguments",
-            "Provide the absolute profile path with --profile.",
-        )
-    })?;
+    let docker_profile = if profile.is_none() {
+        moviepilot_runtime::docker_profile()
+    } else {
+        None
+    };
+    let profile = profile
+        .or(docker_profile.as_deref())
+        .filter(|path| path.is_absolute())
+        .ok_or_else(|| {
+            AppError::new(
+                "recovery_arguments",
+                "Provide the absolute profile path with --profile.",
+            )
+        })?;
     fn value(result: Result<impl serde::Serialize>) -> Result<Value> {
         Ok(serde_json::to_value(result?)?)
     }

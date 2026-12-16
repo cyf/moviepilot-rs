@@ -17,9 +17,9 @@ Images are built and uploaded after the same commit passes Checks and CodeQL on 
 
 For a release, apply a Git tag to a checked commit on `main`. Use `vX.Y.Z` for stable and `vX.Y.Z-beta` or `vX.Y.Z-beta.N` for beta.
 
-Persist `/data` across container replacements. The profile is at `/data/profile`. A bind mount must be writable by UID 1000. Mount the downloader and library directories inside the container, then configure the paths MoviePilot can see. For a remote downloader, map each remote download path to its mounted path.
+Mount persistent storage at `/data`, the default profile directory. A bind mount must be writable by UID 1000. Mount the downloader and library directories inside the container, then configure the paths MoviePilot can see. For a remote downloader, map each remote download path to its mounted path.
 
-For offline maintenance, stop the container and run `mpd` in a temporary container with the same image and data and key mounts. Pass `--profile /data/profile` to the maintenance command.
+For offline maintenance, stop the container and run the `mpd` maintenance command in a temporary container with the same image and data and key mounts.
 
 ## Remote access
 

@@ -25,7 +25,7 @@ Start the daemon and create the first administrator.
 
 ```sh
 docker run -d --name moviepilot -v moviepilot:/data ghcr.io/cyf/moviepilot-rs:nightly
-docker exec -it moviepilot mpc --profile /data/profile init
+docker exec -it moviepilot mpc init
 ```
 
 The registry offers `latest` and `stable` for stable releases, `beta` for previews, and `nightly` for checked builds from `main`. See the deployment guide for exact tags, storage mounts, remote access, and backups. [Deployment guide](DEPLOYMENT.md)

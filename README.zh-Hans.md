@@ -25,7 +25,7 @@ pnpm desktop
 
 ```sh
 docker run -d --name moviepilot -v moviepilot:/data ghcr.io/cyf/moviepilot-rs:nightly
-docker exec -it moviepilot mpc --profile /data/profile init
+docker exec -it moviepilot mpc init
 ```
 
 稳定版使用 `latest` 或 `stable`，预览版使用 `beta`，`nightly` 跟踪 `main` 上通过检查的构建。固定版本、目录挂载、远程访问和备份步骤见部署指南。[部署指南](DEPLOYMENT.zh-Hans.md)

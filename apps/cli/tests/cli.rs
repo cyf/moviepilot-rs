@@ -79,6 +79,7 @@ fn fixture_command(executable: &str) -> Command {
     static KEY: std::sync::OnceLock<String> = std::sync::OnceLock::new();
     let mut command = Command::new(executable);
     command
+        .env_remove("DOCKER_CONTAINER")
         .env_remove("MOVIEPILOT_VAULT_KEY_FILE")
         .env_remove("CREDENTIALS_DIRECTORY")
         .env(

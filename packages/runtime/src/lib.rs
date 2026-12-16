@@ -21,9 +21,21 @@ use std::path::PathBuf;
 pub const APPLICATION_ID: &str = "org.moviepilot.desktop";
 
 pub fn default_profile() -> Result<PathBuf> {
+    if let Some(profile) = docker_profile() {
+        return Ok(profile);
+    }
     dirs::data_dir()
         .map(|path| path.join(APPLICATION_ID))
         .ok_or_else(|| AppError::new("profile_directory", "The operating system did not provide an application data directory. Choose an explicit --profile path."))
+}
+
+fn in_docker_container() -> bool {
+    cfg!(target_os = "linux")
+        && std::env::var_os("DOCKER_CONTAINER").is_some_and(|value| value == "true")
+}
+
+pub fn docker_profile() -> Option<PathBuf> {
+    in_docker_container().then(|| PathBuf::from("/data"))
 }
 
 /// Return the machine profile when an installed boot service is already
@@ -31,7 +43,7 @@ pub fn default_profile() -> Result<PathBuf> {
 /// inaccessible (for example while the service account ACL is still being
 /// provisioned), callers simply continue with their normal user profile.
 pub fn running_service_profile() -> Option<PathBuf> {
-    if service::status() != service::ServiceStatus::InstalledRunning {
+    if in_docker_container() || service::status() != service::ServiceStatus::InstalledRunning {
         return None;
     }
     service::machine_profile().ok()

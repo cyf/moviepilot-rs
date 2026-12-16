@@ -23,24 +23,24 @@ RUN apt-get update \
 
 ARG MOVIEPILOT_UID=1000
 ARG MOVIEPILOT_GID=1000
-RUN groupadd --gid "${MOVIEPILOT_GID}" moviepilot \
+RUN mkdir -p /data \
+ && groupadd --gid "${MOVIEPILOT_GID}" moviepilot \
  && useradd --uid "${MOVIEPILOT_UID}" --gid "${MOVIEPILOT_GID}" \
       --home-dir /data/home --create-home --shell /usr/sbin/nologin moviepilot \
- && mkdir -p /data/profile \
  && chown -R moviepilot:moviepilot /data
 
 COPY --from=build /out/mpc /out/mpd /usr/local/bin/
 COPY docker/entrypoint.sh /usr/local/bin/docker-entrypoint.sh
 RUN chmod 755 /usr/local/bin/docker-entrypoint.sh
 
-ENV HOME=/data/home \
+ENV DOCKER_CONTAINER=true \
     USER=moviepilot \
     LOGNAME=moviepilot
 VOLUME ["/data"]
 EXPOSE 33261 33262
-WORKDIR /data/profile
+WORKDIR /data
 USER moviepilot
 HEALTHCHECK --interval=30s --timeout=10s --start-period=60s --retries=3 \
-  CMD mpc --profile /data/profile daemon status | grep -q '"state":"running"'
+  CMD mpc daemon status | grep -q '"state":"running"'
 ENTRYPOINT ["/usr/bin/tini", "-g", "--", "/usr/local/bin/docker-entrypoint.sh"]
-CMD ["mpd", "--profile", "/data/profile"]
+CMD ["mpd"]

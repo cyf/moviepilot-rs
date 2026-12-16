@@ -19,7 +19,7 @@ use std::{
     long_about = "Control the same persistent daemon used by MoviePilot Desktop and MCP. Commands start the daemon on demand; it keeps running when clients close. Discover commands with `mpc operations` and `mpc describe NAME`. External actions are never automatically replayed."
 )]
 struct Arguments {
-    /// Profile directory (defaults to MoviePilot Desktop's application data directory)
+    /// Profile directory (defaults to /data in Docker or the local application data directory)
     #[arg(long, global = true, value_name = "PATH")]
     profile: Option<PathBuf>,
     #[command(subcommand)]
