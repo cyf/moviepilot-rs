@@ -203,11 +203,10 @@ jobs:
         run: |
           payload="$(mktemp -d "$RUNNER_TEMP/moviepilot-musl.XXXXXX")"
           bsdtar -xf "$PACKAGE_DIR"/bundle/moviepilot-*-minimal-*-musl.zip -C "$payload"
-          docker run --rm -v "$payload:/package:ro" alpine:3 sh -ec '
-            /package/mpc --version
-            /package/mpd --version
-            test -f /package/compat/bridge/host.py
-          '
+          docker run --rm \
+            -v "$payload:/package:ro" \
+            -v "$PWD/apps/cli/tests/package/alpine.sh:/smoke.sh:ro" \
+            alpine:3 sh /smoke.sh
       - uses: actions/upload-artifact@v7
         with:
           name: moviepilot-cli-${{ matrix.target }}

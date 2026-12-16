@@ -10,7 +10,7 @@ scripts:
   tauri: node tools/tauri.mjs
   desktop: node tools/tauri.mjs dev
   "test:ui": playwright test
-  "test:desktop": pnpm build && node tools/native-smoke.ts
+  "test:desktop": pnpm build && node tests/native/run-smoke.ts
 dependencies:
   "@fluentui/react-components": ^9.75.3
   "@fluentui/react-icons": ^2.0.348
@@ -26,7 +26,7 @@ dependencies:
   react-i18next: ^18.0.3
 devDependencies:
   "@playwright/test": ^1.66.0
-  "@tauri-apps/cli": 3.0.0-alpha.6
+  "@tauri-apps/cli": 3.0.0-alpha.7
   "@types/node": ^26.6.12
   "@types/react": ^19.3.3
   "@types/react-dom": ^19.3.0

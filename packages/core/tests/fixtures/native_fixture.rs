@@ -61,7 +61,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     };
     let database = Database::open(&profile.join("moviepilot.db"))?;
     let Some(fixture) = fixture else {
-        Accounts::new(&database).initialize("fixture-owner", "native fixture test passphrase")?;
+        let password = uuid::Uuid::new_v4().to_string();
+        Accounts::new(&database).initialize("fixture-owner", &password)?;
         database.persist()?;
         return Ok(());
     };

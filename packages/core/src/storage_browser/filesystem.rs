@@ -396,8 +396,11 @@ pub(super) fn rename_noreplace(source: &Path, destination: &Path) -> Result<()> 
         let destination = std::ffi::CString::new(destination.as_os_str().as_bytes())
             .map_err(|_| failure("storage_path"))?;
         #[cfg(target_os = "linux")]
+        // SAFETY: Both paths are live NUL-terminated strings. The kernel call
+        // provides atomic no-replace semantics on glibc and musl.
         let code = unsafe {
-            libc::renameat2(
+            libc::syscall(
+                libc::SYS_renameat2,
                 libc::AT_FDCWD,
                 source.as_ptr(),
                 libc::AT_FDCWD,
