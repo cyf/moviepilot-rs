@@ -56,7 +56,7 @@ pub fn normalize_endpoint(value: &str) -> Result<String> {
     if value.is_empty() || value.len() > 2048 {
         return Err(AppError::new(
             "remote_endpoint",
-            "Enter the remote server URL, for example http://192.0.2.10:33261.",
+            "Enter the remote server URL, for example http://192.0.2.10:3032.",
         ));
     }
     let mut url = url::Url::parse(value).map_err(|_| {

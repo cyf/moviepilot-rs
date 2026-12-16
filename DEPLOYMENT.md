@@ -23,7 +23,7 @@ For offline maintenance, stop the container and run the `mpd` maintenance comman
 
 ## Remote access
 
-The HTTP listener is off by default. Enable it in settings or inspect its configuration with `mpc describe save_mcp_config`. For Docker, set the listener to `0.0.0.0` and publish port `33261` where your HTTPS reverse proxy can reach it.
+The HTTP listener is off by default. Enable it in settings or inspect its configuration with `mpc describe save_mcp_config`. For Docker, set the listener to `0.0.0.0:3032`. Compose maps it to `127.0.0.1:3032` on the host. Set `PORT` in `.env` to choose a different host port for your HTTPS reverse proxy.
 
 Remote desktop users sign in with a MoviePilot username and password. REST and HTTP MCP use separate, revocable bearer tokens scoped to the operations or tools allowed by the account role. Manage accounts and tokens in the desktop settings or use `mpc accounts --input -` locally. Local CLI, desktop, and MCP over stdio use the daemon's operating-system account. Point a local MCP client at `mpd mcp`. [OpenAPI specification](packages/core/assets/openapi.yaml)
 

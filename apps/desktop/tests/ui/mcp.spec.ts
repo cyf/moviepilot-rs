@@ -114,7 +114,7 @@ function initializeMcpFixture({ language }: { language: 'en' | 'zh-Hans' }) {
       revision: 'initial',
       enabled: false,
       bind_address: '127.0.0.1',
-      port: 33261,
+      port: 3032,
       tools: ['moviepilot_dashboard'],
     },
     history: [] as ServiceToolCall[],

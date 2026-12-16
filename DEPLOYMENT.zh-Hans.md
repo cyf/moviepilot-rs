@@ -23,7 +23,7 @@
 
 ## 远程访问
 
-HTTP 监听默认关闭。可在设置中启用，或通过 `mpc describe save_mcp_config` 查看配置字段。在 Docker 中将监听地址设为 `0.0.0.0`，并向 HTTPS 反向代理发布 `33261` 端口。
+HTTP 监听默认关闭。可在设置中启用，或通过 `mpc describe save_mcp_config` 查看配置字段。在 Docker 中将监听地址设为 `0.0.0.0:3032`。Compose 默认映射到宿主机的 `127.0.0.1:3032`。HTTPS 反向代理需要使用其他宿主机端口时，在 `.env` 中设置 `PORT`。
 
 远程桌面使用 MoviePilot 用户名和密码登录。REST 和 HTTP MCP 分别使用可撤销的 Bearer 令牌，令牌的操作或工具范围受账号角色限制。在桌面设置或本机的 `mpc accounts --input -` 管理账号和令牌。本机 CLI、桌面和 stdio MCP 通过后台服务所属的操作系统账号访问。将本机 MCP 客户端配置为运行 `mpd mcp`。[OpenAPI 规范](packages/core/assets/openapi.yaml)
 

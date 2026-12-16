@@ -17,6 +17,7 @@ use tokio::sync::Semaphore;
 pub(crate) struct Transport {
     pub(crate) engine: Weak<Engine>,
     pub(crate) port: u16,
+    pub(crate) published_port: Option<u16>,
     pub(crate) events: Arc<EventHub>,
     pub(crate) api_requests: Arc<Semaphore>,
     pub(crate) event_requests: Arc<Semaphore>,
@@ -72,6 +73,10 @@ pub(crate) fn router(engine: Weak<Engine>, port: u16, events: Arc<EventHub>) -> 
         .with_state(Transport {
             engine,
             port,
+            published_port: std::env::var("MOVIEPILOT_HTTP_PUBLISHED_PORT")
+                .ok()
+                .and_then(|value| value.parse().ok())
+                .filter(|port| *port != 0),
             events,
             api_requests: Arc::new(Semaphore::new(16)),
             event_requests: Arc::new(Semaphore::new(8)),

@@ -21,9 +21,9 @@ use tokio::{net::TcpListener, sync::Notify};
 #[test]
 fn remote_endpoints_accept_typed_paths_and_reject_embedded_secrets() {
     for value in [
-        "http://127.0.0.1:33261",
-        "http://127.0.0.1:33261/",
-        "http://127.0.0.1:33261/api",
+        "http://127.0.0.1:3032",
+        "http://127.0.0.1:3032/",
+        "http://127.0.0.1:3032/api",
         "https://moviepilot.example/mcp",
     ] {
         assert!(normalize_endpoint(value).is_ok(), "{value}");
@@ -42,6 +42,22 @@ fn remote_endpoints_accept_typed_paths_and_reject_embedded_secrets() {
     ] {
         assert!(normalize_endpoint(value).is_err(), "{value}");
     }
+}
+
+#[test]
+fn remote_listener_accepts_its_configured_docker_port_mapping() {
+    use crate::remote::auth::allowed_host;
+    use axum::http::{header::HOST, HeaderMap, HeaderValue};
+
+    let port = McpConfig::default().port;
+    assert_eq!(port, 3032);
+    let mut headers = HeaderMap::new();
+    headers.insert(HOST, HeaderValue::from_static("127.0.0.1:3032"));
+    assert!(allowed_host(&headers, "0.0.0.0", port, Some(8080)));
+    headers.insert(HOST, HeaderValue::from_static("127.0.0.1:8080"));
+    assert!(!allowed_host(&headers, "0.0.0.0", port, None));
+    assert!(allowed_host(&headers, "0.0.0.0", port, Some(8080)));
+    assert!(!allowed_host(&headers, "192.0.2.10", port, Some(8080)));
 }
 
 struct TokenVault(String);

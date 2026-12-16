@@ -37,7 +37,7 @@ ENV DOCKER_CONTAINER=true \
     USER=moviepilot \
     LOGNAME=moviepilot
 VOLUME ["/data"]
-EXPOSE 33261 33262
+EXPOSE 3032 33262
 WORKDIR /data
 USER moviepilot
 HEALTHCHECK --interval=30s --timeout=10s --start-period=60s --retries=3 \

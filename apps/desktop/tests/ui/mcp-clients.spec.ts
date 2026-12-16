@@ -248,7 +248,7 @@ function initializeMcpClientsFixture({ language }: { language: 'en' | 'zh-Hans' 
             ]
           case 'mcp_state':
             return {
-              config: { revision: 'fixture', port: 33261, enabled: false, tools: ['moviepilot_dashboard'] },
+              config: { revision: 'fixture', port: 3032, enabled: false, tools: ['moviepilot_dashboard'] },
               running: false,
               credential_saved: false,
               endpoint: null,

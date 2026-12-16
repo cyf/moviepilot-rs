@@ -16,7 +16,7 @@ impl Default for McpConfig {
             revision: String::new(),
             enabled: false,
             bind_address: "127.0.0.1".into(),
-            port: 33261,
+            port: 3032,
             tools: crate::tools::catalog()
                 .into_iter()
                 .filter(|tool| tool.read_only && tool.name.starts_with("moviepilot_"))

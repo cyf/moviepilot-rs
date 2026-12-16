@@ -101,7 +101,12 @@ pub(super) async fn http_authority(mut request: Request, next: Next) -> Response
     next.run(request).await
 }
 
-pub(super) fn allowed_host(headers: &HeaderMap, bind_address: &str, port: u16) -> bool {
+pub(super) fn allowed_host(
+    headers: &HeaderMap,
+    bind_address: &str,
+    port: u16,
+    published_port: Option<u16>,
+) -> bool {
     if headers.get_all("host").iter().count() != 1 {
         return false;
     }
@@ -111,7 +116,7 @@ pub(super) fn allowed_host(headers: &HeaderMap, bind_address: &str, port: u16) -
     let Some((host, requested_port)) = host_address(value) else {
         return false;
     };
-    if requested_port != port {
+    if requested_port != port && published_port != Some(requested_port) {
         return false;
     }
     if matches!(bind_address, "0.0.0.0" | "::") {
@@ -159,7 +164,12 @@ pub(super) fn server_context(
             "Remote API and MCP access is disabled.",
         )));
     }
-    if !allowed_host(headers, &stored.config.bind_address, state.port) {
+    if !allowed_host(
+        headers,
+        &stored.config.bind_address,
+        state.port,
+        state.published_port,
+    ) {
         return Err(Box::new(api_error(
             StatusCode::FORBIDDEN,
             "remote_host",

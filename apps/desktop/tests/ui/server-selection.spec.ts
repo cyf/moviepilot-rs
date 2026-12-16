@@ -14,7 +14,7 @@ type Call = {
   handler?: number
   request?: { type: string; username?: string; role?: string; enabled?: boolean; access?: unknown }
 }
-const endpoint = 'http://192.0.2.10:33261'
+const endpoint = 'http://192.0.2.10:3032'
 
 declare global {
   interface Window {

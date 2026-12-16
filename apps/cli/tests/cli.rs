@@ -131,7 +131,7 @@ fn cli_and_daemon_accept_only_their_own_commands() {
         &["mcp"],
         &["service", "status"],
         &["recovery", "status"],
-        &["--server", "http://127.0.0.1:33261", "operations"],
+        &["--server", "http://127.0.0.1:3032", "operations"],
         &["--token", "test", "operations"],
     ] {
         assert!(!output(args).status.success(), "{args:?}");
