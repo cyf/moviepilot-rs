@@ -614,14 +614,21 @@ async fn paged_history_and_verified_deletion_keep_active_database_available() {
 async fn verified_backup_artifacts_report_the_live_fjall_schema_version() {
     let f = Fixture::new();
     let artifact = f.create().await;
-    assert_eq!(
-        f.engine
-            .verify_database_backup(&artifact.name)
-            .await
-            .unwrap()
-            .schema_version,
-        Some(CURRENT_SCHEMA_VERSION)
-    );
+    let verified = tokio::time::timeout(Duration::from_secs(120), async {
+        loop {
+            match f.engine.verify_database_backup(&artifact.name).await {
+                Err(error) if error.code == "busy" => {
+                    // Job completion is committed before the worker releases the backup gate.
+                    tokio::time::sleep(Duration::from_millis(10)).await;
+                }
+                result => break result,
+            }
+        }
+    })
+    .await
+    .unwrap()
+    .unwrap();
+    assert_eq!(verified.schema_version, Some(CURRENT_SCHEMA_VERSION));
 }
 
 #[tokio::test]
