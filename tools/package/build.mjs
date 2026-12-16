@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process'
-import { mkdirSync, readFileSync, rmSync } from 'node:fs'
+import { mkdirSync, readFileSync, renameSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { workspaceRoot } from '../workspace/paths.mjs'
 import { structureFromTriple } from './name.mjs'
@@ -45,10 +45,36 @@ function packageMinimal(args) {
   mkdirSync(bundle, { recursive: true })
   const version = JSON.parse(readFileSync(join(workspaceRoot, 'apps/desktop/native/tauri.conf.json'), 'utf8')).version
   const archive = join(bundle, `moviepilot-${version}-minimal-${structureFromTriple(triple)}.zip`)
-  rmSync(archive, { force: true })
-  execFileSync('tar', ['-a', '-c', '-f', archive, '-C', artifacts, `mpc${extension}`, `mpd${extension}`], {
-    stdio: 'inherit',
-    windowsHide: true,
-  })
+  const pending = `${archive}.${process.pid}.tmp`
+  const tar =
+    process.platform === 'win32'
+      ? join(process.env.SystemRoot ?? 'C:/Windows', 'System32', 'tar.exe')
+      : process.platform === 'linux'
+        ? 'bsdtar'
+        : 'tar'
+  try {
+    execFileSync(
+      tar,
+      [
+        '--format',
+        'zip',
+        '--exclude',
+        '__pycache__',
+        '-cf',
+        pending,
+        '-C',
+        artifacts,
+        `mpc${extension}`,
+        `mpd${extension}`,
+        '-C',
+        join(workspaceRoot, 'packages'),
+        'compat/bridge',
+      ],
+      { stdio: 'inherit', windowsHide: true },
+    )
+    renameSync(pending, archive)
+  } finally {
+    rmSync(pending, { force: true })
+  }
   process.stdout.write(`${archive}\n`)
 }

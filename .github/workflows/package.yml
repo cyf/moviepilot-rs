@@ -1,12 +1,16 @@
-name: Build unsigned desktop packages
+name: Build standalone packages
 on: workflow_dispatch
 permissions:
   contents: read
 
 jobs:
-  package:
+  desktop:
+    name: Desktop (${{ matrix.target }})
     env:
       CARGO_BUILD_JOBS: "2"
+      RUST_TARGET: ${{ matrix.target }}
+      PACKAGE_DIR: target/${{ matrix.target }}/release
+      MOVIEPILOT_PACKAGED_STARTUP_FIXTURE: target/${{ matrix.target }}/debug/examples/native_fixture
       LINUX_PACKAGES: >-
         build-essential
         pkg-config
@@ -53,8 +57,20 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, macos-latest, ubuntu-26.04]
-    runs-on: ${{ matrix.os }}
+        include:
+          - runner: windows-latest
+            target: x86_64-pc-windows-msvc
+          - runner: windows-11-arm
+            target: aarch64-pc-windows-msvc
+          - runner: macos-26-intel
+            target: x86_64-apple-darwin
+          - runner: macos-26
+            target: aarch64-apple-darwin
+          - runner: ubuntu-26.04
+            target: x86_64-unknown-linux-gnu
+          - runner: ubuntu-26.04-arm
+            target: aarch64-unknown-linux-gnu
+    runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@v7
       - name: Read pinned Rust toolchain
@@ -64,6 +80,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@master
         with:
           toolchain: ${{ steps.rust.outputs.toolchain }}
+          targets: ${{ matrix.target }}
       - uses: Swatinem/rust-cache@v2
       - uses: pnpm/action-setup@v6
         with:
@@ -77,44 +94,122 @@ jobs:
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y $LINUX_PACKAGES
       - run: pnpm install --frozen-lockfile
-      - run: pnpm tauri build
+      - name: Build desktop installers
+        shell: bash
+        run: pnpm package:full --target "$RUST_TARGET"
+      - name: Build the packaged startup fixture
+        shell: bash
+        run: cargo build --locked --target "$RUST_TARGET" -p moviepilot-core --example native_fixture
       - name: CEF smoke test of the Windows installer payload
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
-          $installer = @(Get-ChildItem target/release/bundle/nsis -Filter '*-setup.exe' -File)
+          $installer = @(Get-ChildItem "$env:PACKAGE_DIR/bundle/nsis" -Filter '*-setup.exe' -File)
           if ($installer.Count -ne 1) { throw 'Expected one NSIS installer.' }
           $payload = Join-Path $env:RUNNER_TEMP 'moviepilot-nsis'
           & "$env:ProgramFiles\7-Zip\7z.exe" x $installer[0].FullName "-o$payload" -y
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          node apps/desktop/tests/native/startup.ts --packaged target/release $payload
+          node apps/desktop/tests/native/startup.ts --packaged $env:PACKAGE_DIR $payload
       - name: CEF smoke test of the macOS application bundle
         if: runner.os == 'macOS'
-        run: node apps/desktop/tests/native/startup.ts --packaged target/release/bundle/macos/MoviePilot.app/Contents/MacOS target/release/bundle/macos/MoviePilot.app/Contents/MacOS
+        run: |
+          app="$PACKAGE_DIR/bundle/macos/MoviePilot.app"
+          node apps/desktop/tests/native/startup.ts --packaged "$app/Contents/MacOS" "$app/Contents/MacOS"
+          tar -czf "$PACKAGE_DIR/bundle/moviepilot-$RUST_TARGET.app.tar.gz" -C "$(dirname "$app")" MoviePilot.app
       - name: CEF smoke test of the Linux Debian package payload
         if: runner.os == 'Linux'
         run: |
           sudo apt-get install -y xvfb xauth dbus-x11
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
-          packages=(target/release/bundle/deb/*.deb)
+          shopt -s nullglob
+          packages=("$PACKAGE_DIR"/bundle/deb/*.deb)
           test "${#packages[@]}" -eq 1
           payload="$RUNNER_TEMP/moviepilot-deb"
           dpkg-deb -x "${packages[0]}" "$payload"
-          dbus-run-session -- xvfb-run -a node apps/desktop/tests/native/startup.ts --packaged target/release "$payload/usr/bin"
+          dbus-run-session -- xvfb-run -a node apps/desktop/tests/native/startup.ts --packaged "$PACKAGE_DIR" "$payload/usr/bin"
       - uses: actions/upload-artifact@v7
         with:
-          name: moviepilot-${{ matrix.os }}-unsigned
+          name: moviepilot-desktop-${{ matrix.target }}-unsigned
+          if-no-files-found: error
           path: |
-            target/release/bundle/**/*.msi
-            target/release/bundle/**/*.exe
-            target/release/bundle/**/*.dmg
-            target/release/bundle/**/*.app/**
-            target/release/bundle/**/*.deb
-            target/release/bundle/**/*.rpm
-            target/release/bundle/**/*.AppImage
-            target/release/mpc
-            target/release/mpc.exe
-            target/release/mpd
-            target/release/mpd.exe
-            target/release/mpg
-            target/release/mpg.exe
+            ${{ env.PACKAGE_DIR }}/bundle/*/*.msi
+            ${{ env.PACKAGE_DIR }}/bundle/nsis/*-setup.exe
+            ${{ env.PACKAGE_DIR }}/bundle/*/*.dmg
+            ${{ env.PACKAGE_DIR }}/bundle/*.app.tar.gz
+            ${{ env.PACKAGE_DIR }}/bundle/*/*.deb
+            ${{ env.PACKAGE_DIR }}/bundle/*/*.rpm
+            ${{ env.PACKAGE_DIR }}/bundle/*/*.AppImage
+
+  cli:
+    name: CLI (${{ matrix.target }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: windows-latest
+            target: x86_64-pc-windows-msvc
+          - runner: windows-11-arm
+            target: aarch64-pc-windows-msvc
+          - runner: macos-26-intel
+            target: x86_64-apple-darwin
+          - runner: macos-26
+            target: aarch64-apple-darwin
+          - runner: ubuntu-26.04
+            target: x86_64-unknown-linux-gnu
+          - runner: ubuntu-26.04-arm
+            target: aarch64-unknown-linux-gnu
+          - runner: ubuntu-26.04
+            target: x86_64-unknown-linux-musl
+          - runner: ubuntu-26.04-arm
+            target: aarch64-unknown-linux-musl
+    runs-on: ${{ matrix.runner }}
+    env:
+      CARGO_BUILD_JOBS: "2"
+      RUST_TARGET: ${{ matrix.target }}
+      PACKAGE_DIR: target/${{ matrix.target }}/release
+    steps:
+      - uses: actions/checkout@v7
+      - name: Read pinned Rust toolchain
+        id: rust
+        shell: bash
+        run: echo "toolchain=$(sed -n 's/^channel = "\(.*\)"/\1/p' rust-toolchain.toml)" >> "$GITHUB_OUTPUT"
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ steps.rust.outputs.toolchain }}
+          targets: ${{ matrix.target }}
+      - uses: Swatinem/rust-cache@v2
+      - uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+          check-latest: true
+      - name: Install Linux build and packaging tools
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y cmake pkg-config libarchive-tools
+      - name: Install the musl compiler
+        if: endsWith(matrix.target, '-musl')
+        run: sudo apt-get install -y musl-tools
+      - name: Build the standalone ZIP
+        shell: bash
+        run: |
+          if [[ "$RUST_TARGET" == *-musl ]]; then
+            export TARGET_CC=musl-gcc
+            export RUSTFLAGS="-C linker=musl-gcc"
+          fi
+          node tools/package/build.mjs minimal --target "$RUST_TARGET"
+      - name: Smoke-test the extracted ZIP on Alpine
+        if: endsWith(matrix.target, '-musl')
+        run: |
+          payload="$(mktemp -d "$RUNNER_TEMP/moviepilot-musl.XXXXXX")"
+          bsdtar -xf "$PACKAGE_DIR"/bundle/moviepilot-*-minimal-*-musl.zip -C "$payload"
+          docker run --rm -v "$payload:/package:ro" alpine:3 sh -ec '
+            /package/mpc --version
+            /package/mpd --version
+            test -f /package/compat/bridge/host.py
+          '
+      - uses: actions/upload-artifact@v7
+        with:
+          name: moviepilot-cli-${{ matrix.target }}
+          if-no-files-found: error
+          path: ${{ env.PACKAGE_DIR }}/bundle/moviepilot-*-minimal-*.zip

@@ -168,6 +168,15 @@ async function stopDesktop() {
 }
 
 try {
+  if (packaged) {
+    const fixture = process.env.MOVIEPILOT_PACKAGED_STARTUP_FIXTURE
+    assert(fixture, 'Provide the native fixture executable path in MOVIEPILOT_PACKAGED_STARTUP_FIXTURE.')
+    await run(resolve(fixture) + extension, ['--initialize'], {
+      env: { ...process.env, MOVIEPILOT_NATIVE_FIXTURE_PROFILE: tempRoot },
+      timeout: 30000,
+      windowsHide: true,
+    })
+  }
   assert.equal((await command<DaemonStatus>('daemon', 'status')).state, 'stopped')
   const first = await startDesktop()
   if (first)

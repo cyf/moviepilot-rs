@@ -20,7 +20,8 @@ export function structureFromTriple(triple) {
         : triple === 'universal-apple-darwin'
           ? 'universal'
           : triple
-  return `${system}-${arch}`
+  const libc = system === 'linux' ? (triple.includes('-musl') ? '-musl' : '-gnu') : ''
+  return `${system}-${arch}${libc}`
 }
 
 // Tauri names installers from the product, for example mpg_0.1.0_x64-setup.exe.

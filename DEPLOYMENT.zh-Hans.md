@@ -2,6 +2,10 @@
 
 [English](DEPLOYMENT.md) · [项目概述](README.zh-Hans.md)
 
+## 独立安装包
+
+在 GitHub Actions 中运行 **Build standalone packages**，按系统和架构下载产物。Windows、macOS 和 Linux glibc 均提供 x86-64 和 ARM64 的未签名桌面安装包及 CLI ZIP。Linux musl 提供两种架构的 CLI ZIP。CLI ZIP 包含 `mpc`、`mpd` 和 Python 插件兼容层。运行 Python 插件时，请安装 Python 3 并在 MoviePilot 中配置解释器路径。[Build standalone packages](.github/workflows/package.yml)
+
 ## Docker
 
 同一提交在 `main` 上通过 Checks 和 CodeQL 后，才会构建并上传镜像。

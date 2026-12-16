@@ -2,6 +2,10 @@
 
 [简体中文](DEPLOYMENT.zh-Hans.md) · [Project overview](README.md)
 
+## Standalone packages
+
+Run **Build standalone packages** in GitHub Actions and download the artifact for your OS and architecture. It builds unsigned desktop installers and CLI ZIPs for Windows, macOS, and Linux glibc on x86-64 and ARM64. Linux musl builds provide CLI ZIPs for both architectures. Each CLI ZIP contains `mpc`, `mpd`, and the Python plugin bridge. Install Python 3 and set its path in MoviePilot to run Python plugins. [Build standalone packages](.github/workflows/package.yml)
+
 ## Docker
 
 Images are built and uploaded after the same commit passes Checks and CodeQL on `main`.

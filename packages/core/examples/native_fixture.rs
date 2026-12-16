@@ -1,4 +1,5 @@
 use moviepilot_core::{
+    accounts::Accounts,
     db::{insert_event, record_payload, Database},
     models::WorkflowEventKind,
 };
@@ -52,8 +53,18 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     {
         return Err("Expected a profile created for native smoke tests".into());
     }
-    let fixture: Fixture = serde_json::from_reader(io::stdin().lock())?;
+    let initialize = std::env::args().nth(1).as_deref() == Some("--initialize");
+    let fixture = if initialize {
+        None
+    } else {
+        Some(serde_json::from_reader::<_, Fixture>(io::stdin().lock())?)
+    };
     let database = Database::open(&profile.join("moviepilot.db"))?;
+    let Some(fixture) = fixture else {
+        Accounts::new(&database).initialize("fixture-owner", "native fixture test passphrase")?;
+        database.persist()?;
+        return Ok(());
+    };
     for (collection, id) in fixture.deletions {
         database.delete(&collection, &id)?;
     }
