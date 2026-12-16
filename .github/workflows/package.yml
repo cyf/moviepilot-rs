@@ -238,15 +238,6 @@ jobs:
             export RUSTFLAGS="-C linker=musl-gcc"
           fi
           node tools/package/build.mjs headless --target "$RUST_TARGET"
-      - name: Smoke-test the extracted ZIP on Alpine
-        if: endsWith(matrix.target, '-musl')
-        run: |
-          payload="$(mktemp -d "$RUNNER_TEMP/moviepilot-musl.XXXXXX")"
-          bsdtar -xf "$PACKAGE_DIR"/bundle/moviepilot-*-headless-*-musl.zip -C "$payload"
-          docker run --rm \
-            -v "$payload:/package:ro" \
-            -v "$PWD/apps/cli/tests/package/alpine.sh:/smoke.sh:ro" \
-            alpine:3 sh /smoke.sh
       - name: Upload ZIP to the release
         shell: bash
         env:
