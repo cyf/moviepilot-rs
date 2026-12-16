@@ -1,0 +1,75 @@
+name: Clean GHCR images
+
+on:
+  workflow_run:
+    workflows: [Publish container]
+    types: [completed]
+  workflow_dispatch:
+
+permissions: {}
+concurrency:
+  group: ghcr-container
+  queue: max
+
+jobs:
+  plan:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.head_repository.full_name == github.repository)
+    runs-on: ubuntu-26.04
+    permissions:
+      actions: read
+      contents: read
+      packages: read
+    outputs:
+      batches: ${{ steps.versions.outputs.batches }}
+    steps:
+      - name: Verify the image was published
+        id: publication
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          RUN_ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+        run: |
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
+            echo 'ready=true' >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          ready=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID/attempts/$RUN_ATTEMPT/jobs" \
+            --jq 'any(.jobs[]; .name == "promote" and .conclusion == "success")')
+          echo "ready=$ready" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v7
+        if: steps.publication.outputs.ready == 'true'
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        if: steps.publication.outputs.ready == 'true'
+        with:
+          node-version: lts/*
+          check-latest: true
+      - name: Find unneeded container versions
+        if: steps.publication.outputs.ready == 'true'
+        id: versions
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node tools/package/cleanup.ts
+
+  delete:
+    needs: plan
+    if: needs.plan.outputs.batches != '' && needs.plan.outputs.batches != '[]'
+    runs-on: ubuntu-26.04
+    permissions:
+      packages: write
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        batch: ${{ fromJSON(needs.plan.outputs.batches) }}
+    steps:
+      - uses: actions/delete-package-versions@v5
+        with:
+          package-version-ids: ${{ matrix.batch }}
+          package-name: ${{ github.event.repository.name }}
+          package-type: container

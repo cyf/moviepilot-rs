@@ -11,6 +11,9 @@ on:
 
 permissions:
   contents: read
+concurrency:
+  group: ghcr-container
+  queue: max
 
 jobs:
   verify:
@@ -145,9 +148,6 @@ jobs:
   promote:
     needs: [verify, build]
     runs-on: ubuntu-26.04
-    concurrency:
-      group: container-channel-${{ needs.verify.outputs.channel }}
-      queue: max
     permissions:
       contents: read
       packages: write
