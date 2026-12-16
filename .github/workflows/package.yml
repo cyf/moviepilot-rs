@@ -65,12 +65,13 @@ jobs:
         with:
           toolchain: ${{ steps.rust.outputs.toolchain }}
       - uses: Swatinem/rust-cache@v2
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@v6
         with:
           package_json_file: package.yaml
       - uses: actions/setup-node@v7
         with:
-          node-version: 26
+          node-version: lts/*
+          check-latest: true
           cache: pnpm
       - name: Linux CEF and desktop dependencies
         if: runner.os == 'Linux'
@@ -100,7 +101,7 @@ jobs:
           payload="$RUNNER_TEMP/moviepilot-deb"
           dpkg-deb -x "${packages[0]}" "$payload"
           dbus-run-session -- xvfb-run -a node apps/desktop/tests/native/startup.ts --packaged target/release "$payload/usr/bin"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: moviepilot-${{ matrix.os }}-unsigned
           path: |

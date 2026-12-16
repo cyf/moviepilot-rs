@@ -10,7 +10,7 @@ MoviePilot 是可自行部署的媒体自动化应用，支持电影、剧集和
 
 ### 桌面
 
-安装 Node.js 26、pnpm 和 `rust-toolchain.toml` 指定的 Rust 工具链。Windows 需要 MSVC C++ 生成工具，macOS 需要 Xcode Command Line Tools。Linux 的构建和运行依赖见 CI 配置。[Linux 依赖](.github/workflows/ci.yml)
+安装最新 LTS 版 Node.js、pnpm 和 `rust-toolchain.toml` 指定的 Rust 工具链。Windows 需要 MSVC C++ 生成工具，macOS 需要 Xcode Command Line Tools。Linux 的构建和运行依赖见 CI 配置。[Linux 依赖](.github/workflows/ci.yml)
 
 ```sh
 pnpm install --frozen-lockfile

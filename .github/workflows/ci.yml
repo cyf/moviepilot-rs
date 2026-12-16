@@ -29,12 +29,13 @@ jobs:
         with:
           toolchain: ${{ steps.rust.outputs.toolchain }}
           components: rustfmt
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@v6
         with:
           package_json_file: package.yaml
       - uses: actions/setup-node@v7
         with:
-          node-version: 26
+          node-version: lts/*
+          check-latest: true
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm lint
@@ -57,12 +58,13 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           shared-key: ${{ github.job }}
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@v6
         with:
           package_json_file: package.yaml
       - uses: actions/setup-node@v7
         with:
-          node-version: 26
+          node-version: lts/*
+          check-latest: true
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm bindings
@@ -91,7 +93,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           shared-key: ${{ github.job }}
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.x"
           check-latest: true
@@ -167,12 +169,13 @@ jobs:
           shared-key: ${{ github.job }}
       # No version pin: the action reads packageManager from package.yaml so CI
       # and local installs resolve the same pnpm.
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@v6
         with:
           package_json_file: package.yaml
       - uses: actions/setup-node@v7
         with:
-          node-version: 26
+          node-version: lts/*
+          check-latest: true
           cache: pnpm
       - name: Linux CEF and desktop dependencies
         if: runner.os == 'Linux'
@@ -204,7 +207,7 @@ jobs:
       - name: CEF Windows memory cache smoke test
         if: runner.os == 'Windows'
         run: pnpm --filter @moviepilot/desktop exec node tests/native/memory-cache.mjs
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: failure()
         with:
           name: native-test-results-${{ matrix.os }}
@@ -218,17 +221,18 @@ jobs:
     runs-on: ubuntu-26.04
     steps:
       - uses: actions/checkout@v7
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@v6
         with:
           package_json_file: package.yaml
       - uses: actions/setup-node@v7
         with:
-          node-version: 26
+          node-version: lts/*
+          check-latest: true
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @moviepilot/desktop exec playwright install --with-deps chromium
       - run: pnpm --filter @moviepilot/desktop exec playwright test --shard=${{ matrix.shard }} --grep-invert "Fluent preview|cached appearance applies|window listeners unregister"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: failure()
         with:
           name: ui-test-results-${{ strategy.job-index }}
@@ -241,17 +245,18 @@ jobs:
       MOVIEPILOT_UI_DEV: "1"
     steps:
       - uses: actions/checkout@v7
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@v6
         with:
           package_json_file: package.yaml
       - uses: actions/setup-node@v7
         with:
-          node-version: 26
+          node-version: lts/*
+          check-latest: true
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @moviepilot/desktop exec playwright install --with-deps chromium
       - run: pnpm --filter @moviepilot/desktop exec playwright test tests/ui/appearance.spec.ts tests/ui/fluent-preview.spec.ts tests/ui/window-chrome.spec.ts --grep "Fluent preview|cached appearance applies|window listeners unregister"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: failure()
         with:
           name: ui-dev-test-results

@@ -10,7 +10,7 @@ The desktop app runs on Windows, macOS, and Linux. It can manage a local daemon 
 
 ### Desktop
 
-Install Node.js 26, pnpm, and the Rust toolchain pinned in `rust-toolchain.toml`. Windows requires the MSVC C++ build tools. macOS requires Xcode Command Line Tools. Linux build and runtime packages are listed in CI. [Linux dependencies](.github/workflows/ci.yml)
+Install the latest Node.js LTS, pnpm, and the Rust toolchain pinned in `rust-toolchain.toml`. Windows requires the MSVC C++ build tools. macOS requires Xcode Command Line Tools. Linux build and runtime packages are listed in CI. [Linux dependencies](.github/workflows/ci.yml)
 
 ```sh
 pnpm install --frozen-lockfile
