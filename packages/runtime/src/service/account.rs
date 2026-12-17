@@ -33,10 +33,10 @@ fn command_succeeds(program: &str, args: &[&str]) -> bool {
 
 #[cfg(unix)]
 fn linux() -> Result<()> {
-    if super::unix_group(LINUX_GROUP).is_err() {
-        if !command_succeeds("groupadd", &["--system", LINUX_GROUP]) {
-            execute("addgroup", &["-S", LINUX_GROUP])?;
-        }
+    if super::unix_group(LINUX_GROUP).is_err()
+        && !command_succeeds("groupadd", &["--system", LINUX_GROUP])
+    {
+        execute("addgroup", &["-S", LINUX_GROUP])?;
     }
     if super::unix_user(LINUX_USER).is_err() {
         let profile = super::machine_profile()?;

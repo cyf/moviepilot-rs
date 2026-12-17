@@ -11,6 +11,7 @@ use super::{
 };
 use moviepilot_core::AppError;
 use serde::Serialize;
+#[cfg(windows)]
 use std::path::Path;
 
 /// The Windows boot service runs with the highest available automatic start

@@ -2292,11 +2292,12 @@ try {
     // Import the standalone Hello World plugin, run it through UI and workflows, then update/uninstall.
     const pluginSource = join(root, 'sdk-package')
     await cp(join(workspaceRoot, 'target/plugins/hello-world'), pluginSource, { recursive: true })
+    const pluginVersion = JSON.parse(await readFile(join(pluginSource, 'manifest.json'), 'utf8')).version
     await navigate(page, '插件')
     await page.getByRole('textbox', { name: '本地插件包目录', exact: true }).fill(pluginSource)
     await page.getByRole('button', { name: '核对插件包', exact: true }).click()
     const pluginPreview = page.getByRole('dialog', { name: '核对插件包', exact: true })
-    await pluginPreview.getByText('Hello World · v1.0.0', { exact: true }).waitFor()
+    await pluginPreview.getByText(`Hello World · v${pluginVersion}`, { exact: true }).waitFor()
     await page.getByRole('button', { name: '安装插件', exact: true }).click()
     const pluginCard = page
       .locator('.plugin-card')
