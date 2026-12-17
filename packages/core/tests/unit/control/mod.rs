@@ -28,9 +28,13 @@ async fn terminal_listener_cancellation_wakes_the_daemon_host() {
 #[cfg(unix)]
 #[tokio::test]
 async fn service_control_is_group_readable_and_lifecycle_is_managed_by_the_os() {
-    use std::os::unix::fs::{FileTypeExt, PermissionsExt};
+    use std::os::unix::fs::{chown, FileTypeExt, PermissionsExt};
 
     let root = tempfile::tempdir_in("/tmp").unwrap();
+    // macOS inherits the parent directory's group. Match the installed profile.
+    // SAFETY: getegid takes no arguments.
+    let service_group = unsafe { libc::getegid() };
+    chown(root.path(), None, Some(service_group)).unwrap();
     let lease = RuntimeLease::acquire_service(root.path()).unwrap();
     let engine = Engine::with_vault(root.path(), Arc::new(NoVault)).unwrap();
     let server = start(engine, &lease).await.unwrap();
