@@ -120,31 +120,36 @@ function linuxInstaller(target: string, version: string, artifacts: string, outp
     dst: `/usr/bin/${name}`,
     file_info: { mode: 493 },
   }))
-  writeFileSync(
-    config,
-    JSON.stringify({
-      name: 'movie-pilot',
-      arch: arm ? 'arm64' : 'amd64',
-      platform: 'linux',
-      version,
-      maintainer: 'MoviePilot',
-      description: 'MoviePilot headless media automation daemon',
-      license: 'GPL-3.0-or-later',
-      contents: [...programs, { src: join(staging, 'bridge'), dst: '/usr/lib/MoviePilot/compat/bridge', type: 'tree' }],
-      scripts: {
-        postinstall,
-        preremove: join(templates, 'linux-remove.sh'),
-      },
-      apk: { scripts: { postupgrade: postinstall } },
-      ipk: { arch: arm ? 'aarch64_generic' : 'x86_64' },
-      overrides: {
-        apk: { scripts: { preremove: join(templates, 'apk-remove.sh') } },
-        ipk: { depends: ['shadow-groupadd', 'shadow-useradd'] },
-      },
-    }),
-  )
   const packagers = musl ? ['apk', 'ipk'] : ['deb', 'rpm']
   for (const packager of packagers) {
+    // APK version suffixes place the prerelease number directly after the label.
+    const packageVersion = packager === 'apk' ? version.replace(/-(alpha|beta|pre|rc)\.(\d+)$/, '-$1$2') : version
+    writeFileSync(
+      config,
+      JSON.stringify({
+        name: 'movie-pilot',
+        arch: arm ? 'arm64' : 'amd64',
+        platform: 'linux',
+        version: packageVersion,
+        maintainer: 'MoviePilot',
+        description: 'MoviePilot headless media automation daemon',
+        license: 'GPL-3.0-or-later',
+        contents: [
+          ...programs,
+          { src: join(staging, 'bridge'), dst: '/usr/lib/MoviePilot/compat/bridge', type: 'tree' },
+        ],
+        scripts: {
+          postinstall,
+          preremove: join(templates, 'linux-remove.sh'),
+        },
+        apk: { scripts: { postupgrade: postinstall } },
+        ipk: { arch: arm ? 'aarch64_generic' : 'x86_64' },
+        overrides: {
+          apk: { scripts: { preremove: join(templates, 'apk-remove.sh') } },
+          ipk: { depends: ['shadow-groupadd', 'shadow-useradd'] },
+        },
+      }),
+    )
     execFileSync('nfpm', ['package', '--config', config, '--packager', packager, '--target', `${output}.${packager}`], {
       stdio: 'inherit',
     })

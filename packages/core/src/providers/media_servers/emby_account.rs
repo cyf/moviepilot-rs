@@ -1,7 +1,11 @@
 use super::*;
 use serde::Deserialize;
 
-const CLIENT_AUTH: &str = r#"MediaBrowser Client="MoviePilot", Device="Desktop", DeviceId="moviepilot-desktop", Version="0.1.0""#;
+const CLIENT_AUTH: &str = concat!(
+    r#"MediaBrowser Client="MoviePilot", Device="Desktop", DeviceId="moviepilot-desktop", Version=""#,
+    env!("CARGO_PKG_VERSION"),
+    "\"",
+);
 
 #[derive(Clone, Copy)]
 pub enum EmbyAccountKind {

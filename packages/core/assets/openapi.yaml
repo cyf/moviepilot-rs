@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MoviePilot Server API
-  version: 0.1.0
+  version: 0.0.1-beta.1
   description: >-
     Authenticated interface for the MoviePilot Rust server over HTTP/1.1 and
     multiplexed HTTP/2. The server accepts cleartext HTTP/2 with prior knowledge.
