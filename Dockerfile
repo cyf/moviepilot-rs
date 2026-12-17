@@ -1,5 +1,3 @@
-# syntax=docker/dockerfile:1
-
 FROM rust:1-trixie AS build
 RUN apt-get update \
  && apt-get install -y --no-install-recommends cmake musl-tools pkg-config \
