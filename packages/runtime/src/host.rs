@@ -125,17 +125,52 @@ fn cancel_jobs(engine: &Engine) -> usize {
 /// This entry point is silent: clients discover readiness through local control.
 /// Call it from a dedicated daemon process, before initializing any GUI host.
 pub async fn serve(profile: &Path) -> Result<()> {
-    serve_until(profile, std::future::pending::<()>()).await
+    serve_until(profile, std::future::pending::<()>(), false).await
+}
+
+pub async fn serve_service(profile: &Path) -> Result<()> {
+    #[cfg(unix)]
+    service_identity()?;
+    serve_until(profile, std::future::pending::<()>(), true).await
+}
+
+#[cfg(unix)]
+fn service_identity() -> Result<()> {
+    use crate::service;
+    let (user, group) = if cfg!(target_os = "macos") {
+        (service::MACOS_USER, service::MACOS_GROUP)
+    } else {
+        (service::LINUX_USER, service::LINUX_GROUP)
+    };
+    let required_uid = service::unix_user(user)?;
+    let required_gid = service::unix_group(group)?;
+    // SAFETY: geteuid and getegid take no arguments.
+    if unsafe { libc::geteuid() } == required_uid && unsafe { libc::getegid() } == required_gid {
+        Ok(())
+    } else {
+        Err(AppError::new(
+            "service_account",
+            "The MoviePilot service must run under its dedicated system user and group.",
+        ))
+    }
 }
 
 /// Host one profile until an explicit daemon stop, an operating-system signal,
 /// or the caller-provided shutdown future completes. The service dispatcher uses
 /// the last form to bridge a service-manager stop request into the same drain.
-pub async fn serve_until<F>(profile: &Path, shutdown: F) -> Result<()>
+pub(crate) async fn serve_until<F>(profile: &Path, shutdown: F, service: bool) -> Result<()>
 where
     F: std::future::Future<Output = ()>,
 {
-    let lease = RuntimeLease::acquire(profile)?;
+    let lease = if service {
+        RuntimeLease::acquire_service(profile)?
+    } else {
+        RuntimeLease::acquire(profile)?
+    };
+    #[cfg(unix)]
+    if service {
+        crate::private::directory(&lease.profile().join("moviepilot.db"))?;
+    }
     launch::clear_failure(lease.profile());
     let _logging = match logging::initialize(lease.profile()) {
         Ok(logging) => logging,

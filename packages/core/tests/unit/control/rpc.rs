@@ -34,6 +34,7 @@ fn state() -> (tempfile::TempDir, State) {
             requests: Arc::new(Semaphore::new(16)),
             lifecycle_requests: Arc::new(Semaphore::new(16)),
             event_requests: Arc::new(Semaphore::new(8)),
+            service: false,
         },
     )
 }

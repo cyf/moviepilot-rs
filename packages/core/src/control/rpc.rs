@@ -66,6 +66,7 @@ pub(super) struct State {
     pub(super) requests: Arc<Semaphore>,
     pub(super) lifecycle_requests: Arc<Semaphore>,
     pub(super) event_requests: Arc<Semaphore>,
+    pub(super) service: bool,
 }
 
 fn rejected(code: &str, message: &str) -> AppError {
@@ -90,24 +91,103 @@ pub(super) fn socket_name(raw: &str) -> Result<Name<'static>> {
         .map_err(|_| super::unavailable())
 }
 
-pub(super) fn listener(name: &Name<'_>) -> Result<SocketListener> {
+pub(super) fn endpoint(
+    raw: &str,
+    _profile: &std::path::Path,
+    _service: bool,
+) -> Result<Name<'static>> {
+    let name = socket_name(raw)?;
+    #[cfg(unix)]
+    if _service {
+        use interprocess::local_socket::{GenericFilePath, ToFsName};
+        return _profile
+            .join("run")
+            .join(raw)
+            .into_os_string()
+            .to_fs_name::<GenericFilePath>()
+            .map_err(AppError::from);
+    }
+    Ok(name)
+}
+
+#[cfg(windows)]
+pub(super) fn windows_control_acl(service: bool, access: &str) -> Result<Vec<u16>> {
+    use windows_sys::Win32::{
+        Foundation::LocalFree,
+        Security::{Authorization::ConvertSidToStringSidW, LookupAccountNameW},
+    };
+    let mut sddl = String::from("D:P(A;;GA;;;OW)");
+    if service {
+        let computer = std::env::var("COMPUTERNAME").map_err(|_| {
+            rejected(
+                "control_permissions",
+                "Windows did not supply the local computer name.",
+            )
+        })?;
+        let name: Vec<u16> = format!("{computer}\\MoviePilot")
+            .encode_utf16()
+            .chain(Some(0))
+            .collect();
+        let mut sid = [0u32; 68];
+        let mut sid_length = std::mem::size_of_val(&sid) as u32;
+        let mut domain = [0u16; 256];
+        let mut domain_length = domain.len() as u32;
+        let mut kind = 0;
+        // SAFETY: The account name is terminated and both output buffers have their supplied capacity.
+        let found = unsafe {
+            LookupAccountNameW(
+                std::ptr::null(),
+                name.as_ptr(),
+                sid.as_mut_ptr().cast(),
+                &mut sid_length,
+                domain.as_mut_ptr(),
+                &mut domain_length,
+                &mut kind,
+            )
+        };
+        if found == 0 {
+            return Err(rejected(
+                "control_permissions",
+                "The local MoviePilot Windows group could not be resolved.",
+            ));
+        }
+        let mut text = std::ptr::null_mut();
+        // SAFETY: The SID was populated by LookupAccountNameW.
+        if unsafe { ConvertSidToStringSidW(sid.as_mut_ptr().cast(), &mut text) } == 0 {
+            return Err(std::io::Error::last_os_error().into());
+        }
+        // SAFETY: Windows returned a terminated UTF-16 SID string allocated by LocalAlloc.
+        let group = unsafe { widestring::U16CStr::from_ptr_str(text).to_string_lossy() };
+        // SAFETY: ConvertSidToStringSidW transfers ownership of this buffer.
+        unsafe { LocalFree(text.cast()) };
+        sddl.push_str(&format!("(A;;{access};;;{group})"));
+    }
+    Ok(sddl.encode_utf16().chain(Some(0)).collect())
+}
+
+pub(super) fn listener(name: &Name<'_>, _service: bool) -> Result<SocketListener> {
     let options = ListenerOptions::new().name(name.borrow());
     #[cfg(windows)]
     let options = {
         use interprocess::os::windows::{
             local_socket::ListenerOptionsExt, security_descriptor::SecurityDescriptor,
         };
-        use widestring::u16cstr;
-        let descriptor = SecurityDescriptor::deserialize(u16cstr!("D:P(A;;GA;;;OW)"))?;
+        let sddl = windows_control_acl(_service, "GRGW")?;
+        let descriptor = SecurityDescriptor::deserialize(
+            widestring::U16CStr::from_slice(&sddl).map_err(|_| {
+                rejected(
+                    "control_permissions",
+                    "The local control permissions are invalid.",
+                )
+            })?,
+        )?;
         options.security_descriptor(descriptor)
     };
     options.create_tokio().map_err(AppError::from)
 }
 
 #[cfg(unix)]
-fn authorize_peer(stream: &SocketStream) -> Result<()> {
-    // SAFETY: geteuid has no arguments, returns the effective UID, and cannot fail.
-    let uid = unsafe { libc::geteuid() };
+fn authorize_peer(stream: &SocketStream, uid: u32) -> Result<()> {
     if stream.peer_creds()?.euid() == Some(uid) {
         Ok(())
     } else {
@@ -118,12 +198,25 @@ fn authorize_peer(stream: &SocketStream) -> Result<()> {
     }
 }
 
-pub(super) async fn connect(name: &Name<'_>) -> Result<LocalControlClient> {
+pub(super) async fn connect(
+    name: &Name<'_>,
+    _profile: &std::path::Path,
+    _service: bool,
+) -> Result<LocalControlClient> {
     let stream = SocketStream::connect(name.borrow())
         .await
         .map_err(|_| super::unavailable())?;
     #[cfg(unix)]
-    authorize_peer(&stream)?;
+    {
+        use std::os::unix::fs::MetadataExt;
+        let uid = if _service {
+            std::fs::symlink_metadata(_profile.join("run"))?.uid()
+        } else {
+            // SAFETY: geteuid takes no arguments.
+            unsafe { libc::geteuid() }
+        };
+        authorize_peer(&stream, uid)?;
+    }
     let framed = LengthDelimitedCodec::builder()
         .max_frame_length(MAX_RPC_FRAME_BYTES)
         .new_framed(stream);
@@ -138,6 +231,7 @@ pub(super) fn serve(
     listener: SocketListener,
     state: State,
     mut stop: watch::Receiver<bool>,
+    service: bool,
 ) -> tokio::task::JoinHandle<()> {
     tokio::spawn(async move {
         let connections = Arc::new(Semaphore::new(MAX_CONNECTIONS));
@@ -164,7 +258,7 @@ pub(super) fn serve(
                     let state = state.clone();
                     tokio::spawn(async move {
                         let _permit = permit;
-                        serve_connection(stream, state).await;
+                        serve_connection(stream, state, service).await;
                     });
                 }
             }
@@ -172,9 +266,11 @@ pub(super) fn serve(
     })
 }
 
-async fn serve_connection(stream: SocketStream, state: State) {
+async fn serve_connection(stream: SocketStream, state: State, _service: bool) {
     #[cfg(unix)]
-    if authorize_peer(&stream).is_err() {
+    // The service socket is reachable only through its group-traversable directory.
+    // SAFETY: geteuid takes no arguments.
+    if !_service && authorize_peer(&stream, unsafe { libc::geteuid() }).is_err() {
         return;
     }
     let framed = LengthDelimitedCodec::builder()
@@ -309,6 +405,12 @@ impl LocalControl for State {
         instance: String,
         confirmed: bool,
     ) -> std::result::Result<DaemonStatus, AppError> {
+        if self.service {
+            return Err(rejected(
+                "service_managed",
+                "Stop the MoviePilot service with the system service manager.",
+            ));
+        }
         self.require_ready()?;
         if instance != self.lifecycle.instance {
             return Err(rejected(

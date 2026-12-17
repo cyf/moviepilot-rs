@@ -121,20 +121,3 @@ fn foreign_hosts_never_run_macos_side_effects() {
         assert_eq!(launch_daemon_status(), ServiceStatus::Unsupported);
     }
 }
-
-#[test]
-fn elevation_command_quoting_is_safe() {
-    assert_eq!(
-        shell_quote("/Applications/Movie Pilot/mpc"),
-        "'/Applications/Movie Pilot/mpc'"
-    );
-    assert_eq!(shell_quote("a'b"), "'a'\\''b'");
-    assert_eq!(
-        applescript_quote("echo \"hello\""),
-        "\"echo \\\"hello\\\"\""
-    );
-    if !cfg!(target_os = "macos") {
-        let error = elevate(Path::new("/usr/local/bin/mpc"), &[]).unwrap_err();
-        assert_eq!(error.code, "service_unsupported");
-    }
-}

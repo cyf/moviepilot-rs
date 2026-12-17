@@ -1,4 +1,4 @@
-//! Linux boot services: a systemd system unit or an OpenRC init script.
+//! Linux boot services for systemd, OpenRC and procd.
 //!
 //! Definition builders and status parsers are pure and compile on every host.
 //! Registration and removal execute only on Linux; the status runners guard on
@@ -40,7 +40,6 @@ pub struct SystemdUnit {
     pub contents: String,
 }
 
-/// Generated `/etc/init.d` OpenRC script.
 /// Generated `/etc/init.d` procd script for OpenWrt-style hosts.
 #[derive(Debug, Serialize)]
 pub struct ProcdScript {
@@ -241,7 +240,8 @@ pub(super) fn install_systemd(unit: &SystemdUnit) -> Result<()> {
     prepare_profile(&unit.profile)?;
     write_definition(&unit.path, &unit.contents, 0o644)?;
     super::execute("systemctl", &["daemon-reload"])?;
-    super::execute("systemctl", &["enable", "--now", SYSTEMD_UNIT_NAME])?;
+    super::execute("systemctl", &["enable", SYSTEMD_UNIT_NAME])?;
+    super::execute("systemctl", &["restart", SYSTEMD_UNIT_NAME])?;
     Ok(())
 }
 
@@ -256,7 +256,7 @@ pub(super) fn install_procd(script: &ProcdScript) -> Result<()> {
     write_definition(&script.path, &script.contents, 0o755)?;
     // rc.common creates the /etc/rc.d enable links, then procd starts it.
     super::execute(PROCD_SCRIPT_PATH, &["enable"])?;
-    super::execute(PROCD_SCRIPT_PATH, &["start"])?;
+    super::execute(PROCD_SCRIPT_PATH, &["restart"])?;
     Ok(())
 }
 
@@ -270,7 +270,7 @@ pub(super) fn install_openrc(script: &OpenRcScript) -> Result<()> {
     prepare_profile(&script.profile)?;
     write_definition(&script.path, &script.contents, 0o755)?;
     super::execute("rc-update", &["add", LINUX_SERVICE_NAME, "default"])?;
-    super::execute("rc-service", &[LINUX_SERVICE_NAME, "start"])?;
+    super::execute("rc-service", &[LINUX_SERVICE_NAME, "restart"])?;
     Ok(())
 }
 
@@ -523,57 +523,6 @@ pub(super) fn openrc_status() -> ServiceStatus {
 
 fn host_is_linux() -> bool {
     super::detect_platform() == super::Platform::Linux
-}
-
-/// Re-execute the current command through `pkexec`. Exit code 126 is a
-/// declined prompt or failed authentication and 127 means no authentication
-/// agent is reachable; both surface as explicit errors.
-#[cfg(target_os = "linux")]
-pub(super) fn elevate(executable: &Path, arguments: &[std::ffi::OsString]) -> Result<()> {
-    let status = std::process::Command::new("pkexec")
-        .arg(executable)
-        .args(arguments)
-        .env(super::ELEVATED_CHILD_MARKER, "1")
-        .status();
-    match status {
-        Ok(status) if status.success() => Ok(()),
-        Ok(status) if status.code() == Some(126) => Err(AppError::retryable(
-            "service_elevation_declined",
-            "The polkit authorization was cancelled or failed. Retry this command or run it with sudo.",
-        )),
-        Ok(status) if status.code() == Some(127) => Err(AppError::new(
-            "service_elevation_unavailable",
-            format!(
-                "pkexec could not contact an authentication agent. Run this command with elevated privileges instead: sudo {}",
-                super::displayed_command()
-            ),
-        )),
-        Ok(status) => Err(AppError::retryable(
-            "service_elevation_failed",
-            format!(
-                "The pkexec privilege escalation did not complete (exit {}). Check the privileged run before retrying.",
-                status
-                    .code()
-                    .map(|code| code.to_string())
-                    .unwrap_or_else(|| "signal".to_owned())
-            ),
-        )),
-        Err(_) => Err(AppError::new(
-            "service_elevation_unavailable",
-            format!(
-                "pkexec is not installed, so this command cannot elevate itself. Run it with elevated privileges instead: sudo {}",
-                super::displayed_command()
-            ),
-        )),
-    }
-}
-
-#[cfg(not(target_os = "linux"))]
-pub(super) fn elevate(_executable: &Path, _arguments: &[std::ffi::OsString]) -> Result<()> {
-    Err(AppError::new(
-        "service_unsupported",
-        "Linux privilege elevation helpers are only available on Linux hosts.",
-    ))
 }
 
 #[cfg(not(target_os = "linux"))]

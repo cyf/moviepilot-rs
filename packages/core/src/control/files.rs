@@ -45,12 +45,26 @@ pub(super) fn runtime_directory(root: &Path) -> Result<PathBuf> {
     if !metadata.is_dir() || is_link(&metadata) {
         return Err(private_error());
     }
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::PermissionsExt;
-        fs::set_permissions(&run, fs::Permissions::from_mode(0o700))?;
-    }
     Ok(run)
+}
+
+#[cfg(unix)]
+pub(super) fn set_runtime_permissions(run: &Path, service: bool) -> Result<()> {
+    use std::os::unix::fs::{MetadataExt, PermissionsExt};
+    if service {
+        let metadata = fs::symlink_metadata(run)?;
+        // SAFETY: geteuid and getegid take no arguments.
+        if metadata.uid() != unsafe { libc::geteuid() }
+            || metadata.gid() != unsafe { libc::getegid() }
+        {
+            return Err(private_error());
+        }
+    }
+    fs::set_permissions(
+        run,
+        fs::Permissions::from_mode(if service { 0o750 } else { 0o700 }),
+    )?;
+    Ok(())
 }
 
 pub(super) fn open_lease(path: &Path) -> Result<File> {
@@ -71,10 +85,10 @@ pub(super) fn open_lease(path: &Path) -> Result<File> {
     Ok(file)
 }
 
-pub(super) fn publish(path: &Path, bytes: &[u8]) -> Result<()> {
+pub(super) fn publish(path: &Path, bytes: &[u8], service: bool) -> Result<()> {
     let temporary = path.with_file_name(format!("control-{}.tmp", uuid::Uuid::new_v4().simple()));
     let result = (|| {
-        let mut file = create_private(&temporary)?;
+        let mut file = create_private(&temporary, service)?;
         file.write_all(bytes)?;
         file.sync_all()?;
         drop(file);
@@ -95,7 +109,7 @@ pub(super) fn publish(path: &Path, bytes: &[u8]) -> Result<()> {
     result
 }
 
-pub(super) fn read_private(path: &Path) -> Result<Vec<u8>> {
+pub(super) fn read_discovery(path: &Path, service: bool) -> Result<Vec<u8>> {
     let parent = path.parent().ok_or_else(private_error)?;
     let parent_metadata = fs::symlink_metadata(parent).map_err(|_| private_error())?;
     if !parent_metadata.is_dir() || is_link(&parent_metadata) {
@@ -104,13 +118,23 @@ pub(super) fn read_private(path: &Path) -> Result<Vec<u8>> {
     regular(path)?;
     #[cfg(unix)]
     {
-        use std::os::unix::fs::PermissionsExt;
-        if parent_metadata.permissions().mode() & 0o077 != 0
-            || fs::metadata(path)?.permissions().mode() & 0o077 != 0
+        use std::os::unix::fs::{MetadataExt, PermissionsExt};
+        let metadata = fs::metadata(path)?;
+        let (directory_mask, file_mask) = if service {
+            (0o027, 0o037)
+        } else {
+            (0o077, 0o077)
+        };
+        if parent_metadata.permissions().mode() & directory_mask != 0
+            || metadata.permissions().mode() & file_mask != 0
+            || metadata.uid() != parent_metadata.uid()
+            || (service && metadata.gid() != parent_metadata.gid())
         {
             return Err(private_error());
         }
     }
+    #[cfg(not(unix))]
+    let _ = service;
     let file = File::open(path)?;
     if file.metadata()?.len() > 4096 {
         return Err(private_error());
@@ -139,19 +163,28 @@ pub(super) fn engine_running(profile: &Path) -> Result<bool> {
 }
 
 #[cfg(not(windows))]
-fn create_private(path: &Path) -> Result<File> {
+fn create_private(path: &Path, service: bool) -> Result<File> {
     let mut options = OpenOptions::new();
     options.write(true).create_new(true);
     #[cfg(unix)]
     {
-        use std::os::unix::fs::OpenOptionsExt;
+        use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
         options.mode(0o600);
+        let file = options.open(path)?;
+        if service {
+            file.set_permissions(fs::Permissions::from_mode(0o640))?;
+        }
+        Ok(file)
     }
-    Ok(options.open(path)?)
+    #[cfg(not(unix))]
+    {
+        let _ = service;
+        Ok(options.open(path)?)
+    }
 }
 
 #[cfg(windows)]
-fn create_private(path: &Path) -> Result<File> {
+fn create_private(path: &Path, service: bool) -> Result<File> {
     use std::os::windows::{ffi::OsStrExt, io::FromRawHandle};
     use windows_sys::Win32::{
         Foundation::{LocalFree, INVALID_HANDLE_VALUE},
@@ -168,7 +201,7 @@ fn create_private(path: &Path) -> Result<File> {
     };
     // Protected DACL: only the file's owner receives access. The credential is
     // created with this ACL, so there is no briefly world-readable publication.
-    let sddl: Vec<u16> = "D:P(A;;GA;;;OW)\0".encode_utf16().collect();
+    let sddl = super::rpc::windows_control_acl(service, "GR")?;
     let mut descriptor = std::ptr::null_mut();
     let converted = unsafe {
         ConvertStringSecurityDescriptorToSecurityDescriptorW(

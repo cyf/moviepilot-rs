@@ -68,7 +68,7 @@ function prepareCompanions() {
     execFileSync('cargo', ['metadata', '--no-deps', '--format-version', '1'], cargoArgs),
   )
   const staged = join(output, 'moviepilot', 'bundle', release ? 'release' : 'debug')
-  const companions = ['mpc', 'mpd']
+  const companions = ['mpc', 'mpd', 'mp-install']
   for (const buildTarget of targets) {
     // One resolve for the client, daemon, and GUI. A separate desktop invocation enables
     // extra features on shared crates such as serde, and Cargo then rebuilds those crates.
@@ -114,6 +114,11 @@ function prepareCompanions() {
     }
   }
   if (bundleCompanions) {
+    const install = join(workspaceRoot, 'tools', 'package', 'install')
+    const hooks = {
+      postInstallScript: join(install, 'posix-install.sh'),
+      preRemoveScript: join(install, 'linux-remove.sh'),
+    }
     // Tauri's bundler embeds the CEF distribution and creates the macOS helper
     // apps itself (bundle.cef.embed defaults to true); only the companion
     // binaries need staging here.
@@ -121,8 +126,16 @@ function prepareCompanions() {
       options.length,
       0,
       '--config',
-      JSON.stringify({ bundle: { externalBin: companions.map((name) => join(staged, name)) } }),
+      JSON.stringify({
+        bundle: {
+          externalBin: companions.map((name) => join(staged, name)),
+          windows: { nsis: { installMode: 'perMachine', installerHooks: join(install, 'windows-hooks.nsh') } },
+          linux: { deb: hooks, rpm: hooks },
+        },
+      }),
     )
+  } else if (bundle && packageType === 'client') {
+    args.splice(options.length, 0, '--config', JSON.stringify({ bundle: { resources: [] } }))
   }
 }
 

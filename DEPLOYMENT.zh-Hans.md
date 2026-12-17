@@ -4,7 +4,15 @@
 
 ## 独立安装包
 
-在 GitHub Actions 中运行 **Build standalone packages**，按系统和架构下载产物。Windows、macOS 和 Linux glibc 均提供 x86-64 和 ARM64 的未签名桌面安装包及 CLI ZIP。Linux musl 提供两种架构的 CLI ZIP。CLI ZIP 包含 `mpc`、`mpd` 和 Python 插件兼容层。运行 Python 插件时，请安装 Python 3 并在 MoviePilot 中配置解释器路径。[Build standalone packages](.github/workflows/package.yml)
+在 GitHub Releases 选择 `full`（桌面和后台服务）、`headless`（命令行和后台服务）或 `client`（桌面客户端）。三个版本均提供 ZIP。Windows 和 macOS 提供 `client` 用户安装包，Linux 的 `client` 通过 ZIP 分发。运行 Python 插件时，请安装 Python 3 并在 MoviePilot 中配置解释器路径。[GitHub Releases](https://github.com/cyf/moviepilot-rs/releases)
+
+`full` 和 `headless` 的安装包使用管理员权限安装，注册后台服务、启用开机启动并立即启动。Linux 使用当前系统的 systemd、OpenRC 或 procd。安装后通过系统服务管理器启动、停止或禁用服务。
+
+Linux glibc 版提供 DEB 和 RPM。Musl `headless` 版提供 Alpine 的 APK，以及使用 opkg 的 OpenWrt IPK（`x86_64` 或 `aarch64_generic`）。
+
+机器级数据目录在 Windows 为 `%ProgramData%\MoviePilot`，macOS 为 `/Library/Application Support/MoviePilot`，Linux 为 `/var/lib/moviepilot`。Windows 的 `MoviePilot` 本地组、Linux 的 `moviepilot` 组和 macOS 的 `_moviepilot` 组授予本机超级管理员访问。将需要管理服务的账号加入对应组，重新登录后运行 `mpc init` 创建远程访问使用的第一个账号。
+
+使用 ZIP 独立运行时，可执行 `mpd --profile /path/to/profile`，并用相同的 `--profile` 参数运行 `mpc`。省略参数时使用当前账号的默认数据目录。
 
 ## Docker
 
@@ -31,7 +39,7 @@
 
 HTTP 监听默认关闭。可在设置中启用，或通过 `mpc describe save_mcp_config` 查看配置字段。在 Docker 中将监听地址设为 `0.0.0.0:3032`。Compose 默认映射到宿主机的 `127.0.0.1:3032`。HTTPS 反向代理需要使用其他宿主机端口时，在 `.env` 中设置 `PORT`。
 
-远程桌面使用 MoviePilot 用户名和密码登录。REST 和 HTTP MCP 分别使用可撤销的 Bearer 令牌，令牌的操作或工具范围受账号角色限制。在桌面设置或本机的 `mpc accounts --input -` 管理账号和令牌。本机 CLI、桌面和 stdio MCP 通过后台服务所属的操作系统账号访问。将本机 MCP 客户端配置为运行 `mpd mcp`。[OpenAPI 规范](packages/core/assets/openapi.yaml)
+远程桌面使用 MoviePilot 用户名和密码登录。REST 和 HTTP MCP 分别使用可撤销的 Bearer 令牌，令牌的操作或工具范围受账号角色限制。在桌面设置或本机的 `mpc accounts --input -` 管理账号和令牌。将本机 MCP 客户端配置为运行 `mpd mcp`。[OpenAPI 规范](packages/core/assets/openapi.yaml)
 
 桌面客户端连接本机后台服务时，桌面通知渠道可以显示系统通知。消息也会保留在通知收件箱中。
 

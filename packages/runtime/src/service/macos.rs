@@ -156,6 +156,7 @@ pub(super) fn install_launch_daemon(plist: &LaunchDaemonPlist) -> Result<()> {
     super::unix_chown(target, 0, 0)?;
     let target = format!("system/{}", plist.label);
     super::execute_optional("launchctl", &["bootout", target.as_str()]);
+    super::execute("launchctl", &["enable", target.as_str()])?;
     super::execute("launchctl", &["bootstrap", "system", plist.path.as_str()])?;
     Ok(())
 }
@@ -256,71 +257,6 @@ pub(super) fn launch_daemon_status() -> ServiceStatus {
             }
         }
     }
-}
-
-/// Re-execute the current command through macOS's native administrator prompt.
-///
-/// `osascript` is present on supported macOS installations and delegates the
-/// privileged write to the system authorization UI. The command is passed as
-/// a single shell-quoted string, and the marker is embedded in that command so
-/// the elevated child cannot recursively prompt if it still lacks privileges.
-#[cfg(target_os = "macos")]
-pub(super) fn elevate(executable: &Path, arguments: &[std::ffi::OsString]) -> Result<()> {
-    let mut command = format!(
-        "MOVIEPILOT_SERVICE_ELEVATED=1 {}",
-        shell_quote(&super::text(executable.as_os_str())?)
-    );
-    for argument in arguments {
-        command.push(' ');
-        command.push_str(&shell_quote(&super::text(argument.as_os_str())?));
-    }
-    let script = format!(
-        "do shell script {} with administrator privileges",
-        applescript_quote(&command)
-    );
-    let status = std::process::Command::new("osascript")
-        .args(["-e", script.as_str()])
-        .status();
-    match status {
-        Ok(status) if status.success() => Ok(()),
-        Ok(status) => Err(AppError::retryable(
-            "service_elevation_declined",
-            format!(
-                "The macOS administrator prompt did not complete successfully (exit {}). The prompt may have been cancelled or the privileged command failed.",
-                status
-                    .code()
-                    .map(|code| code.to_string())
-                    .unwrap_or_else(|| "signal".to_owned())
-            ),
-        )),
-        Err(_) => Err(AppError::new(
-            "service_elevation_unavailable",
-            format!(
-                "The macOS administrator helper could not start. Run this command from an elevated shell instead: sudo {}",
-                super::displayed_command()
-            ),
-        )),
-    }
-}
-
-#[cfg(not(target_os = "macos"))]
-pub(super) fn elevate(_executable: &Path, _arguments: &[std::ffi::OsString]) -> Result<()> {
-    Err(AppError::new(
-        "service_unsupported",
-        "macOS privilege elevation is only available on macOS hosts.",
-    ))
-}
-
-/// POSIX single-quote a command argument before embedding it in `do shell
-/// script`. Unlike the display helper this also quotes shell metacharacters.
-#[cfg(any(target_os = "macos", test))]
-fn shell_quote(value: &str) -> String {
-    format!("'{}'", value.replace('\'', "'\\''"))
-}
-
-#[cfg(any(target_os = "macos", test))]
-fn applescript_quote(value: &str) -> String {
-    format!("\"{}\"", value.replace('\\', "\\\\").replace('"', "\\\""))
 }
 
 #[cfg(not(target_os = "macos"))]

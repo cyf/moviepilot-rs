@@ -20,6 +20,7 @@ jobs:
       MOVIEPILOT_PACKAGED_STARTUP_FIXTURE: target/${{ matrix.target }}/debug/examples/native_fixture
       LINUX_PACKAGES: >-
         build-essential
+        libarchive-tools
         pkg-config
         libgtk-4-dev
         libssl-dev
@@ -130,13 +131,6 @@ jobs:
         run: |
           app="$PACKAGE_DIR/bundle/macos/MoviePilot.app"
           node apps/desktop/tests/native/startup.ts --packaged "$app/Contents/MacOS" "$app/Contents/MacOS"
-      - name: Archive the macOS application bundle
-        if: runner.os == 'macOS'
-        shell: bash
-        run: |
-          version=$(node -p "require('./apps/desktop/native/tauri.conf.json').version")
-          tar -czf "$PACKAGE_DIR/bundle/moviepilot-$version-$EDITION-macos-arm64.app.tar.gz" \
-            -C "$PACKAGE_DIR/bundle/macos" MoviePilot.app
       - name: CEF smoke test of the Linux Debian package payload
         if: matrix.edition == 'full' && runner.os == 'Linux'
         run: |
@@ -156,27 +150,27 @@ jobs:
         run: |
           shopt -s nullglob
           bundle="$PACKAGE_DIR/bundle"
+          archives=("$bundle"/moviepilot-*-"$EDITION"-*.zip)
           installers=(
-            "$bundle"/msi/*.msi
-            "$bundle"/nsis/*-setup.exe
-            "$bundle"/dmg/*.dmg
-            "$bundle"/*.app.tar.gz
-            "$bundle"/deb/*.deb
-            "$bundle"/rpm/*.rpm
-            "$bundle"/appimage/*.AppImage
-            "$bundle"/pacman/*.tar.gz
+            "$bundle"/moviepilot-*-"$EDITION"-*.pkg
+            "$bundle"/nsis/moviepilot-*-"$EDITION"-*-setup.exe
+            "$bundle"/deb/moviepilot-*-"$EDITION"-*.deb
+            "$bundle"/rpm/moviepilot-*-"$EDITION"-*.rpm
           )
-          if (( ${#installers[@]} == 0 )); then
-            echo "::error::No $EDITION installers for $RUST_TARGET."
+          if (( ${#archives[@]} != 1 )); then
+            echo "::error::Expected one $EDITION ZIP for $RUST_TARGET."
             exit 1
           fi
-          for installer in "${installers[@]}"; do
-            case "${installer##*/}" in
-              moviepilot-*-"$EDITION"-*) ;;
-              *) echo "::error::Unexpected installer filename $installer."; exit 1 ;;
-            esac
-          done
-          gh release upload --repo "$GITHUB_REPOSITORY" --clobber -- "$RELEASE_TAG" "${installers[@]}"
+          expected=1
+          case "$RUNNER_OS/$EDITION" in
+            Linux/client) expected=0 ;;
+            Linux/full) expected=2 ;;
+          esac
+          if (( ${#installers[@]} != expected )); then
+            echo "::error::Expected $expected $EDITION installers for $RUST_TARGET."
+            exit 1
+          fi
+          gh release upload --repo "$GITHUB_REPOSITORY" --clobber -- "$RELEASE_TAG" "${archives[0]}" "${installers[@]}"
 
   cli:
     name: Headless (${{ matrix.target }})
@@ -230,7 +224,25 @@ jobs:
       - name: Install the musl compiler
         if: endsWith(matrix.target, '-musl')
         run: sudo apt-get install -y musl-tools
-      - name: Build the standalone ZIP
+      - uses: actions/setup-go@v6
+        if: runner.os == 'Linux'
+        with:
+          go-version: stable
+          cache: false
+      - name: Install nFPM
+        if: runner.os == 'Linux'
+        run: go install github.com/goreleaser/nfpm/v2/cmd/nfpm@v2.49.2
+      - name: Install NSIS
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $nsis = Join-Path ${env:ProgramFiles(x86)} 'NSIS/makensis.exe'
+          if (!(Test-Path $nsis)) {
+            choco install nsis -y --no-progress
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+          "MAKENSIS=$nsis" >> $env:GITHUB_ENV
+      - name: Build the headless installer and ZIP
         shell: bash
         run: |
           if [[ "$RUST_TARGET" == *-musl ]]; then
@@ -238,16 +250,27 @@ jobs:
             export RUSTFLAGS="-C linker=musl-gcc"
           fi
           node tools/package/build.mjs headless --target "$RUST_TARGET"
-      - name: Upload ZIP to the release
+      - name: Upload the headless packages to the release
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ github.event.release.tag_name }}
         run: |
           shopt -s nullglob
-          packages=("$PACKAGE_DIR"/bundle/moviepilot-*-headless-*.zip)
-          if (( ${#packages[@]} != 1 )); then
-            echo "::error::Expected one headless ZIP for $RUST_TARGET."
+          bundle="$PACKAGE_DIR/bundle"
+          archive=("$bundle"/moviepilot-*-headless-*.zip)
+          installers=(
+            "$bundle"/moviepilot-*-headless-*-setup.exe
+            "$bundle"/moviepilot-*-headless-*.pkg
+            "$bundle"/moviepilot-*-headless-*.deb
+            "$bundle"/moviepilot-*-headless-*.rpm
+            "$bundle"/moviepilot-*-headless-*.apk
+            "$bundle"/moviepilot-*-headless-*.ipk
+          )
+          expected=1
+          if [[ "$RUNNER_OS" == Linux ]]; then expected=2; fi
+          if (( ${#archive[@]} != 1 || ${#installers[@]} != expected )); then
+            echo "::error::Expected one headless ZIP and $expected installers for $RUST_TARGET."
             exit 1
           fi
-          gh release upload --repo "$GITHUB_REPOSITORY" --clobber -- "$RELEASE_TAG" "${packages[0]}"
+          gh release upload --repo "$GITHUB_REPOSITORY" --clobber -- "$RELEASE_TAG" "${archive[0]}" "${installers[@]}"

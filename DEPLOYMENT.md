@@ -4,7 +4,15 @@
 
 ## Standalone packages
 
-Run **Build standalone packages** in GitHub Actions and download the artifact for your OS and architecture. It builds unsigned desktop installers and CLI ZIPs for Windows, macOS, and Linux glibc on x86-64 and ARM64. Linux musl builds provide CLI ZIPs for both architectures. Each CLI ZIP contains `mpc`, `mpd`, and the Python plugin bridge. Install Python 3 and set its path in MoviePilot to run Python plugins. [Build standalone packages](.github/workflows/package.yml)
+Download `full` for the desktop and daemon, `headless` for the CLI and daemon, or `client` for the desktop client. All three editions provide ZIP archives. Windows and macOS also offer per-user client installers. Install Python 3 and set its path in MoviePilot to run Python plugins. [GitHub Releases](https://github.com/cyf/moviepilot-rs/releases)
+
+The `full` and `headless` installers install system-wide, register and enable the daemon service, and start it immediately. Linux installers use the host's systemd, OpenRC, or procd service manager. Use the native service manager to start, stop, or disable the daemon.
+
+On Linux, glibc installers use DEB or RPM. Musl `headless` installers use APK for Alpine and IPK for OpenWrt with opkg (`x86_64` or `aarch64_generic`).
+
+The service profile is `%ProgramData%\MoviePilot` on Windows, `/Library/Application Support/MoviePilot` on macOS, and `/var/lib/moviepilot` on Linux. Use the local `MoviePilot` group on Windows, `_moviepilot` on macOS, or `moviepilot` on Linux to grant local super-admin access. Sign in again after adding a user to the group, then run `mpc init` to create the first account for remote login.
+
+For a standalone ZIP deployment, start `mpd --profile /path/to/profile` and pass the same profile to `mpc`. The default is the current user's profile.
 
 ## Docker
 
@@ -31,7 +39,7 @@ The container uses `/usr/bin/python3` for Python plugins. Set the Python interpr
 
 The HTTP listener is off by default. Enable it in settings or inspect its configuration with `mpc describe save_mcp_config`. For Docker, set the listener to `0.0.0.0:3032`. Compose maps it to `127.0.0.1:3032` on the host. Set `PORT` in `.env` to choose a different host port for your HTTPS reverse proxy.
 
-Remote desktop users sign in with a MoviePilot username and password. REST and HTTP MCP use separate, revocable bearer tokens scoped to the operations or tools allowed by the account role. Manage accounts and tokens in the desktop settings or use `mpc accounts --input -` locally. Local CLI, desktop, and MCP over stdio use the daemon's operating-system account. Point a local MCP client at `mpd mcp`. [OpenAPI specification](packages/core/assets/openapi.yaml)
+Remote desktop users sign in with a MoviePilot username and password. REST and HTTP MCP use separate, revocable bearer tokens scoped to the operations or tools allowed by the account role. Manage accounts and tokens in the desktop settings or use `mpc accounts --input -` locally. The operating system authorizes local CLI, desktop, and stdio MCP access. Point a local MCP client at `mpd mcp`. [OpenAPI specification](packages/core/assets/openapi.yaml)
 
 The Desktop notification channel displays system notifications while MoviePilot Desktop is connected to the local daemon. Messages remain available in the notification inbox.
 

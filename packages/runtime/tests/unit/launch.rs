@@ -1,4 +1,17 @@
 use super::*;
+
+#[tokio::test]
+async fn stopped_system_service_returns_without_starting_a_user_daemon() {
+    let root = tempfile::tempdir().unwrap();
+    let profile = root.path().join("uncreated-profile");
+    let error = connect_service(&profile, crate::service::ServiceStatus::InstalledStopped)
+        .await
+        .err()
+        .expect("A stopped service cannot supply a client");
+    assert_eq!(error.code, "service_stopped");
+    assert!(!profile.exists());
+}
+
 #[test]
 fn launcher_preserves_os_arguments_and_appends_an_explicit_profile() {
     let root = tempfile::tempdir().unwrap();

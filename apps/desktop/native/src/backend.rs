@@ -274,7 +274,7 @@ impl Backend {
         let Connection::Local(current) = &active.connection else {
             return Ok(());
         };
-        let client = Client::connect(current.profile())?;
+        let client = current.reconnect()?;
         let status = client.status().await?;
         if status.version != env!("CARGO_PKG_VERSION") {
             return Err(AppError::new("daemon_version", "The running daemon belongs to another application version. Stop it with the matching mpc client before restarting this version."));
@@ -306,9 +306,8 @@ impl Backend {
                 Err(error) if error.code == "engine_unavailable" => {}
                 Err(error) => return Err(error),
             },
-            Connection::Local(client) => {
-                let launch = LaunchSpec::installed()?;
-                let client = runtime::connect_or_start(client.profile(), &launch).await?;
+            Connection::Local(_) => {
+                let client = self.start_local().await?;
                 active.connection = Connection::Local(client);
                 self.active.send_replace(Some(active));
             }

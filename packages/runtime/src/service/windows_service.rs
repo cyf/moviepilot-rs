@@ -102,7 +102,7 @@ unsafe extern "system" fn service_main(_argc: u32, _argv: *mut *mut u16) {
             return;
         }
     };
-    let result = runtime.block_on(crate::serve_until(&profile, stop.notified()));
+    let result = runtime.block_on(crate::host::serve_until(&profile, stop.notified(), true));
     let exit_code = match result {
         Ok(()) => 0,
         Err(error) => {
@@ -144,7 +144,7 @@ pub fn run(profile: &Path) -> Result<()> {
     if started == 0 {
         return Err(AppError::new(
             "service_dispatch",
-            "The service control manager did not accept this process. Register the service with `mpd service install`, then start it with `sc start MoviePilot`.",
+            "The service control manager did not accept this process. Install the MoviePilot service with the system installer, then start it from Services or run `sc.exe start moviepilot`.",
         ));
     }
     Ok(())

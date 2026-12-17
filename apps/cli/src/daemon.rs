@@ -6,7 +6,7 @@ mod vault;
 
 use clap::{Parser, Subcommand};
 use moviepilot_core::{control::Response, Result};
-use moviepilot_runtime::{self as runtime, LaunchSpec};
+use moviepilot_runtime as runtime;
 use serde_json::{json, Value};
 use std::{io::Write, path::PathBuf, process::ExitCode, time::Duration};
 
@@ -34,68 +34,12 @@ enum Command {
         #[command(subcommand)]
         command: recovery::Command,
     },
-    /// Manage the privileged boot service
-    Service {
-        #[command(subcommand)]
-        command: ServiceCommand,
-    },
     /// Serve selected MoviePilot tools over MCP stdio
     Mcp {
         /// Operation names to expose, repeated or comma-separated
         #[arg(long, value_delimiter = ',', value_name = "OPERATION")]
         allow: Vec<String>,
     },
-}
-
-#[derive(Subcommand)]
-enum ServiceCommand {
-    /// Show boot service registration without starting anything or changing the machine
-    Status,
-    /// Register and start the boot service for the machine profile (elevates through the operating system when required)
-    Install {
-        /// Give the service high scheduler and I/O priority where the platform supports it
-        #[arg(long)]
-        high_priority: bool,
-    },
-    /// Stop and remove the boot service registration (elevates through the operating system when required)
-    Uninstall,
-}
-
-fn service_command(command: ServiceCommand) -> Result<Value> {
-    use moviepilot_runtime::service;
-    let mut report = json!({
-        "platform": service::detect_platform(),
-        "init_system": service::detect_init_system(),
-        "machine_profile": service::machine_profile().ok(),
-    });
-    match command {
-        ServiceCommand::Status => report["status"] = json!(service::status()),
-        ServiceCommand::Install { high_priority } => {
-            let mut launch = LaunchSpec::installed()?;
-            if cfg!(windows) {
-                launch.args.push("--service".into());
-            }
-            let spec = service::ServiceSpec::from_launch(
-                &launch,
-                service::machine_profile()?,
-                high_priority,
-            );
-            let definition = service::definition(service::detect_init_system(), &spec)?;
-            let elevated = service::is_elevated();
-            let status = service::install(&definition, elevated)?;
-            report["elevated"] = json!(elevated);
-            report["high_priority"] = json!(high_priority);
-            report["definition"] = json!(definition);
-            report["status"] = json!(status);
-        }
-        ServiceCommand::Uninstall => {
-            let elevated = service::is_elevated();
-            let status = service::uninstall(elevated)?;
-            report["elevated"] = json!(elevated);
-            report["status"] = json!(status);
-        }
-    }
-    Ok(report)
 }
 
 fn run(arguments: Arguments) -> Result<Value> {
@@ -108,7 +52,6 @@ fn run(arguments: Arguments) -> Result<Value> {
             vault::run(&profile, command)
         }
         Some(Command::Recovery { command }) => recovery::run(arguments.profile.as_deref(), command),
-        Some(Command::Service { command }) => service_command(command),
         Some(Command::Mcp { allow }) => {
             let profile = arguments
                 .profile
@@ -116,11 +59,18 @@ fn run(arguments: Arguments) -> Result<Value> {
             run_async(mcp::run(&profile, &allow, service_aware)).map(|()| Value::Null)
         }
         None => {
-            let profile = arguments
-                .profile
-                .map_or_else(runtime::default_profile, Ok)?;
-            if arguments.service {
+            let profile = arguments.profile.map_or_else(
+                if arguments.service {
+                    runtime::service::machine_profile
+                } else {
+                    runtime::default_profile
+                },
+                Ok,
+            )?;
+            if arguments.service && cfg!(windows) {
                 runtime::service::run_windows_service(&profile)?;
+            } else if arguments.service {
+                run_async(runtime::serve_service(&profile))?;
             } else {
                 run_async(runtime::serve(&profile))?;
             }

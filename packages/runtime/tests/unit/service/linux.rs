@@ -266,12 +266,6 @@ fn foreign_hosts_never_run_linux_side_effects() {
         assert_eq!(uninstall_systemd().unwrap_err().code, "service_unsupported");
         assert_eq!(uninstall_procd().unwrap_err().code, "service_unsupported");
         assert_eq!(uninstall_openrc().unwrap_err().code, "service_unsupported");
-        assert_eq!(
-            elevate(&PathBuf::from("/usr/local/bin/mpc"), &[])
-                .unwrap_err()
-                .code,
-            "service_unsupported"
-        );
         // Status runners guard the host before touching commands.
         if crate::service::detect_platform() != crate::service::Platform::Linux {
             assert_eq!(systemd_status(), ServiceStatus::Unsupported);

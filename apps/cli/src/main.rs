@@ -150,57 +150,63 @@ async fn connect_daemon(profile: &Path, service_aware: bool) -> Result<Client> {
         runtime::connect_or_start_default(profile, &launch)
             .await
             .map(|(_, client)| client)
+    } else if let Some((machine, status)) = managed_profile(profile, false) {
+        runtime::connect_service(&machine, status).await
     } else {
         runtime::connect_or_start(profile, &launch).await
     }
 }
 
-fn client_profiles(profile: &Path, service_aware: bool) -> Vec<PathBuf> {
-    let mut profiles = Vec::new();
-    if service_aware {
-        if let Some(machine) = runtime::running_service_profile() {
-            if machine != profile {
-                profiles.push(machine);
-            }
-        }
-    }
-    profiles.push(profile.to_path_buf());
-    profiles
+fn managed_profile(
+    profile: &Path,
+    service_aware: bool,
+) -> Option<(PathBuf, runtime::service::ServiceStatus)> {
+    runtime::installed_service().filter(|(machine, _)| service_aware || machine == profile)
 }
 
 async fn daemon_status(profile: &Path, service_aware: bool) -> Result<Value> {
-    for candidate in client_profiles(profile, service_aware) {
-        match Client::connect(&candidate) {
-            Ok(client) => return Ok(serde_json::to_value(client.status().await?)?),
-            Err(error) if error.code == "engine_unavailable" => {
-                if control::is_running(&candidate).unwrap_or(false) {
-                    return Ok(json!({"state":"starting","profile":candidate}));
-                }
-            }
-            Err(error) => return Err(error),
+    if let Some((machine, status)) = managed_profile(profile, service_aware) {
+        if status == runtime::service::ServiceStatus::InstalledStopped {
+            return Ok(json!({"state":"stopped","profile":machine,"mode":"service"}));
         }
+        let mut result = serde_json::to_value(
+            runtime::connect_service(&machine, status)
+                .await?
+                .status()
+                .await?,
+        )?;
+        result["mode"] = json!("service");
+        return Ok(result);
+    }
+    match Client::connect(profile) {
+        Ok(client) => return Ok(serde_json::to_value(client.status().await?)?),
+        Err(error) if error.code == "engine_unavailable" => {
+            if control::is_running(profile).unwrap_or(false) {
+                return Ok(json!({"state":"starting","profile":profile}));
+            }
+        }
+        Err(error) => return Err(error),
     }
     Ok(json!({"state":"stopped","profile":profile}))
 }
 
 async fn daemon_stop(profile: &Path, service_aware: bool) -> Result<Value> {
-    let mut selected = None;
-    for candidate in client_profiles(profile, service_aware) {
-        match Client::connect(&candidate) {
-            Ok(client) => {
-                selected = Some((candidate, client));
-                break;
-            }
-            Err(error) if error.code == "engine_unavailable" => {}
-            Err(error) => return Err(error),
-        }
+    if managed_profile(profile, service_aware).is_some() {
+        return Err(AppError::new(
+            "service_managed",
+            "Stop the MoviePilot service with the system service manager.",
+        ));
     }
-    let Some((profile, client)) = selected else {
-        return Ok(json!({"state":"stopped","profile":profile}));
+    let client = match Client::connect(profile) {
+        Ok(client) => client,
+        Err(error) if error.code == "engine_unavailable" => {
+            return Ok(json!({"state":"stopped","profile":profile}))
+        }
+        Err(error) => return Err(error),
     };
     let status = client.stop(true).await?;
     let deadline = tokio::time::Instant::now() + std::time::Duration::from_secs(20);
-    while control::is_running(&profile)? {
+    while control::is_running(profile)? {
         if tokio::time::Instant::now() >= deadline {
             return Err(AppError::new("daemon_stopping","The daemon accepted the stop request and is still draining work. Inspect daemon status before starting it again."));
         }
@@ -311,7 +317,12 @@ async fn run(arguments: Arguments) -> Result<Value> {
                             .status()
                             .await?,
                     )?;
-                    status["mode"] = json!("local");
+                    let mode = if managed_profile(&profile, service_aware).is_some() {
+                        "service"
+                    } else {
+                        "local"
+                    };
+                    status["mode"] = json!(mode);
                     Ok(status)
                 }
                 DaemonCommand::Status => daemon_status(&profile, service_aware).await,

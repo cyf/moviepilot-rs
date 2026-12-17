@@ -6,11 +6,7 @@
 //! LaunchDaemon outputs. Side effects happen only inside `install` and
 //! `uninstall`, and both re-read authoritative state afterwards: an action is
 //! never reported as successful without a following typed status.
-//!
-//! This module deliberately stops at registration. The SCM dispatcher, the
-//! in-program peer-credential authorization of local clients and the machine
-//! credential store are separate milestones, and service accounts are expected
-//! to exist already (see the account constants below).
+mod account;
 mod linux;
 mod macos;
 mod windows;
@@ -41,8 +37,7 @@ pub const WINDOWS_SERVICE_NAME: &str = "moviepilot";
 pub const WINDOWS_DISPLAY_NAME: &str = "MoviePilot Daemon";
 /// Virtual service account used by the Windows boot service.
 pub const WINDOWS_SERVICE_ACCOUNT: &str = "NT SERVICE\\moviepilot";
-/// Linux unit and init-script name. The dedicated system account and its
-/// group are provisioned by the administrator, not by this module.
+/// Linux unit and init-script name.
 pub const LINUX_SERVICE_NAME: &str = "moviepilot";
 /// Dedicated Linux service user referenced by the unit and init script.
 pub const LINUX_USER: &str = "moviepilot";
@@ -56,11 +51,6 @@ pub const MACOS_USER: &str = "_moviepilot";
 pub const MACOS_GROUP: &str = "_moviepilot";
 /// Short description written into every generated definition.
 pub const SERVICE_DESCRIPTION: &str = "MoviePilot Desktop background engine";
-/// Marker set on the re-authorized child so it never re-enters the elevation
-/// helper when the operating system still refused privileges.
-const ELEVATED_CHILD_MARKER: &str = "MOVIEPILOT_SERVICE_ELEVATED";
-
-/// Operating system family selected from the running host.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "lowercase")]
 pub enum Platform {
@@ -161,6 +151,26 @@ pub fn detect_platform() -> Platform {
     platform_from(std::env::consts::OS)
 }
 
+pub use account::provision_account;
+
+pub fn prepare_upgrade(spec: &ServiceSpec) -> Result<()> {
+    require_privileges()?;
+    #[cfg(windows)]
+    if owns_registration(spec)? {
+        windows::prepare_upgrade()?;
+    }
+    #[cfg(not(windows))]
+    let _ = spec;
+    Ok(())
+}
+
+fn owns_registration(_spec: &ServiceSpec) -> Result<bool> {
+    #[cfg(windows)]
+    return windows::owns_registration(&windows::scm_registration(_spec)?.bin_path);
+    #[cfg(not(windows))]
+    Ok(true)
+}
+
 fn platform_from(name: &str) -> Platform {
     match name {
         "windows" => Platform::Windows,
@@ -170,9 +180,7 @@ fn platform_from(name: &str) -> Platform {
     }
 }
 
-/// Init environment used for registration on the current machine. On Linux
-/// this distinguishes systemd from OpenRC and reports every other supervisor
-/// as unsupported instead of guessing.
+/// Init environment used for registration on the current machine.
 pub fn detect_init_system() -> InitSystem {
     detect_init_system_for(detect_platform(), &|path| path.exists())
 }
@@ -227,7 +235,7 @@ fn machine_profile_for(
         }
         Platform::Linux => Ok(PathBuf::from("/var/lib/moviepilot")),
         Platform::MacOS => Ok(PathBuf::from("/Library/Application Support/MoviePilot")),
-        Platform::Other => Err(AppError::new("service_unsupported", "Boot service registration supports Windows, Linux (systemd or OpenRC) and macOS only. Run `mpc daemon start` under a supervisor you control on this system.")),
+        Platform::Other => Err(AppError::new("service_unsupported", "System packages support Windows, Linux with systemd, OpenRC or procd, and macOS. Run `mpd` under a supervisor you control on this system.")),
     }
 }
 
@@ -261,18 +269,8 @@ pub fn is_elevated() -> bool {
     }
 }
 
-/// Register and start the boot service described by a definition.
-///
-/// `elevated` states the caller's belief about its privileges (the CLI passes
-/// [`is_elevated`]). The value is re-checked, never trusted: an elevated call
-/// that is not actually privileged fails with actionable instructions, and a
-/// non-elevated call runs the explicit platform helper (Windows ShellExecute
-/// `runas`, Linux `pkexec`, or macOS `osascript` administrator privileges). The
-/// returned status is a fresh authoritative read.
-pub fn install(definition: &ServiceDefinition, elevated: bool) -> Result<ServiceStatus> {
-    if !elevated {
-        return elevate_then_replay(Action::Install);
-    }
+/// Register, enable and start the system daemon.
+pub fn install(definition: &ServiceDefinition) -> Result<ServiceStatus> {
     require_privileges()?;
     match definition {
         ServiceDefinition::Systemd(unit) => linux::install_systemd(unit)?,
@@ -284,13 +282,12 @@ pub fn install(definition: &ServiceDefinition, elevated: bool) -> Result<Service
     Ok(status())
 }
 
-/// Stop and unregister the boot service on this machine. Elevation follows the
-/// same explicit contract as [`install`].
-pub fn uninstall(elevated: bool) -> Result<ServiceStatus> {
-    if !elevated {
-        return elevate_then_replay(Action::Uninstall);
-    }
+/// Stop and unregister the system daemon.
+pub fn uninstall(spec: &ServiceSpec) -> Result<ServiceStatus> {
     require_privileges()?;
+    if !owns_registration(spec)? {
+        return Ok(status());
+    }
     match detect_init_system() {
         InitSystem::Systemd => linux::uninstall_systemd()?,
         InitSystem::Procd => linux::uninstall_procd()?,
@@ -319,10 +316,26 @@ pub fn status() -> ServiceStatus {
     }
 }
 
-#[derive(Clone, Copy)]
-enum Action {
-    Install,
-    Uninstall,
+pub(crate) fn registration_exists() -> bool {
+    let path = match detect_init_system() {
+        InitSystem::Systemd => PathBuf::from(linux::SYSTEMD_UNIT_PATH),
+        InitSystem::Procd => PathBuf::from(linux::PROCD_SCRIPT_PATH),
+        InitSystem::Openrc => PathBuf::from(linux::OPENRC_SCRIPT_PATH),
+        InitSystem::Launchd => {
+            Path::new(macos::LAUNCH_DAEMON_DIRECTORY).join("rs.moviepilot.plist")
+        }
+        InitSystem::ServiceControlManager => {
+            return std::process::Command::new("reg.exe")
+                .args([
+                    "query",
+                    r"HKLM\SYSTEM\CurrentControlSet\Services\moviepilot",
+                ])
+                .output()
+                .is_ok_and(|output| output.status.success());
+        }
+        InitSystem::Unsupported => return false,
+    };
+    path.is_file()
 }
 
 fn require_privileges() -> Result<()> {
@@ -331,84 +344,8 @@ fn require_privileges() -> Result<()> {
     }
     Err(AppError::new(
         "service_elevation_required",
-        format!(
-            "Boot service registration needs privileges this process does not hold. Rerun this command from an elevated shell: {}",
-            displayed_command()
-        ),
+        "The system installer must run with administrator privileges.",
     ))
-}
-
-/// Re-execute this same command through the platform elevation helper, then
-/// report the authoritative status the privileged child produced. A declined
-/// prompt or a child that never gained privileges is surfaced as an error; no
-/// state is ever inferred from the helper's exit alone.
-fn elevate_then_replay(action: Action) -> Result<ServiceStatus> {
-    if std::env::var_os(ELEVATED_CHILD_MARKER).is_some() {
-        return Err(AppError::new("service_elevation_declined", "The elevation helper started a child process that still lacks privileges. Retry this command from an elevated shell."));
-    }
-    let (executable, arguments) = current_command()?;
-    match detect_platform() {
-        Platform::Windows => windows::elevate(&executable, &arguments)?,
-        Platform::Linux => linux::elevate(&executable, &arguments)?,
-        Platform::MacOS => {
-            macos::elevate(&executable, &arguments)?;
-        }
-        Platform::Other => {
-            return Err(AppError::new(
-                "service_unsupported",
-                "No elevation helper exists for this operating system. Run this command from a privileged shell instead.",
-            ))
-        }
-    }
-    let status = status();
-    let accepted = match action {
-        Action::Install => matches!(
-            status,
-            ServiceStatus::InstalledRunning
-                | ServiceStatus::InstalledStopped
-                | ServiceStatus::PendingApproval
-        ),
-        Action::Uninstall => status == ServiceStatus::NotInstalled,
-    };
-    if !accepted {
-        return Err(AppError::retryable(
-            "service_elevation_incomplete",
-            format!(
-                "The elevated helper finished but the boot service still reports state `{status:?}`. The consent prompt may have been declined or the privileged run failed; retry this command or run it directly from an elevated shell."
-            ),
-        ));
-    }
-    Ok(status)
-}
-
-fn current_command() -> Result<(PathBuf, Vec<OsString>)> {
-    let mut argv = std::env::args_os();
-    let fallback = argv
-        .next()
-        .map(PathBuf::from)
-        .unwrap_or_else(|| PathBuf::from("mpc"));
-    let executable = std::env::current_exe().unwrap_or(fallback);
-    Ok((executable, argv.collect()))
-}
-
-fn displayed_command() -> String {
-    let (executable, arguments) =
-        current_command().unwrap_or_else(|_| (PathBuf::from("mpc"), Vec::new()));
-    let mut line = quoted(executable.as_os_str());
-    for argument in &arguments {
-        line.push(' ');
-        line.push_str(&quoted(argument));
-    }
-    line
-}
-
-fn quoted(value: &OsStr) -> String {
-    let value = value.to_string_lossy();
-    if value.is_empty() || value.chars().any(char::is_whitespace) {
-        format!("\"{value}\"")
-    } else {
-        value.into_owned()
-    }
 }
 
 /// Execute a machine-level helper command and surface its failure with the
@@ -500,7 +437,7 @@ pub(crate) fn unix_group(name: &str) -> Result<u32> {
 
 #[cfg(unix)]
 fn missing_account(name: &str) -> AppError {
-    AppError::new("service_account_missing", format!("The dedicated service account `{name}` does not exist. Create it before registering the boot service; this application does not create system accounts."))
+    AppError::new("service_account_missing", format!("The dedicated service account `{name}` does not exist. Run the system installer to provision the service account."))
 }
 
 #[cfg(unix)]

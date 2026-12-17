@@ -161,19 +161,6 @@ fn foreign_hosts_never_run_scm_side_effects() {
             "service_unsupported"
         );
         assert_eq!(uninstall_scm().unwrap_err().code, "service_unsupported");
-        assert_eq!(
-            elevate(&PathBuf::from("C:\\mpc.exe"), &[])
-                .unwrap_err()
-                .code,
-            "service_unsupported"
-        );
         assert_eq!(scm_status(), ServiceStatus::Unsupported);
     }
-}
-
-#[cfg(windows)]
-#[test]
-fn powershell_quoting_doubles_single_quotes() {
-    assert_eq!(powershell_quote("it's"), "'it''s'");
-    assert_eq!(powershell_quote("plain"), "'plain'");
 }

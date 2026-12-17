@@ -262,7 +262,12 @@ pub async fn run(profile: &Path, allow: &[String], service_aware: bool) -> Resul
             .await?
             .1
     } else {
-        moviepilot_runtime::connect_or_start(profile, &launch).await?
+        match moviepilot_runtime::installed_service() {
+            Some((machine, status)) if machine == profile => {
+                moviepilot_runtime::connect_service(&machine, status).await?
+            }
+            _ => moviepilot_runtime::connect_or_start(profile, &launch).await?,
+        }
     };
     serve(
         client,

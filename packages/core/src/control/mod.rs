@@ -34,6 +34,7 @@ struct LeaseInner {
     root: PathBuf,
     _file: File,
     started: AtomicBool,
+    service: bool,
 }
 
 #[derive(Clone)]
@@ -42,15 +43,26 @@ pub struct RuntimeLease(Arc<LeaseInner>);
 impl RuntimeLease {
     /// Reserve the profile before `Engine::open` performs restart recovery.
     pub fn acquire(root: &Path) -> Result<Self> {
+        Self::acquire_with_mode(root, false)
+    }
+
+    pub fn acquire_service(root: &Path) -> Result<Self> {
+        Self::acquire_with_mode(root, true)
+    }
+
+    fn acquire_with_mode(root: &Path, service: bool) -> Result<Self> {
         std::fs::create_dir_all(root)?;
         let root = root.canonicalize()?;
         let run = files::runtime_directory(&root)?;
         let file = files::open_lease(&run.join("engine.lock"))?;
         file.try_lock().map_err(|_| AppError::new("engine_running", "This profile already has a running daemon. Connect with mpc call, or use mpc daemon stop before starting another host."))?;
+        #[cfg(unix)]
+        files::set_runtime_permissions(&run, service)?;
         Ok(Self(Arc::new(LeaseInner {
             root,
             _file: file,
             started: AtomicBool::new(false),
+            service,
         })))
     }
 
@@ -126,10 +138,9 @@ impl Discovery {
 
 /// Publish the address of the loopback webhook listener.
 pub(crate) fn webhook_endpoint(profile: &Path, webhook_id: &str) -> Option<String> {
-    let discovery: Discovery = serde_json::from_slice(
-        &files::read_private(&profile.join("run").join(DISCOVERY_FILE)).ok()?,
-    )
-    .ok()?;
+    let path = profile.join("run").join(DISCOVERY_FILE);
+    let bytes = files::read_discovery(&path, true).ok()?;
+    let discovery: Discovery = serde_json::from_slice(&bytes).ok()?;
     (discovery.version == DISCOVERY_VERSION && discovery.port != 0)
         .then(|| discovery.endpoint(&format!("/webhooks/{webhook_id}")))
 }
@@ -290,8 +301,18 @@ async fn start_inner(
         phase: watch::channel(phase).0,
     };
     let socket_name = format!("moviepilot-{}", uuid::Uuid::new_v4().simple());
-    let name = rpc::socket_name(&socket_name)?;
-    let rpc_listener = rpc::listener(&name)?;
+    let service = lease.0.service;
+    let name = rpc::endpoint(&socket_name, lease.profile(), service)?;
+    let rpc_listener = rpc::listener(&name, service)?;
+    #[cfg(unix)]
+    if service {
+        use std::os::unix::fs::PermissionsExt;
+        // The service-owned directory already limits access to its group.
+        std::fs::set_permissions(
+            lease.profile().join("run").join(&socket_name),
+            std::fs::Permissions::from_mode(0o660),
+        )?;
+    }
     let rpc_state = rpc::State {
         engine: engine.clone(),
         accepting: accepting.clone(),
@@ -299,6 +320,7 @@ async fn start_inner(
         requests: Arc::new(tokio::sync::Semaphore::new(16)),
         lifecycle_requests: Arc::new(tokio::sync::Semaphore::new(16)),
         event_requests: Arc::new(tokio::sync::Semaphore::new(8)),
+        service,
     };
     let listener_exit = ListenerExit {
         stop_request: lifecycle.stop_request.clone(),
@@ -320,10 +342,11 @@ async fn start_inner(
             name: socket_name,
             port,
         })?,
+        service,
     )?;
     let (stop, receiver) = oneshot::channel();
     let event_task = tokio::spawn(event_hub.clone().capture(event_receiver));
-    let rpc_task = rpc::serve(rpc_listener, rpc_state, stop_receiver.clone());
+    let rpc_task = rpc::serve(rpc_listener, rpc_state, stop_receiver.clone(), service);
     let task = tokio::spawn(async move {
         let _exit = listener_exit;
         if axum::serve(listener, router)
@@ -429,6 +452,7 @@ pub struct Client {
     discovery: Discovery,
     profile: PathBuf,
     rpc: Arc<Mutex<Option<rpc::LocalControlClient>>>,
+    service: bool,
 }
 
 impl Client {
@@ -436,15 +460,31 @@ impl Client {
         &self.profile
     }
     pub fn connect(profile: &Path) -> Result<Self> {
+        Self::connect_with_mode(profile, false)
+    }
+
+    pub fn connect_service(profile: &Path) -> Result<Self> {
+        Self::connect_with_mode(profile, true)
+    }
+
+    pub fn reconnect(&self) -> Result<Self> {
+        Self::connect_with_mode(&self.profile, self.service)
+    }
+
+    fn connect_with_mode(profile: &Path, service: bool) -> Result<Self> {
         let path = profile.join("run").join(DISCOVERY_FILE);
-        let bytes = files::read_private(&path).map_err(|_| unavailable())?;
-        if !files::engine_running(profile).map_err(|_| unavailable())? {
+        let bytes = if service {
+            files::read_discovery(&path, true)?
+        } else {
+            files::read_discovery(&path, false).map_err(|_| unavailable())?
+        };
+        if !service && !files::engine_running(profile).map_err(|_| unavailable())? {
             return Err(unavailable());
         }
         let discovery: Discovery = serde_json::from_slice(&bytes).map_err(|_| unavailable())?;
         if discovery.version != DISCOVERY_VERSION
             || discovery.port == 0
-            || rpc::socket_name(&discovery.name).is_err()
+            || rpc::endpoint(&discovery.name, profile, service).is_err()
         {
             return Err(unavailable());
         }
@@ -452,6 +492,7 @@ impl Client {
             discovery,
             profile: profile.into(),
             rpc: Arc::new(Mutex::new(None)),
+            service,
         })
     }
 
@@ -513,6 +554,12 @@ impl Client {
     }
 
     pub async fn stop(&self, confirmed: bool) -> Result<DaemonStatus> {
+        if self.service {
+            return Err(AppError::new(
+                "service_managed",
+                "Stop the MoviePilot service with the system service manager.",
+            ));
+        }
         self.validate_discovery()?;
         let status = self.status().await?;
         let client = self.rpc_client().await?;
@@ -568,11 +615,11 @@ impl Client {
 
     fn validate_discovery(&self) -> Result<()> {
         let current: Discovery = serde_json::from_slice(
-            &files::read_private(&self.profile.join("run").join(DISCOVERY_FILE))
+            &files::read_discovery(&self.profile.join("run").join(DISCOVERY_FILE), self.service)
                 .map_err(|_| unavailable())?,
         )
         .map_err(|_| unavailable())?;
-        if !files::engine_running(&self.profile).map_err(|_| unavailable())? {
+        if !self.service && !files::engine_running(&self.profile).map_err(|_| unavailable())? {
             return Err(unavailable());
         }
         if current.version != DISCOVERY_VERSION
@@ -592,8 +639,8 @@ impl Client {
         if let Some(client) = client.as_ref() {
             return Ok(client.clone());
         }
-        let name = rpc::socket_name(&self.discovery.name)?;
-        let connected = rpc::connect(&name).await?;
+        let name = rpc::endpoint(&self.discovery.name, &self.profile, self.service)?;
+        let connected = rpc::connect(&name, &self.profile, self.service).await?;
         *client = Some(connected.clone());
         Ok(connected)
     }

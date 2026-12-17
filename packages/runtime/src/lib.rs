@@ -11,8 +11,10 @@ pub mod service;
 #[cfg(windows)]
 mod windows;
 
-pub use host::{serve, serve_until};
-pub use launch::{connect_or_start, connect_or_start_default, start_daemon, LaunchSpec};
+pub use host::{serve, serve_service};
+pub use launch::{
+    connect_or_start, connect_or_start_default, connect_service, start_daemon, LaunchSpec,
+};
 
 use moviepilot_core::{AppError, Result};
 use std::path::PathBuf;
@@ -44,13 +46,21 @@ pub fn docker_profile() -> Option<PathBuf> {
     in_docker_container().then(|| PathBuf::from("/data"))
 }
 
-/// Return the machine profile when an installed boot service is already
-/// running.  A client never starts a service profile: if its discovery file is
-/// inaccessible (for example while the service account ACL is still being
-/// provisioned), callers simply continue with their normal user profile.
-pub fn running_service_profile() -> Option<PathBuf> {
-    if in_docker_container() || service::status() != service::ServiceStatus::InstalledRunning {
+/// Select the registered service even while the service manager has it stopped.
+pub fn installed_service() -> Option<(PathBuf, service::ServiceStatus)> {
+    if in_docker_container() {
         return None;
     }
-    service::machine_profile().ok()
+    let status = match service::status() {
+        service::ServiceStatus::Unsupported => return None,
+        service::ServiceStatus::NotInstalled if service::registration_exists() => {
+            service::ServiceStatus::InstalledStopped
+        }
+        service::ServiceStatus::NotInstalled => return None,
+        service::ServiceStatus::Unknown if !service::registration_exists() => return None,
+        status => status,
+    };
+    service::machine_profile()
+        .ok()
+        .map(|profile| (profile, status))
 }

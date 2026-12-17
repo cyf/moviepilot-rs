@@ -751,10 +751,8 @@ fn daemon_startup_failure_is_reported_before_dispatch_and_can_be_repaired() {
 fn service_status_reports_a_typed_state_without_touching_a_profile_or_changing_registration() {
     let root = tempfile::tempdir().unwrap();
     let status = envelope(
-        daemon()
-            .arg("--profile")
-            .arg(root.path())
-            .args(["service", "status"])
+        Command::new(env!("CARGO_BIN_EXE_mp-install"))
+            .arg("status")
             .captured_output(),
     );
     let state = status["data"]["status"]
@@ -775,15 +773,10 @@ fn service_status_reports_a_typed_state_without_touching_a_profile_or_changing_r
     assert!(["windows", "linux", "macos", "other"]
         .contains(&status["data"]["platform"].as_str().unwrap()));
     assert!(!root.path().join("moviepilot.db").exists());
-    let install_help = daemon()
+    let service_command = daemon()
         .args(["service", "install", "--help"])
         .captured_output();
-    assert!(install_help.status.success());
-    assert!(String::from_utf8_lossy(&install_help.stdout).contains("--high-priority"));
-    let uninstall_help = daemon()
-        .args(["service", "uninstall", "--help"])
-        .captured_output();
-    assert!(uninstall_help.status.success());
+    assert!(!service_command.status.success());
 }
 
 #[test]

@@ -224,6 +224,54 @@ pub(super) fn scm_status() -> ServiceStatus {
 }
 
 #[cfg(windows)]
+pub(super) fn owns_registration(expected_command: &str) -> Result<bool> {
+    use std::{io, ptr};
+    use windows_sys::Win32::{
+        Foundation::ERROR_SERVICE_DOES_NOT_EXIST,
+        System::Services::{
+            CloseServiceHandle, OpenSCManagerW, OpenServiceW, QueryServiceConfigW,
+            QUERY_SERVICE_CONFIGW, SC_MANAGER_CONNECT, SERVICE_QUERY_CONFIG,
+        },
+    };
+
+    let name: Vec<u16> = WINDOWS_SERVICE_NAME.encode_utf16().chain(Some(0)).collect();
+    // SAFETY: Open the local SCM and request read access to its named service.
+    let manager = unsafe { OpenSCManagerW(ptr::null(), ptr::null(), SC_MANAGER_CONNECT) };
+    if manager.is_null() {
+        return Err(io::Error::last_os_error().into());
+    }
+    let service = unsafe { OpenServiceW(manager, name.as_ptr(), SERVICE_QUERY_CONFIG) };
+    let open_error = io::Error::last_os_error();
+    unsafe { CloseServiceHandle(manager) };
+    if service.is_null() {
+        return if open_error.raw_os_error() == Some(ERROR_SERVICE_DOES_NOT_EXIST as i32) {
+            Ok(false)
+        } else {
+            Err(open_error.into())
+        };
+    }
+
+    // SCM caps this buffer at 8 KiB. Pointer-sized words align the returned structure.
+    let mut buffer = [0usize; 8192 / size_of::<usize>()];
+    let config = buffer.as_mut_ptr().cast::<QUERY_SERVICE_CONFIGW>();
+    let mut required = 0;
+    let queried = unsafe { QueryServiceConfigW(service, config, 8192, &mut required) };
+    let query_error = io::Error::last_os_error();
+    unsafe { CloseServiceHandle(service) };
+    if queried == 0 {
+        return Err(query_error.into());
+    }
+
+    // SAFETY: SCM returned a terminated UTF-16 string in the live config buffer.
+    let command = unsafe {
+        let start = (*config).lpBinaryPathName;
+        let length = (0..).take_while(|offset| *start.add(*offset) != 0).count();
+        String::from_utf16_lossy(std::slice::from_raw_parts(start, length))
+    };
+    Ok(command.eq_ignore_ascii_case(expected_command))
+}
+
+#[cfg(windows)]
 pub(super) fn install_scm(registration: &ScmRegistration) -> Result<()> {
     let profile = Path::new(&registration.profile);
     std::fs::create_dir_all(profile).map_err(|_| {
@@ -235,22 +283,9 @@ pub(super) fn install_scm(registration: &ScmRegistration) -> Result<()> {
             ),
         )
     })?;
-    // Grant the virtual service account modify access on the profile so the
-    // daemon can create its database, logs and control socket. Local client
-    // access control is the separate peer-credential milestone.
-    let grant = format!("{}:(OI)(CI)(M)", registration.account_name);
-    let arguments: [std::ffi::OsString; 3] = [
-        registration.profile.as_str().into(),
-        "/grant".into(),
-        grant.into(),
-    ];
-    super::execute("icacls.exe", &arguments)?;
     let installed = scm_status() != ServiceStatus::NotInstalled;
     if installed {
-        // Re-authorization on an existing service: stop first so the update
-        // applies to a quiesced service, then reconfigure in place.
-        super::execute_optional("sc.exe", &["stop", WINDOWS_SERVICE_NAME]);
-        wait_for_status(ServiceStatus::InstalledStopped)?;
+        prepare_upgrade()?;
     }
     let sequence = if installed {
         &registration.update_commands
@@ -260,10 +295,45 @@ pub(super) fn install_scm(registration: &ScmRegistration) -> Result<()> {
     for arguments in sequence {
         super::execute(&arguments[0], &arguments[1..])?;
     }
+    // SCM registers the virtual account before Windows can resolve it for ACLs.
+    let grant = format!("{}:(OI)(CI)(M)", registration.account_name);
+    super::execute(
+        "icacls.exe",
+        &[
+            registration.profile.as_str(),
+            "/inheritance:r",
+            "/grant:r",
+            "*S-1-5-18:(OI)(CI)(F)",
+            "*S-1-5-32-544:(OI)(CI)(F)",
+            &grant,
+            "MoviePilot:(RX)",
+        ],
+    )?;
+    let run = profile.join("run");
+    std::fs::create_dir_all(&run)?;
+    super::execute(
+        "icacls.exe",
+        &[
+            run.as_os_str(),
+            std::ffi::OsStr::new("/grant:r"),
+            std::ffi::OsStr::new("MoviePilot:(RX)"),
+        ],
+    )?;
     for arguments in &registration.start_commands {
         super::execute(&arguments[0], &arguments[1..])?;
     }
     Ok(())
+}
+
+#[cfg(windows)]
+pub(super) fn prepare_upgrade() -> Result<()> {
+    match scm_status() {
+        ServiceStatus::NotInstalled | ServiceStatus::InstalledStopped => Ok(()),
+        _ => {
+            super::execute_optional("sc.exe", &["stop", WINDOWS_SERVICE_NAME]);
+            wait_for_status(ServiceStatus::InstalledStopped)
+        }
+    }
 }
 
 #[cfg(not(windows))]
@@ -279,7 +349,7 @@ pub(super) fn uninstall_scm() -> Result<()> {
     // The daemon's own graceful stop protocol runs in the service process on
     // service-control shutdown; `sc stop` failure is tolerated because the
     // state is re-read and delete refuses only a marked-for-deletion service.
-    super::execute_optional("sc.exe", &["stop", WINDOWS_SERVICE_NAME]);
+    prepare_upgrade()?;
     match super::execute("sc.exe", &["delete", WINDOWS_SERVICE_NAME]) {
         Ok(_) => {}
         // SCM reports ERROR_SERVICE_MARKED_FOR_DELETE (1072) when a prior
@@ -316,77 +386,6 @@ fn wait_for_status(target: ServiceStatus) -> Result<()> {
 #[cfg(not(windows))]
 pub(super) fn uninstall_scm() -> Result<()> {
     Err(other_host())
-}
-
-/// Re-execute the current command elevated through the ShellExecute `runas`
-/// verb. The verb itself lives in shell32; `Start-Process -Verb RunAs` drives
-/// exactly that system path while keeping `windows-sys` at its current,
-/// already-enabled feature set.
-#[cfg(windows)]
-pub(super) fn elevate(executable: &Path, arguments: &[std::ffi::OsString]) -> Result<()> {
-    let mut line = String::new();
-    for argument in arguments {
-        if !line.is_empty() {
-            line.push(' ');
-        }
-        line.push_str(&super::quoted(argument));
-    }
-    let launch = if line.is_empty() {
-        format!(
-            "$process = Start-Process -FilePath {} -Verb RunAs -WindowStyle Hidden -Wait -PassThru; exit $process.ExitCode",
-            powershell_quote(&super::text(executable.as_os_str())?)
-        )
-    } else {
-        format!(
-            "$process = Start-Process -FilePath {} -ArgumentList {} -Verb RunAs -WindowStyle Hidden -Wait -PassThru; exit $process.ExitCode",
-            powershell_quote(&super::text(executable.as_os_str())?),
-            powershell_quote(&line)
-        )
-    };
-    let status = std::process::Command::new("powershell.exe")
-        .args([
-            "-NoProfile",
-            "-NonInteractive",
-            "-ExecutionPolicy",
-            "Bypass",
-            "-Command",
-            launch.as_str(),
-        ])
-        .env(super::ELEVATED_CHILD_MARKER, "1")
-        .status();
-    match status {
-        Ok(status) if status.success() => Ok(()),
-        Ok(status) => Err(AppError::retryable(
-            "service_elevation_declined",
-            format!(
-                "The Windows elevation prompt did not complete successfully (exit {}). The consent dialog may have been declined, or the elevated command failed.",
-                status
-                    .code()
-                    .map(|code| code.to_string())
-                    .unwrap_or_else(|| "signal".to_owned())
-            ),
-        )),
-        Err(_) => Err(AppError::new(
-            "service_elevation_unavailable",
-            format!(
-                "The ShellExecute runas helper could not start. Run this command from an elevated PowerShell or Command Prompt instead: {}",
-                super::displayed_command()
-            ),
-        )),
-    }
-}
-
-#[cfg(not(windows))]
-pub(super) fn elevate(_executable: &Path, _arguments: &[std::ffi::OsString]) -> Result<()> {
-    Err(AppError::new(
-        "service_unsupported",
-        "Windows elevation is only available on Windows hosts.",
-    ))
-}
-
-#[cfg(windows)]
-fn powershell_quote(value: &str) -> String {
-    format!("'{}'", value.replace('\'', "''"))
 }
 
 /// Current-token elevation probe: TokenElevation reports whether this process

@@ -175,13 +175,3 @@ fn status_serializes_to_the_documented_snake_case_states() {
     );
     assert_eq!(serde_json::to_value(Platform::MacOS).unwrap(), "macos");
 }
-
-#[test]
-fn displayed_command_quotes_arguments_containing_spaces() {
-    assert_eq!(
-        quoted(OsStr::new("/usr/local/bin/mpc daemon")),
-        "\"/usr/local/bin/mpc daemon\""
-    );
-    assert_eq!(quoted(OsStr::new("install")), "install");
-    assert_eq!(quoted(OsStr::new("")), "\"\"");
-}

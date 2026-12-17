@@ -28,9 +28,22 @@ pub struct LaunchSpec {
 
 impl LaunchSpec {
     pub fn installed() -> Result<Self> {
+        let current = std::env::current_exe()?;
+        let executable = current.with_file_name(format!("mpd{}", std::env::consts::EXE_SUFFIX));
+        #[cfg(target_os = "linux")]
+        let executable = if current.file_name().is_some_and(|name| name == "mpg") {
+            // The AppImage mount ends with the desktop process. Use the ZIP's
+            // sibling executable so the daemon and its resources stay available.
+            std::env::var_os("APPIMAGE")
+                .map(std::path::PathBuf::from)
+                .filter(|image| image.is_absolute() && image.is_file())
+                .map(|image| image.with_file_name("mpd"))
+                .unwrap_or(executable)
+        } else {
+            executable
+        };
         Ok(Self {
-            executable: std::env::current_exe()?
-                .with_file_name(format!("mpd{}", std::env::consts::EXE_SUFFIX)),
+            executable,
             args: Vec::new(),
         })
     }
@@ -219,20 +232,41 @@ pub async fn start_daemon(profile: &Path, launch: &LaunchSpec) -> Result<Client>
     connect_or_start(profile, launch).await
 }
 
-/// Attach to an already-running machine boot service before considering an
-/// on-demand user daemon.  The explicit profile remains authoritative: this
-/// helper is only used by default GUI/CLI clients, which pass their normal
-/// per-user profile here.  A service is never started by this path.
+pub async fn connect_service(
+    profile: &Path,
+    status: crate::service::ServiceStatus,
+) -> Result<Client> {
+    if status == crate::service::ServiceStatus::InstalledStopped {
+        return Err(AppError::new(
+            "service_stopped",
+            "The MoviePilot service is stopped. Start it with the system service manager.",
+        ));
+    }
+    let client = Client::connect_service(profile).map_err(|error| {
+        if error.code == "control_permissions" {
+            AppError::new("control_permissions", "The MoviePilot service is unavailable to this user. Check service readiness and membership in the MoviePilot group.")
+        } else {
+            error
+        }
+    })?;
+    let daemon = client.status().await?;
+    if daemon.version != env!("CARGO_PKG_VERSION") {
+        return Err(AppError::new(
+            "daemon_version",
+            "The running MoviePilot service belongs to another application version.",
+        ));
+    }
+    Ok(client)
+}
+
+/// Connect a default GUI or CLI client to the registered service or its user profile.
 pub async fn connect_or_start_default(
     profile: &Path,
     launch: &LaunchSpec,
 ) -> Result<(PathBuf, Client)> {
-    if let Some(machine) = crate::running_service_profile() {
-        if machine != profile {
-            if let Ok(Some(client)) = ready(&machine).await {
-                return Ok((machine, client));
-            }
-        }
+    if let Some((machine, status)) = crate::installed_service() {
+        let client = connect_service(&machine, status).await?;
+        return Ok((machine, client));
     }
     let client = connect_or_start(profile, launch).await?;
     Ok((profile.to_path_buf(), client))
