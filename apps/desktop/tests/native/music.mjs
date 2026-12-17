@@ -54,6 +54,7 @@ export async function smokeMusic(page, waitForNative) {
     'artist-credit': [{ name: artist.name, artist }],
   }
   const calls = []
+  const chartPath = '/listenbrainz/stats/sitewide/release-groups'
   let failSearch = false
   let failEdition = false
   const edition = (id, title) => ({
@@ -71,6 +72,7 @@ export async function smokeMusic(page, waitForNative) {
     calls.push({ path: url.pathname, query: Object.fromEntries(url.searchParams), headers: request.headers })
     response.setHeader('Content-Type', 'application/json')
     const send = (value) => response.end(JSON.stringify(value))
+    if (url.pathname === chartPath) return send({ payload: { release_groups: [] } })
     if (url.pathname === '/musicbrainz/ws/2/artist')
       return send({ artists: [artist], count: 1, offset: Number(url.searchParams.get('offset') ?? 0) })
     if (url.pathname === '/musicbrainz/ws/2/release-group') {
@@ -224,7 +226,17 @@ export async function smokeMusic(page, waitForNative) {
       const english = language === 'en'
       await execute({
         type: 'save_settings',
-        args: { settings: { ...settings, musicbrainz_url: base, language, theme: english ? 'light' : 'dark' } },
+        args: {
+          settings: {
+            ...settings,
+            musicbrainz_url: base,
+            listenbrainz_url: new URL('/listenbrainz', base).href,
+            douban_url: '',
+            theaudiodb_url: '',
+            language,
+            theme: english ? 'light' : 'dark',
+          },
+        },
       })
       await page.reload()
       assert.equal(
@@ -380,6 +392,7 @@ export async function smokeMusic(page, waitForNative) {
     for (const call of calls) {
       assert(!call.headers.authorization)
       assert(!call.headers.cookie)
+      if (call.path === chartPath) continue
       assert.match(call.headers['user-agent'], /MoviePilot-Desktop/)
       assert(call.path.startsWith('/musicbrainz/ws/2/'))
     }
