@@ -11,11 +11,13 @@ tokio.workspace = true
 tracing.workspace = true
 serde.workspace = true
 serde_json.workspace = true
-dirs = "7"
 chrono = { version = "0.4", default-features = false, features = ["clock"] }
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 tracing-appender = "0.2"
 uuid.workspace = true
+
+[target.'cfg(not(target_os = "linux"))'.dependencies]
+dirs = "7"
 
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"

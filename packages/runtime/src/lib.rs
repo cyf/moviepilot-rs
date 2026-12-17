@@ -24,7 +24,13 @@ pub fn default_profile() -> Result<PathBuf> {
     if let Some(profile) = docker_profile() {
         return Ok(profile);
     }
-    dirs::data_dir()
+    #[cfg(target_os = "linux")]
+    let data_dir = std::env::home_dir()
+        .filter(|home| home.is_absolute())
+        .map(|home| home.join(".local/share"));
+    #[cfg(not(target_os = "linux"))]
+    let data_dir = dirs::data_dir();
+    data_dir
         .map(|path| path.join(APPLICATION_ID))
         .ok_or_else(|| AppError::new("profile_directory", "The operating system did not provide an application data directory. Choose an explicit --profile path."))
 }

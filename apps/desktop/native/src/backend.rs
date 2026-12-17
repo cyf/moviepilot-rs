@@ -164,7 +164,7 @@ impl Backend {
         if std::env::var_os("MOVIEPILOT_TEST_DATA_DIR").is_some() {
             runtime::connect_or_start(&self.root, &launch).await
         } else {
-            runtime::connect_or_start_default(&self.root, &launch)
+            runtime::connect_or_start_default(&runtime::default_profile()?, &launch)
                 .await
                 .map(|(_, client)| client)
         }

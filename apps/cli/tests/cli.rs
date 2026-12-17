@@ -122,6 +122,39 @@ fn output(args: &[&str]) -> Output {
     cli().args(args).captured_output()
 }
 
+#[cfg(target_os = "linux")]
+#[test]
+fn headless_default_profile_uses_home_even_with_xdg_data_home_set() {
+    let root = tempfile::tempdir().unwrap();
+    let home = root.path().join("home");
+    let xdg_data = root.path().join("xdg-data");
+    let expected = home.join(".local/share/org.moviepilot.desktop");
+
+    let initialized = envelope(
+        daemon()
+            .env("HOME", &home)
+            .env("XDG_DATA_HOME", &xdg_data)
+            .args(["vault", "init"])
+            .captured_output(),
+    );
+    assert_eq!(initialized["ok"], true, "{initialized}");
+    assert!(expected.join("vault/secrets.json").is_file());
+    assert!(!xdg_data.exists());
+
+    let status = envelope(
+        cli()
+            .env("HOME", &home)
+            .env("PATH", root.path())
+            .env("XDG_DATA_HOME", &xdg_data)
+            .args(["daemon", "status"])
+            .captured_output(),
+    );
+    assert_eq!(
+        status["data"],
+        json!({"state": "stopped", "profile": expected})
+    );
+}
+
 #[test]
 fn cli_and_daemon_accept_only_their_own_commands() {
     for args in [
