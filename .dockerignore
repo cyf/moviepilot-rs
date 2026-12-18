@@ -2,8 +2,10 @@
 .github
 .idea
 .vscode
-.env
-**/.env
+.env*
+**/.env*
+vault-key
+**/vault-key
 *.log
 .DS_Store
 node_modules

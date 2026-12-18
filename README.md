@@ -21,11 +21,11 @@ pnpm install --frozen-lockfile
 pnpm desktop
 ```
 
-Create the first administrator when you open a local profile. Configure your metadata provider, downloader, and library directory to start automating downloads. Initialize the Vault before saving integration credentials. [Vault setup](DEPLOYMENT.md#credential-vault)
+Create the first administrator when you open a local profile. Configure your metadata provider, downloader, and library directory to start automating downloads. Standalone deployments require Vault setup. [Vault setup](DEPLOYMENT.md#credential-vault)
 
 ### Docker
 
-Start the daemon and create the first administrator.
+Start the daemon and create the first administrator. The daemon initializes its Vault automatically.
 
 ```sh
 docker run -d --name moviepilot -v moviepilot:/data ghcr.io/cyf/moviepilot-rs:nightly

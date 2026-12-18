@@ -8,12 +8,6 @@ services:
       MOVIEPILOT_HTTP_PUBLISHED_PORT: "${PORT:-3032}"
     volumes:
       - moviepilot:/data
-    secrets:
-      - moviepilot-vault-key
 
 volumes:
   moviepilot:
-
-secrets:
-  moviepilot-vault-key:
-    file: ${MOVIEPILOT_VAULT_KEY_FILE:?Set the path to your Vault key file}

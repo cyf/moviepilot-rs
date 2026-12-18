@@ -13,9 +13,10 @@ import {
   RadioGroup,
   Spinner,
 } from '@fluentui/react-components'
+import { DesktopRegular, EyeOffRegular, EyeRegular, ServerRegular } from '@fluentui/react-icons'
 import { invoke } from '@tauri-apps/api/core'
 import { getCurrentWindow } from '@tauri-apps/api/window'
-import { type FormEvent, useEffect, useState } from 'react'
+import { type ComponentProps, type FormEvent, useEffect, useId, useState } from 'react'
 import { desktop, errorMessage, setServerGeneration } from '@/shared/api/client'
 import type { Settings } from '@/shared/api/generated'
 import {
@@ -26,6 +27,7 @@ import {
   rememberAppearance,
 } from '@/shared/appearance'
 import { setLanguage, translate } from '@/shared/i18n'
+import appIcon from '../../assets/icon.svg'
 import { moviePilotTheme, useDarkMode } from './theme'
 import { WorkspaceHost } from './WorkspaceHost'
 import './desktop.css'
@@ -110,28 +112,66 @@ export function Desktop({ initialAppearance }: { initialAppearance: Appearance }
   return (
     <FluentProvider theme={theme}>
       <main className="startup">
-        <section className="startup-card" aria-labelledby="startup-title">
-          <h1 id="startup-title">MoviePilot Desktop</h1>
+        <section className={selection ? 'startup-card' : 'startup-card startup-status'} aria-labelledby="startup-title">
           {selection ? (
             <ServerChooser selection={selection} t={t} connected={connected} />
-          ) : loading ? (
-            <Spinner size="small" label={t('loading')} labelPosition="after" />
           ) : (
             <>
-              <MessageBar intent="error" role="alert">
-                <MessageBarBody>{failure}</MessageBarBody>
-              </MessageBar>
-              <div className="startup-actions">
-                <Button appearance="primary" onClick={() => void load()}>
-                  {t('startupRetry')}
-                </Button>
-                <Button onClick={() => void getCurrentWindow().close()}>{t('startupQuit')}</Button>
-              </div>
+              <StartupBrand />
+              {loading ? (
+                <Spinner size="medium" label={t('loading')} labelPosition="after" />
+              ) : (
+                <>
+                  <MessageBar intent="error" role="alert">
+                    <MessageBarBody>{failure}</MessageBarBody>
+                  </MessageBar>
+                  <div className="startup-actions">
+                    <Button size="large" onClick={() => void getCurrentWindow().close()}>
+                      {t('startupQuit')}
+                    </Button>
+                    <Button size="large" appearance="primary" onClick={() => void load()}>
+                      {t('startupRetry')}
+                    </Button>
+                  </div>
+                </>
+              )}
             </>
           )}
         </section>
       </main>
     </FluentProvider>
+  )
+}
+
+function StartupBrand() {
+  return (
+    <div className="startup-brand">
+      <img src={appIcon} alt="" width={48} height={48} />
+      <h1 id="startup-title">MoviePilot Desktop</h1>
+    </div>
+  )
+}
+
+function PasswordInput({ t, ...props }: ComponentProps<typeof Input> & { t: typeof translate }) {
+  const [visible, setVisible] = useState(false)
+  const label = t(visible ? 'startupHidePassword' : 'startupShowPassword')
+  return (
+    <Input
+      {...props}
+      type={visible ? 'text' : 'password'}
+      contentAfter={
+        <Button
+          type="button"
+          appearance="subtle"
+          size="small"
+          aria-label={label}
+          title={label}
+          disabled={props.disabled}
+          icon={visible ? <EyeOffRegular /> : <EyeRegular />}
+          onClick={() => setVisible(!visible)}
+        />
+      }
+    />
   )
 }
 
@@ -156,8 +196,17 @@ function ServerChooser({
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
   const [confirmation, setConfirmation] = useState('')
+  const localDescriptionId = useId()
+  const remoteDescriptionId = useId()
+  const failureId = useId()
   const rememberedEndpoint = !!selection.endpoint && endpoint.trim() === selection.endpoint
   const title = t(cancel ? 'switchServer' : 'chooseServer')
+  const localSetup = target === 'local' && setup
+  const passwordMismatch = localSetup && failure === t('initialPasswordMismatch')
+  const detailTitle = t(
+    target === 'remote' ? 'startupRemoteSignIn' : localSetup ? 'createInitialAdmin' : 'startupLocalConnect',
+  )
+  const DetailHeading = cancel ? 'h3' : 'h2'
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -206,104 +255,176 @@ function ServerChooser({
   }
 
   const form = (
-    <form className="server-selection" onSubmit={(event) => void submit(event)}>
-      <RadioGroup
-        aria-label={title}
-        layout="horizontal"
-        value={target}
-        onChange={(_, { value }) => {
-          setTarget(value === 'remote' ? 'remote' : 'local')
-          setFailure('')
-          setPassword('')
-          setConfirmation('')
-          setRemotePassword('')
-        }}
-      >
-        <Radio value="local" label={t('serverLocal')} disabled={busy} />
-        <Radio value="remote" label={t('serverRemote')} disabled={busy} />
-      </RadioGroup>
-      {target === 'local' && setup && (
-        <>
-          <Field label={t('initialAdminUsername')} required>
-            <Input
-              value={username}
-              autoComplete="username"
-              maxLength={128}
-              onChange={(_, { value }) => setUsername(value)}
-            />
-          </Field>
-          <Field label={t('initialAdminPassword')} hint={t('initialPasswordHint')} required>
-            <Input
-              type="password"
-              value={password}
-              autoComplete="new-password"
-              onChange={(_, { value }) => setPassword(value)}
-            />
-          </Field>
-          <Field label={t('initialAdminConfirmPassword')} required>
-            <Input
-              type="password"
-              value={confirmation}
-              autoComplete="new-password"
-              onChange={(_, { value }) => setConfirmation(value)}
-            />
-          </Field>
-        </>
-      )}
-      {target === 'remote' && (
-        <>
-          <Field label={t('remoteConnectionEndpoint')} required>
-            <Input
-              type="url"
-              value={endpoint}
-              spellCheck={false}
-              disabled={busy}
-              onChange={(_, { value }) => setEndpoint(value)}
-            />
-          </Field>
-          <Field label={t('remoteAccountUsername')} required={!rememberedEndpoint}>
-            <Input
-              value={remoteUsername}
-              autoComplete="username"
-              disabled={busy}
-              onChange={(_, { value }) => setRemoteUsername(value)}
-            />
-          </Field>
-          <Field
-            label={t('initialAdminPassword')}
-            required={!rememberedEndpoint}
-            hint={rememberedEndpoint ? t('remoteSavedSession') : undefined}
-          >
-            <Input
-              type="password"
-              value={remotePassword}
-              autoComplete="current-password"
-              disabled={busy}
-              onChange={(_, { value }) => setRemotePassword(value)}
-            />
-          </Field>
-        </>
-      )}
-      {failure && (
-        <MessageBar intent="error" role="alert">
-          <MessageBarBody>{failure}</MessageBarBody>
-        </MessageBar>
-      )}
-      <div className="startup-actions">
-        {cancel ? (
-          <Button type="button" disabled={busy} onClick={cancel}>
-            {t('cancel')}
-          </Button>
-        ) : (
-          <Button type="button" onClick={() => void getCurrentWindow().close()}>
-            {t('startupQuit')}
-          </Button>
+    <form className="server-selection" aria-busy={busy} onSubmit={(event) => void submit(event)}>
+      <div className="server-options">
+        {!cancel && (
+          <>
+            <StartupBrand />
+            <h2 className="server-options-title">{title}</h2>
+          </>
         )}
-        <Button appearance="primary" type="submit" disabled={busy} icon={busy ? <Spinner size="tiny" /> : undefined}>
-          {t(
-            busy ? 'startupConnecting' : target === 'local' && setup ? 'createInitialAdmin' : 'remoteConnectionConnect',
+        <RadioGroup
+          className="server-options-list"
+          aria-label={title}
+          value={target}
+          disabled={busy}
+          onChange={(_, { value }) => {
+            setTarget(value === 'remote' ? 'remote' : 'local')
+            setFailure('')
+            setPassword('')
+            setConfirmation('')
+            setRemotePassword('')
+          }}
+        >
+          <Radio
+            className="server-option"
+            value="local"
+            aria-label={t('serverLocal')}
+            aria-describedby={localDescriptionId}
+            label={{
+              children: (
+                <>
+                  <DesktopRegular className="server-option-icon" aria-hidden />
+                  <span className="server-option-copy">
+                    <strong>{t('serverLocal')}</strong>
+                    <span id={localDescriptionId}>{t('startupLocalDescription')}</span>
+                  </span>
+                </>
+              ),
+            }}
+          />
+          <Radio
+            className="server-option"
+            value="remote"
+            aria-label={t('serverRemote')}
+            aria-describedby={remoteDescriptionId}
+            label={{
+              children: (
+                <>
+                  <ServerRegular className="server-option-icon" aria-hidden />
+                  <span className="server-option-copy">
+                    <strong>{t('serverRemote')}</strong>
+                    <span id={remoteDescriptionId}>{t('startupRemoteDescription')}</span>
+                  </span>
+                </>
+              ),
+            }}
+          />
+        </RadioGroup>
+      </div>
+      <div className="server-details">
+        <header className="server-details-heading">
+          <DetailHeading>{detailTitle}</DetailHeading>
+          {target === 'local' && <p>{t(localSetup ? 'startupInitialAdminDescription' : 'startupLocalAccess')}</p>}
+        </header>
+        {localSetup && (
+          <div className="server-fields">
+            <Field label={t('initialAdminUsername')} required>
+              <Input
+                size="large"
+                value={username}
+                autoComplete="username"
+                maxLength={128}
+                disabled={busy}
+                onChange={(_, { value }) => setUsername(value)}
+              />
+            </Field>
+            <Field label={t('initialAdminPassword')} hint={t('initialPasswordHint')} required>
+              <PasswordInput
+                t={t}
+                size="large"
+                value={password}
+                autoComplete="new-password"
+                disabled={busy}
+                onChange={(_, { value }) => {
+                  setPassword(value)
+                  if (passwordMismatch) setFailure('')
+                }}
+              />
+            </Field>
+            <Field
+              label={t('initialAdminConfirmPassword')}
+              required
+              validationState={passwordMismatch ? 'error' : 'none'}
+            >
+              <PasswordInput
+                t={t}
+                size="large"
+                value={confirmation}
+                autoComplete="new-password"
+                disabled={busy}
+                aria-describedby={passwordMismatch ? failureId : undefined}
+                onChange={(_, { value }) => {
+                  setConfirmation(value)
+                  if (passwordMismatch) setFailure('')
+                }}
+              />
+            </Field>
+          </div>
+        )}
+        {target === 'remote' && (
+          <div className="server-fields">
+            <Field label={t('remoteConnectionEndpoint')} required>
+              <Input
+                size="large"
+                type="url"
+                value={endpoint}
+                placeholder="https://moviepilot.example.com"
+                spellCheck={false}
+                disabled={busy}
+                onChange={(_, { value }) => setEndpoint(value)}
+              />
+            </Field>
+            <Field label={t('remoteAccountUsername')} required={!rememberedEndpoint}>
+              <Input
+                size="large"
+                value={remoteUsername}
+                autoComplete="username"
+                disabled={busy}
+                onChange={(_, { value }) => setRemoteUsername(value)}
+              />
+            </Field>
+            <Field
+              label={t('initialAdminPassword')}
+              required={!rememberedEndpoint}
+              hint={rememberedEndpoint ? t('remoteSavedSession') : undefined}
+            >
+              <PasswordInput
+                t={t}
+                size="large"
+                value={remotePassword}
+                autoComplete="current-password"
+                disabled={busy}
+                onChange={(_, { value }) => setRemotePassword(value)}
+              />
+            </Field>
+          </div>
+        )}
+        {failure && (
+          <MessageBar id={failureId} intent="error" role="alert">
+            <MessageBarBody>{failure}</MessageBarBody>
+          </MessageBar>
+        )}
+        <div className="startup-actions">
+          {cancel ? (
+            <Button type="button" size="large" disabled={busy} onClick={cancel}>
+              {t('cancel')}
+            </Button>
+          ) : (
+            <Button type="button" size="large" onClick={() => void getCurrentWindow().close()}>
+              {t('startupQuit')}
+            </Button>
           )}
-        </Button>
+          <Button
+            appearance="primary"
+            size="large"
+            type="submit"
+            disabled={busy}
+            icon={busy ? <Spinner size="tiny" /> : undefined}
+          >
+            {t(busy ? 'startupConnecting' : localSetup ? 'createInitialAdmin' : 'remoteConnectionConnect')}
+          </Button>
+        </div>
       </div>
     </form>
   )
@@ -322,9 +443,6 @@ function ServerChooser({
       </DialogSurface>
     </Dialog>
   ) : (
-    <>
-      <h2>{title}</h2>
-      {form}
-    </>
+    form
   )
 }

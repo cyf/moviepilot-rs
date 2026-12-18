@@ -24,11 +24,15 @@ async fn signal() -> Result<()> {
     Ok(())
 }
 
-async fn run<F>(lease: &RuntimeLease, shutdown: F) -> Result<()>
+async fn run<F>(lease: &RuntimeLease, shutdown: F, service: bool) -> Result<()>
 where
     F: std::future::Future<Output = ()>,
 {
-    let engine = Engine::open(lease.profile())?;
+    let engine = if service || crate::docker_profile().is_some() {
+        Engine::open_managed(lease.profile())?
+    } else {
+        Engine::open(lease.profile())?
+    };
     let server = control::start_daemon(engine.clone(), lease).await?;
     let signal = signal();
     tokio::pin!(shutdown, signal);
@@ -179,7 +183,7 @@ where
             return Err(error);
         }
     };
-    let result = run(&lease, shutdown).await;
+    let result = run(&lease, shutdown, service).await;
     if let Err(error) = &result {
         tracing::error!(code=%error.code, "MoviePilot daemon failed");
         launch::publish_failure(lease.profile(), error);

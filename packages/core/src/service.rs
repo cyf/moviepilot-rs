@@ -263,6 +263,13 @@ impl Engine {
         vault.verify_on_open()?;
         Self::with_vault(root, Arc::new(vault))
     }
+
+    pub fn open_managed(root: &Path) -> Result<Arc<Self>> {
+        let vault = ProfileVault::new(root);
+        vault.ensure_initialized()?;
+        Self::with_vault(root, Arc::new(vault))
+    }
+
     pub fn with_vault(root: &Path, vault: Arc<dyn Vault>) -> Result<Arc<Self>> {
         std::fs::create_dir_all(root)?;
         std::fs::create_dir_all(root.join("plugins"))?;

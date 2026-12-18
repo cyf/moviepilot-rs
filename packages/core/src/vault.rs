@@ -26,6 +26,7 @@ use zeroize::Zeroizing;
 const VAULT_DIRECTORY: &str = "vault";
 const LEGACY_KEY: &str = "key";
 const VAULT_DATA: &str = "secrets.json";
+const MANAGED_KEY: &str = "vault-key";
 
 pub const SECRET_KEYS: [&str; 12] = [
     "tmdb_token",
@@ -102,6 +103,60 @@ impl ProfileVault {
         }
         if let Some(bytes) = self.read_bytes()? {
             open_vault(&bytes, &self.master_key(None)?)?;
+        }
+        Ok(())
+    }
+
+    /// Provision the Vault under an exclusive runtime lease. Only a new Vault
+    /// may create a master key; an existing Vault must authenticate first.
+    pub(crate) fn ensure_initialized(&self) -> Result<()> {
+        self.ensure_initialized_with(self.external_key()?)
+    }
+
+    fn ensure_initialized_with(&self, supplied_key: Option<MasterKey>) -> Result<()> {
+        let vault_directory = match fs::symlink_metadata(self.directory()) {
+            Ok(metadata) if metadata.is_dir() && !crate::library::is_link(&metadata) => true,
+            Ok(_) => return Err(store_error()),
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => false,
+            Err(_) => return Err(store_error()),
+        };
+        if self.legacy_path().try_exists()? {
+            return Err(vault_error(
+                "vault_legacy",
+                "Stop the daemon and run mpd vault migrate with the new master key configured.",
+            ));
+        }
+        match fs::symlink_metadata(self.data_path()) {
+            Ok(metadata) if metadata.is_file() && !crate::library::is_link(&metadata) => {}
+            Ok(_) => return Err(store_error()),
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+            Err(_) => return Err(store_error()),
+        }
+        let key = match supplied_key {
+            Some(key) => key,
+            None => {
+                let path = self.root.join(MANAGED_KEY);
+                match fs::symlink_metadata(&path) {
+                    Ok(_) => self.read_key_file(&path)?,
+                    Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+                        if vault_directory {
+                            return Err(vault_error("vault_key", "The Vault master key is missing. Restore the original vault-key file or configure the original external key before starting the daemon."));
+                        }
+                        let key = Zeroizing::new(random_bytes::<32>()?);
+                        write_master_key(&path, &key)?;
+                        key
+                    }
+                    Err(_) => return Err(missing_key()),
+                }
+            }
+        };
+        match self.read_bytes()? {
+            Some(bytes) => {
+                open_vault(&bytes, &key)?;
+            }
+            None => {
+                self.publish(&Credentials::new(), &key, None, false)?;
+            }
         }
         Ok(())
     }
@@ -231,23 +286,34 @@ impl ProfileVault {
         if let Some(path) = explicit {
             return self.read_key_file(path);
         }
+        match self.external_key()? {
+            Some(key) => Ok(key),
+            None => self.read_key_file(&self.root.join(MANAGED_KEY)),
+        }
+    }
+
+    fn external_key(&self) -> Result<Option<MasterKey>> {
         if let Some(path) = std::env::var_os(VAULT_FILE_ENV) {
-            return self.read_key_file(Path::new(&path));
+            return self.read_key_file(Path::new(&path)).map(Some);
         }
         if let Some(directory) = std::env::var_os("CREDENTIALS_DIRECTORY") {
             let path = PathBuf::from(directory).join(VAULT_CREDENTIAL);
             if path.try_exists()? {
-                return self.read_key_file(&path);
+                return self.read_key_file(&path).map(Some);
             }
         }
         if cfg!(unix) && Path::new(DOCKER_KEY).try_exists()? {
-            return self.read_key_file(Path::new(DOCKER_KEY));
+            return self.read_key_file(Path::new(DOCKER_KEY)).map(Some);
         }
-        let value = Zeroizing::new(std::env::var(VAULT_KEY_ENV).map_err(|_| missing_key())?);
+        let value = match std::env::var(VAULT_KEY_ENV) {
+            Ok(value) => Zeroizing::new(value),
+            Err(std::env::VarError::NotPresent) => return Ok(None),
+            Err(_) => return Err(missing_key()),
+        };
         if value.trim().len() != 64 {
             return Err(missing_key());
         }
-        parse_master_key(value.trim().as_bytes())
+        parse_master_key(value.trim().as_bytes()).map(Some)
     }
 
     fn read_key_file(&self, path: &Path) -> Result<MasterKey> {
@@ -266,10 +332,11 @@ impl ProfileVault {
             }
         }
         let canonical = path.canonicalize().map_err(|_| missing_key())?;
-        if canonical.starts_with(self.root.canonicalize()?) {
+        let root = self.root.canonicalize()?;
+        if canonical.starts_with(&root) && canonical != root.join(MANAGED_KEY) {
             return Err(vault_error(
                 "vault_key",
-                "Keep the master key file outside the MoviePilot profile.",
+                "Keep external master key files outside the MoviePilot profile or use its protected vault-key file.",
             ));
         }
         let bytes = Zeroizing::new(fs::read(canonical).map_err(|_| missing_key())?);
@@ -322,7 +389,7 @@ impl Vault for ProfileVault {
 }
 
 fn missing_key() -> AppError {
-    vault_error("vault_key", "Supply a 32-byte random Vault master key through a protected file, Docker Secret, systemd credential, or MOVIEPILOT_VAULT_KEY.")
+    vault_error("vault_key", "Restore the profile's vault-key file or supply a 32-byte Vault master key through a protected file, Docker Secret, systemd credential, or MOVIEPILOT_VAULT_KEY.")
 }
 
 fn parse_master_key(bytes: &[u8]) -> Result<MasterKey> {
@@ -436,7 +503,99 @@ fn write_atomic(destination: &Path, bytes: &[u8], replace: bool) -> Result<()> {
         .parent()
         .filter(|p| !p.as_os_str().is_empty())
         .unwrap_or_else(|| Path::new("."));
-    let mut temporary = tempfile::NamedTempFile::new_in(parent)?;
+    let temporary = tempfile::NamedTempFile::new_in(parent)?;
+    persist_atomic(temporary, destination, bytes, replace)?;
+    #[cfg(unix)]
+    fs::File::open(parent)?.sync_all()?;
+    Ok(())
+}
+
+fn write_master_key(destination: &Path, key: &MasterKey) -> Result<()> {
+    let parent = destination.parent().ok_or_else(missing_key)?;
+    #[cfg(unix)]
+    let temporary = {
+        use std::os::unix::fs::PermissionsExt;
+        tempfile::Builder::new()
+            .permissions(fs::Permissions::from_mode(0o600))
+            .tempfile_in(parent)?
+    };
+    #[cfg(windows)]
+    let temporary = tempfile::Builder::new().make_in(parent, create_private_key_file)?;
+    #[cfg(not(any(unix, windows)))]
+    let temporary = tempfile::NamedTempFile::new_in(parent)?;
+    persist_atomic(temporary, destination, &key[..], false)?;
+    #[cfg(unix)]
+    fs::File::open(parent)?.sync_all()?;
+    Ok(())
+}
+
+#[cfg(windows)]
+fn create_private_key_file(path: &Path) -> std::io::Result<fs::File> {
+    use std::os::windows::{ffi::OsStrExt, io::FromRawHandle};
+    use windows_sys::Win32::{
+        Foundation::{LocalFree, INVALID_HANDLE_VALUE},
+        Security::{
+            Authorization::{
+                ConvertStringSecurityDescriptorToSecurityDescriptorW, SDDL_REVISION_1,
+            },
+            SECURITY_ATTRIBUTES,
+        },
+        Storage::FileSystem::{
+            CreateFileW, CREATE_NEW, FILE_ATTRIBUTE_NORMAL, FILE_GENERIC_READ, FILE_GENERIC_WRITE,
+            FILE_SHARE_DELETE,
+        },
+    };
+    // The owner (daemon account), SYSTEM and local administrators can access it.
+    let sddl: Vec<u16> = "D:P(A;;GA;;;OW)(A;;GA;;;SY)(A;;GA;;;BA)\0"
+        .encode_utf16()
+        .collect();
+    let mut descriptor = std::ptr::null_mut();
+    // SAFETY: The input string is terminated, and Windows allocates the descriptor.
+    if unsafe {
+        ConvertStringSecurityDescriptorToSecurityDescriptorW(
+            sddl.as_ptr(),
+            SDDL_REVISION_1,
+            &mut descriptor,
+            std::ptr::null_mut(),
+        )
+    } == 0
+    {
+        return Err(std::io::Error::last_os_error());
+    }
+    let attributes = SECURITY_ATTRIBUTES {
+        nLength: std::mem::size_of::<SECURITY_ATTRIBUTES>() as u32,
+        lpSecurityDescriptor: descriptor,
+        bInheritHandle: 0,
+    };
+    let path: Vec<u16> = path.as_os_str().encode_wide().chain(Some(0)).collect();
+    // SAFETY: The terminated path and security attributes remain valid for the call.
+    let handle = unsafe {
+        CreateFileW(
+            path.as_ptr(),
+            FILE_GENERIC_READ | FILE_GENERIC_WRITE,
+            FILE_SHARE_DELETE,
+            &attributes,
+            CREATE_NEW,
+            FILE_ATTRIBUTE_NORMAL,
+            std::ptr::null_mut(),
+        )
+    };
+    let error = (handle == INVALID_HANDLE_VALUE).then(std::io::Error::last_os_error);
+    // SAFETY: Windows transferred ownership of the descriptor to the caller.
+    unsafe { LocalFree(descriptor) };
+    if let Some(error) = error {
+        return Err(error);
+    }
+    // SAFETY: The successful call returned a file handle owned by the caller.
+    Ok(unsafe { fs::File::from_raw_handle(handle) })
+}
+
+fn persist_atomic(
+    mut temporary: tempfile::NamedTempFile,
+    destination: &Path,
+    bytes: &[u8],
+    replace: bool,
+) -> Result<()> {
     temporary.write_all(bytes)?;
     temporary.as_file().sync_all()?;
     if replace {
@@ -448,8 +607,6 @@ fn write_atomic(destination: &Path, bytes: &[u8], replace: bool) -> Result<()> {
             vault_error("vault_exists", "The destination already exists. Choose a new path or confirm replacement during restore.")
         } else { store_error() }
     })?;
-    #[cfg(unix)]
-    fs::File::open(parent)?.sync_all()?;
     Ok(())
 }
 

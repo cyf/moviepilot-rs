@@ -21,11 +21,11 @@ pnpm install --frozen-lockfile
 pnpm desktop
 ```
 
-首次打开本地配置时创建超级管理员。配置元数据服务、下载器和媒体库目录后，即可开始自动下载和整理。保存集成凭据前请初始化凭据库。[凭据库设置](DEPLOYMENT.zh-Hans.md#凭据库)
+首次打开本地配置时创建超级管理员。配置元数据服务、下载器和媒体库目录后，即可开始自动下载和整理。独立运行的部署需要初始化凭据库。[凭据库设置](DEPLOYMENT.zh-Hans.md#凭据库)
 
 ### Docker
 
-启动后台服务并创建超级管理员。
+启动后台服务并创建超级管理员。后台服务会自动初始化凭据库。
 
 ```sh
 docker run -d --name moviepilot -v moviepilot:/data ghcr.io/cyf/moviepilot-rs:nightly

@@ -590,6 +590,45 @@ impl Drop for DaemonFixture {
     }
 }
 
+#[cfg(target_os = "linux")]
+#[test]
+fn docker_daemon_provisions_the_vault_and_requires_the_original_key_on_restart() {
+    let fixture = DaemonFixture {
+        root: tempfile::tempdir().unwrap(),
+    };
+    let command = |args: &[&str]| {
+        envelope(
+            cli()
+                .env("DOCKER_CONTAINER", "true")
+                .env_remove("MOVIEPILOT_VAULT_KEY")
+                .arg("--profile")
+                .arg(fixture.root.path())
+                .args(args)
+                .captured_output(),
+        )
+    };
+    let key = fixture.root.path().join("vault-key");
+    let vault = fixture.root.path().join("vault/secrets.json");
+    assert_eq!(
+        command(&["daemon", "start"])["data"]["state"],
+        "setup_required"
+    );
+    let original_key = std::fs::read(&key).unwrap();
+    let original_vault = std::fs::read(&vault).unwrap();
+    assert_eq!(original_key.len(), 32);
+    fixture.initialize_running();
+    assert_eq!(command(&["call", "get_settings"])["ok"], true);
+    assert_eq!(command(&["daemon", "stop"])["data"]["state"], "stopped");
+    assert_eq!(command(&["daemon", "start"])["data"]["state"], "running");
+    assert!(std::fs::read(&key).unwrap() == original_key);
+    assert!(std::fs::read(&vault).unwrap() == original_vault);
+    assert_eq!(command(&["daemon", "stop"])["data"]["state"], "stopped");
+    std::fs::remove_file(&key).unwrap();
+    assert_eq!(command(&["daemon", "start"])["error"]["code"], "vault_key");
+    assert!(!key.exists());
+    assert!(std::fs::read(&vault).unwrap() == original_vault);
+}
+
 #[test]
 fn on_demand_daemon_survives_cli_and_mcp_exit_and_only_explicit_stop_ends_it() {
     let fixture = DaemonFixture::awaiting_setup();

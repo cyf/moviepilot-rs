@@ -39,6 +39,6 @@ USER moviepilot
 RUN /sbin/tini --version && mpc --version && mpd --version \
  && "$MOVIEPILOT_PYTHON_PATH" -I -B -c 'import runpy; runpy.run_path("/usr/local/bin/compat/bridge/host.py")'
 HEALTHCHECK --interval=30s --timeout=10s --start-period=60s --retries=3 \
-  CMD mpc daemon status | grep -q '"state":"running"'
+  CMD mpc daemon status | grep -Eq '"state":"(running|setup_required)"'
 ENTRYPOINT ["/sbin/tini", "-g", "--", "/usr/local/bin/docker-entrypoint.sh"]
 CMD ["mpd"]

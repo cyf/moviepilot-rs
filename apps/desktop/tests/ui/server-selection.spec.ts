@@ -34,10 +34,12 @@ function install({
   language,
   theme,
   endpoint,
+  rememberedEndpoint = true,
 }: {
   language: 'en' | 'zh-Hans'
   theme: 'light' | 'dark'
   endpoint: string
+  rememberedEndpoint?: boolean
 }) {
   localStorage.setItem('moviepilot.appearance.v1', JSON.stringify({ language, theme, hue: 185 }))
   Object.defineProperty(window, 'isTauri', { value: true })
@@ -87,7 +89,7 @@ function install({
       invoke: async (name: string, payload: Call & { username?: string } = {}) => {
         switch (name) {
           case 'server_selection':
-            return { target: session?.target ?? 'remote', endpoint, session }
+            return { target: session?.target ?? 'remote', endpoint: rememberedEndpoint ? endpoint : null, session }
           case 'initialize_local':
             window.serverFixture.initializedUsername = payload.username ?? null
             window.serverFixture.setupRequired = false
@@ -181,6 +183,61 @@ for (const [language, theme] of [
   ['en', 'light'],
   ['zh-Hans', 'dark'],
 ] as const) {
+  test(`remote login supports keyboard entry and password visibility in ${language}`, async ({ page }) => {
+    const t = language === 'en' ? en : zhHans
+    await page.addInitScript(install, { language, theme, endpoint, rememberedEndpoint: false })
+    await page.goto('/')
+    const card = page.locator('.startup-card')
+    const remote = card.getByRole('radio', { name: t.serverRemote, exact: true })
+    const local = card.getByRole('radio', { name: t.serverLocal, exact: true })
+    await expect(remote).toBeChecked()
+    await remote.focus()
+    await page.keyboard.press('ArrowUp')
+    await expect(local).toBeChecked()
+    await expect(card.getByRole('heading', { name: t.startupLocalConnect })).toBeVisible()
+    await page.keyboard.press('ArrowDown')
+    await expect(remote).toBeChecked()
+    const address = card.getByLabel(t.remoteConnectionEndpoint)
+    const username = card.getByLabel(t.remoteAccountUsername)
+    const password = card.getByLabel(new RegExp(`^${t.initialAdminPassword}`))
+    for (const input of [address, username, password]) {
+      await expect(input).toHaveAttribute('required', '')
+    }
+    await page.screenshot({ path: `test-results/ui/remote-login-${language}-${theme}.png`, animations: 'disabled' })
+    await page.setViewportSize({ width: 360, height: 780 })
+    await address.fill(endpoint)
+    await username.fill('owner')
+    await password.fill('remote fixture passphrase')
+    await card.getByRole('button', { name: t.startupShowPassword }).click()
+    await expect(password).toHaveAttribute('type', 'text')
+    await expect(password).toHaveValue('remote fixture passphrase')
+    await card.getByRole('button', { name: t.startupHidePassword }).click()
+    await expect(password).toHaveAttribute('type', 'password')
+    await expect
+      .poll(() =>
+        card.evaluate((element) => {
+          const bounds = element.getBoundingClientRect()
+          return (
+            document.documentElement.scrollWidth <= window.innerWidth &&
+            [...element.querySelectorAll('.fui-Input, .startup-actions button')].every((control) => {
+              const rect = control.getBoundingClientRect()
+              return rect.left >= bounds.left && rect.right <= bounds.right
+            })
+          )
+        }),
+      )
+      .toBe(true)
+    await page.screenshot({
+      path: `test-results/ui/remote-login-narrow-${language}-${theme}.png`,
+      animations: 'disabled',
+    })
+    await page.evaluate(() => {
+      window.serverFixture.rejectRemote = false
+    })
+    await password.press('Enter')
+    await expect(page.locator('.app-shell')).toBeVisible()
+  })
+
   test(`local owner manages accounts and revokes a scoped token in ${language}`, async ({ page }) => {
     const t = language === 'en' ? en : zhHans
     await page.addInitScript(install, { language, theme, endpoint })

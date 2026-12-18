@@ -2,27 +2,295 @@
 
 .startup {
   display: grid;
-  min-height: 100vh;
+  min-height: 100dvh;
+  max-width: none;
   place-items: center;
-  padding: 24px;
+  padding: clamp(12px, 3vw, 40px);
   background: var(--colorNeutralBackground2);
 }
 
 .startup-card {
-  width: min(100%, 460px);
-  padding: 32px;
+  width: min(100%, 864px);
+  min-width: 0;
   background: var(--colorNeutralBackground1);
   border: 1px solid var(--colorNeutralStroke2);
-  border-radius: var(--borderRadiusXLarge);
+  border-radius: 16px;
+  overflow: hidden;
+  box-shadow: var(--shadow16);
 }
 
-.startup-card h1 { margin: 0 0 4px; font-size: 23px; }
-.startup-card h2 { margin-bottom: 14px; color: var(--colorNeutralForeground2); }
-.server-dialog { max-width: min(460px, calc(100% - 32px)); }
-.server-selection { display: grid; grid-column: 1 / -1; gap: 16px; }
-.server-selection .startup-actions { justify-content: flex-end; margin-top: 4px; }
-.server-selection .fui-MessageBarBody { white-space: normal; overflow-wrap: anywhere; }
-.startup-card .fui-Spinner { justify-content: flex-start; }
-.startup-card .fui-MessageBarBody { overflow-wrap: anywhere; }
-.startup-card .fui-MessageBarTitle { display: block; }
-.startup-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 20px; }
+.startup-brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.startup-brand img {
+  flex: 0 0 auto;
+}
+
+.startup-brand h1 {
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.25;
+  text-wrap: balance;
+}
+
+.startup-status {
+  display: grid;
+  width: min(100%, 460px);
+  gap: 24px;
+  padding: 32px;
+}
+
+.startup-status > .fui-Spinner {
+  justify-content: flex-start;
+  min-height: 44px;
+}
+
+.server-selection {
+  display: grid;
+  grid-column: 1 / -1;
+  min-width: 0;
+  gap: 20px;
+}
+
+.startup-card .server-selection {
+  grid-template-columns: minmax(264px, 34%) minmax(0, 1fr);
+  min-height: 460px;
+  gap: 0;
+}
+
+.server-options {
+  min-width: 0;
+}
+
+.startup-card .server-options {
+  padding: 28px 24px;
+  background: var(--hero-background);
+  border-inline-end: 1px solid var(--colorNeutralStroke2);
+}
+
+.server-options-title {
+  margin: 36px 0 12px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--colorNeutralForeground2);
+  text-wrap: balance;
+}
+
+.server-options .server-options-list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+}
+
+.server-options .server-option {
+  align-items: stretch;
+  min-height: 76px;
+  min-width: 0;
+  border: 1px solid var(--colorNeutralStroke1);
+  border-radius: var(--borderRadiusLarge);
+  background: var(--colorNeutralBackground1);
+}
+
+.server-option:has(.fui-Radio__input:checked) {
+  border-color: var(--colorCompoundBrandStroke);
+  box-shadow: inset 0 0 0 1px var(--colorCompoundBrandStroke);
+}
+
+.server-option:has(.fui-Radio__input:enabled):hover {
+  background: var(--colorNeutralBackground1Hover);
+}
+
+.server-option .fui-Radio__input {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 1;
+}
+
+.server-option .fui-Radio__indicator {
+  position: absolute;
+  inset-inline-end: 12px;
+  top: 18px;
+  margin: 0;
+}
+
+.server-option .fui-Radio__label {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr);
+  align-items: center;
+  align-self: stretch;
+  flex: 1;
+  gap: 10px;
+  min-width: 0;
+  margin: 0;
+  padding: 14px 36px 14px 12px;
+}
+
+.server-option-icon {
+  font-size: 24px;
+  color: var(--colorBrandForeground1);
+}
+
+.server-option-copy {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.server-option-copy strong {
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.35;
+  color: var(--colorNeutralForeground1);
+}
+
+.server-option-copy > span {
+  color: var(--colorNeutralForeground2);
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.4;
+  text-wrap: pretty;
+}
+
+.server-details {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-width: 0;
+  gap: 20px;
+}
+
+.startup-card .server-details {
+  padding: 36px clamp(24px, 4vw, 44px);
+}
+
+.server-details-heading h2,
+.server-details-heading h3 {
+  font-size: 26px;
+  font-weight: 700;
+  line-height: 1.25;
+  text-wrap: balance;
+}
+
+.server-details-heading p {
+  max-width: 48ch;
+  margin-top: 8px;
+  color: var(--colorNeutralForeground2);
+  font-size: 14px;
+  line-height: 1.55;
+  text-wrap: pretty;
+}
+
+.server-fields {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+
+.server-fields .fui-Input,
+.server-fields .fui-Field {
+  min-width: 0;
+  width: 100%;
+}
+
+.server-fields .fui-Input__input {
+  min-width: 0;
+}
+
+.server-selection .fui-MessageBarBody,
+.startup-status .fui-MessageBarBody {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.startup-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: stretch;
+  margin-top: 4px;
+}
+
+.startup-actions .fui-Button {
+  max-width: 100%;
+  white-space: normal;
+}
+
+.startup-actions .fui-Button:last-child {
+  flex: 1 1 auto;
+}
+
+.server-dialog {
+  max-width: min(560px, calc(100% - 32px));
+}
+
+.server-dialog .server-options-list {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.server-dialog .server-details-heading h3 {
+  font-size: 20px;
+}
+
+@media (max-width: 720px) {
+  .startup-card .server-selection {
+    grid-template-columns: minmax(0, 1fr);
+    min-height: 0;
+  }
+
+  .startup-card .server-options {
+    padding: 20px;
+    border-inline-end: 0;
+    border-bottom: 1px solid var(--colorNeutralStroke2);
+  }
+
+  .server-options-title {
+    margin-top: 20px;
+  }
+
+  .startup-card .server-options-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .startup-card .server-details {
+    padding: 24px 20px;
+  }
+}
+
+@media (max-width: 440px) {
+  .startup-card .server-options,
+  .startup-card .server-details,
+  .startup-status {
+    padding: 16px;
+  }
+
+  .startup-brand img {
+    width: 40px;
+    height: 40px;
+  }
+
+  .server-option .fui-Radio__label {
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+    gap: 6px;
+    padding: 12px;
+  }
+
+  .server-option .fui-Radio__indicator {
+    top: 14px;
+  }
+
+  .server-details-heading h2 {
+    font-size: 23px;
+  }
+
+  .server-details,
+  .server-fields {
+    gap: 14px;
+  }
+}
