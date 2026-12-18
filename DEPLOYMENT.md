@@ -16,7 +16,7 @@ For a standalone ZIP deployment, start `mpd --profile /path/to/profile` and pass
 
 ## Docker
 
-Images are built and uploaded after the same commit passes Checks and CodeQL on `main`.
+Images support Linux AMD64 and ARM64. Both architectures are built after the same commit passes Checks and CodeQL on `main` and published together under each tag.
 
 | Tag on `ghcr.io/cyf/moviepilot-rs` | Image                                                             |
 | ---------------------------------- | ----------------------------------------------------------------- |

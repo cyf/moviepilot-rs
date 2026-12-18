@@ -16,7 +16,7 @@ Linux glibc 版提供 DEB 和 RPM。Musl `headless` 版提供 Alpine 的 APK，�
 
 ## Docker
 
-同一提交在 `main` 上通过 Checks 和 CodeQL 后，才会构建并上传镜像。
+容器镜像支持 Linux AMD64 和 ARM64。同一提交在 `main` 上通过 Checks 和 CodeQL 后，构建两个架构并统一发布到对应标签。
 
 | `ghcr.io/cyf/moviepilot-rs` 标签 | 镜像                                      |
 | -------------------------------- | ----------------------------------------- |
