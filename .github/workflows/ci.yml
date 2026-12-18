@@ -207,12 +207,6 @@ jobs:
       - name: CEF Windows memory cache smoke test
         if: runner.os == 'Windows'
         run: pnpm --filter @moviepilot/desktop exec node tests/native/memory-cache.mjs
-      - uses: actions/upload-artifact@v7
-        if: failure()
-        with:
-          name: native-test-results-${{ matrix.os }}
-          path: apps/desktop/test-results/
-
   ui:
     strategy:
       fail-fast: false
@@ -232,12 +226,6 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @moviepilot/desktop exec playwright install --with-deps chromium
       - run: pnpm --filter @moviepilot/desktop exec playwright test --shard=${{ matrix.shard }} --grep-invert "Fluent preview|cached appearance applies|window listeners unregister"
-      - uses: actions/upload-artifact@v7
-        if: failure()
-        with:
-          name: ui-test-results-${{ strategy.job-index }}
-          path: apps/desktop/test-results/
-
   # These tests inspect dev-server module URLs, so they use the Vite dev server.
   ui-dev:
     runs-on: ubuntu-26.04
@@ -256,8 +244,3 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @moviepilot/desktop exec playwright install --with-deps chromium
       - run: pnpm --filter @moviepilot/desktop exec playwright test tests/ui/appearance.spec.ts tests/ui/fluent-preview.spec.ts tests/ui/window-chrome.spec.ts --grep "Fluent preview|cached appearance applies|window listeners unregister"
-      - uses: actions/upload-artifact@v7
-        if: failure()
-        with:
-          name: ui-dev-test-results
-          path: apps/desktop/test-results/
