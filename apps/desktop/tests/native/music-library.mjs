@@ -48,10 +48,17 @@ export async function smokeMusicLibrary(page, waitForNative) {
       // Local evidence must work without a configured online metadata source.
       await execute({
         type: 'save_settings',
-        args: { settings: { ...settings, musicbrainz_url: '', language, theme: en ? 'light' : 'dark' } },
-        lrclib_url: '',
-        amll_url: '',
-        theaudiodb_url: '',
+        args: {
+          settings: {
+            ...settings,
+            musicbrainz_url: '',
+            lrclib_url: '',
+            amll_url: '',
+            theaudiodb_url: '',
+            language,
+            theme: en ? 'light' : 'dark',
+          },
+        },
       })
       await page.reload()
       await navigate(page, en ? 'Music' : '音乐')

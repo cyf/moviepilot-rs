@@ -23,9 +23,15 @@ export async function smokeMemoryCache(page, waitForNative, profile) {
   assert.equal(original.state, 'running')
   const query = 'Native memory cache fixture'
   let requests = 0
+  let probes = 0
   const unexpected = []
   const server = createServer((request, response) => {
     const url = new URL(request.url, 'http://127.0.0.1')
+    if (request.method === 'GET' && url.pathname === '/search/subject/test') {
+      probes++
+      setTimeout(() => response.writeHead(200, { 'Content-Type': 'application/json' }).end('{"list":[]}'), 250)
+      return
+    }
     if (
       request.method !== 'GET' ||
       decodeURIComponent(url.pathname) !== `/search/subject/${query}` ||
@@ -111,6 +117,22 @@ export async function smokeMemoryCache(page, waitForNative, profile) {
 
     const current = await callMpc(profile, 'get_settings')
     await save({ ...current, memory_cache: true })
+    // Keep uncached requests in flight long enough to exceed the daemon's command limit.
+    const errors = await page.evaluate(async () => {
+      const { invoke } = window.__TAURI_INTERNALS__
+      const { session } = await invoke('server_selection')
+      const results = await Promise.allSettled(
+        Array.from({ length: 32 }, () =>
+          invoke('execute', {
+            generation: session.generation,
+            command: { type: 'test_connection', args: { provider: 'bangumi' } },
+          }),
+        ),
+      )
+      return results.filter((result) => result.status === 'rejected').map((result) => result.reason)
+    })
+    assert.deepEqual(errors, [])
+    assert.equal(probes, 32, 'Each command must reach the provider exactly once')
     const media = await discover()
     assert.equal(media.length, 1)
     assert.equal(media[0].id, 42)

@@ -2763,7 +2763,7 @@ try {
   await smokeRtorrentSettings(page, waitForNative)
   await smokeRtorrentDirectory(page, root, waitForNative)
   await smokeDownloadRemoval(page, root)
-  await smokeDownloaderConnections(page, root)
+  await smokeDownloaderConnections(page, root, waitForNative)
   await smokeMediaServerConnections(page, waitForNative)
   await smokeDatabaseBackups(page, root, waitForNative)
   daemon = await daemonStatus(root)

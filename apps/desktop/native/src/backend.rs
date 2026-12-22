@@ -9,7 +9,7 @@ use moviepilot_core::{
 use moviepilot_runtime::{self as runtime, LaunchSpec};
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
-use tokio::sync::{watch, Mutex};
+use tokio::sync::{watch, Mutex, Semaphore};
 
 const REMOTE_FILE: &str = "remote-client.json";
 const REMOTE_TOKEN: &str = "remote_client_token";
@@ -83,6 +83,7 @@ pub struct Active {
 pub struct Backend {
     root: PathBuf,
     pub gate: Mutex<()>,
+    pub commands: Semaphore,
     active: watch::Sender<Option<Active>>,
 }
 
@@ -91,6 +92,8 @@ impl Backend {
         Self {
             root,
             gate: Mutex::new(()),
+            // Leave four of the daemon's 16 command slots for settings, accounts and other clients.
+            commands: Semaphore::new(12),
             active: watch::channel(None).0,
         }
     }

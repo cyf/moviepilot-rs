@@ -35,6 +35,14 @@ async fn execute(
     command: CommandRequest,
 ) -> Result<serde_json::Value, AppError> {
     main_window(&window)?;
+    // Check the session after queueing so a server switch invalidates pending commands.
+    let _permit = tokio::time::timeout(
+        std::time::Duration::from_secs(5),
+        backend.commands.acquire(),
+    )
+    .await
+    .map_err(|_| AppError::retryable("control_busy", "The desktop is busy. Please try again."))?
+    .map_err(|_| AppError::new("desktop_closed", "The desktop is shutting down."))?;
     let result = backend
         .current(generation)?
         .connection

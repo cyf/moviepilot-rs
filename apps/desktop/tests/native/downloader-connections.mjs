@@ -20,7 +20,7 @@ const realPathKey = (value) => {
     .toLowerCase()
 }
 
-export async function smokeDownloaderConnections(page, root) {
+export async function smokeDownloaderConnections(page, root, waitForNative) {
   const execute = (command) =>
     page.evaluate(async (command) => {
       try {
@@ -157,7 +157,10 @@ export async function smokeDownloaderConnections(page, root) {
       await navigate(page, english ? 'Downloads' : '下载')
       await page.getByText(fixture.name, { exact: true }).waitFor()
       await page.getByRole('button', { name: english ? 'Pause' : '暂停', exact: true }).click()
-      assert(fixture.calls.some((call) => call.method === 'torrent-stop'))
+      await waitForNative(
+        () => fixture.calls.some((call) => call.method === 'torrent-stop'),
+        `Pause did not reach ${fixture.label}`,
+      )
       await execute({ type: 'set_default_downloader', args: { id: null } })
       const download = (await execute({ type: 'downloads_on', args: { downloader_id: config.id } }))[0]
       assert.equal(download.hash, fixture.hash)
