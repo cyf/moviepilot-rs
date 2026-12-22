@@ -205,6 +205,7 @@ async fn daemon_stop(profile: &Path, service_aware: bool) -> Result<Value> {
         Err(error) => return Err(error),
     };
     let status = client.stop(true).await?;
+    drop(client);
     let deadline = tokio::time::Instant::now() + std::time::Duration::from_secs(20);
     while control::is_running(profile)? {
         if tokio::time::Instant::now() >= deadline {

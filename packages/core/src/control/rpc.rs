@@ -263,6 +263,14 @@ pub(super) fn serve(
                 }
             }
         }
+        drop(listener);
+        // A stop request wakes the host before tarpc writes its reply. Give open
+        // connections time to finish, without letting an idle peer hold up exit.
+        let _ = tokio::time::timeout(
+            Duration::from_secs(1),
+            connections.acquire_many(MAX_CONNECTIONS as u32),
+        )
+        .await;
     })
 }
 

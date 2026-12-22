@@ -596,6 +596,32 @@ async fn daemon_events_long_poll_exact_engine_messages_and_reset_after_loss_or_r
 }
 
 #[tokio::test]
+async fn shutdown_drains_the_stop_reply_before_exiting() {
+    let mut fixture = Fixture::new().await;
+    let client = Client::connect(fixture.root.path()).unwrap();
+    let server = fixture.server.take().unwrap();
+    let shutdown = async {
+        server.stop_requested().await;
+        server.shutdown().await;
+    };
+    tokio::pin!(shutdown);
+    let reply = tokio::select! {
+        result = client.stop(true) => result.unwrap(),
+        () = &mut shutdown => panic!("Daemon exited before the stop reply"),
+    };
+    assert_eq!(reply.state, "stopping");
+    assert!(
+        tokio::time::timeout(Duration::from_millis(50), &mut shutdown)
+            .await
+            .is_err()
+    );
+    drop(client);
+    tokio::time::timeout(Duration::from_millis(750), shutdown)
+        .await
+        .unwrap();
+}
+
+#[tokio::test]
 async fn daemon_stop_wakes_waiting_event_clients_without_taking_command_slots() {
     let fixture = Fixture::new().await;
     let client = Client::connect(fixture.root.path()).unwrap();
