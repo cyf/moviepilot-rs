@@ -1505,12 +1505,7 @@ export type Workflow = { id: string, name: string, steps: Array<string>, enabled
 
 export type WebhookConfig = { id: string, name: string, workflow_id: string, enabled: boolean, revision: string, };
 
-export type CallbackConfig = { revision: string, enabled: boolean, bind_address: string, port: number, 
-/**
- * When enabled, identical authenticated payloads reuse the prior receipt
- * instead of admitting a duplicate delivery. Off by default.
- */
-body_dedup: boolean, };
+export type CallbackConfig = { revision: string, enabled: boolean, body_dedup: boolean, };
 
 export type CallbackStatus = { config: CallbackConfig, token_saved: boolean, running: boolean, endpoint: string | null, error_code: string | null, };
 

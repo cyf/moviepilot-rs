@@ -618,8 +618,24 @@ fn docker_daemon_provisions_the_vault_and_requires_the_original_key_on_restart()
     assert_eq!(original_key.len(), 32);
     fixture.initialize_running();
     assert_eq!(command(&["call", "get_settings"])["ok"], true);
+    let state = command(&["call", "mcp_state"]);
+    let mut config = state["data"]["config"].clone();
+    assert_eq!(config["bind_address"], "0.0.0.0");
+    assert_eq!(config["port"], 3032);
+    assert_eq!(config["enabled"], true);
+    assert_eq!(state["data"]["running"], true);
+    assert_eq!(command(&["call", "test_mcp_server"])["ok"], true);
+    config["enabled"] = json!(false);
+    let args = json!({"config":config}).to_string();
+    assert_eq!(
+        command(&["call", "save_mcp_config", "--args", &args])["ok"],
+        true
+    );
     assert_eq!(command(&["daemon", "stop"])["data"]["state"], "stopped");
     assert_eq!(command(&["daemon", "start"])["data"]["state"], "running");
+    let state = command(&["call", "mcp_state"]);
+    assert_eq!(state["data"]["config"]["enabled"], false);
+    assert_eq!(state["data"]["running"], false);
     assert!(std::fs::read(&key).unwrap() == original_key);
     assert!(std::fs::read(&vault).unwrap() == original_vault);
     assert_eq!(command(&["daemon", "stop"])["data"]["state"], "stopped");

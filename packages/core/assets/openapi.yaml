@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MoviePilot Server API
-  version: 0.0.1-beta.1
+  version: 0.0.1-beta.2
   description: >-
     Authenticated interface for the MoviePilot Rust server over HTTP/1.1 and
     multiplexed HTTP/2. The server accepts cleartext HTTP/2 with prior knowledge.
@@ -13,6 +13,35 @@ servers:
 security:
   - bearerAuth: []
 paths:
+  /callback/:
+    parameters:
+      - name: source
+        in: query
+        description: Saved media server name.
+        schema: { type: string }
+    get:
+      operationId: receiveMediaServerQuery
+      description: Receive a media server event in the query string.
+      security:
+        - callbackKey: []
+        - callbackToken: []
+      responses:
+        "200": { description: Delivery received. Check callback receipts for the processing outcome. }
+        "401": { description: Invalid callback token or callbacks disabled. }
+    post:
+      operationId: receiveMediaServerCallback
+      description: Receive a media server event. Prefer the X-API-Key header to keep tokens out of URL logs.
+      security:
+        - callbackKey: []
+        - callbackToken: []
+      requestBody:
+        content:
+          application/json: { schema: { type: object } }
+          application/x-www-form-urlencoded: { schema: { type: object } }
+          multipart/form-data: { schema: { type: object } }
+      responses:
+        "200": { description: Delivery received. Check callback receipts for the processing outcome. }
+        "401": { description: Invalid callback token or callbacks disabled. }
   /api/v1/auth/login:
     post:
       operationId: signIn
@@ -324,6 +353,8 @@ components:
               ok: { const: true }
               data: { $ref: "#/components/schemas/TorrentFiles" }
   securitySchemes:
+    callbackKey: { type: apiKey, in: header, name: X-API-Key }
+    callbackToken: { type: apiKey, in: query, name: token }
     bearerAuth: { type: http, scheme: bearer, bearerFormat: MoviePilotToken }
   requestBodies:
     MediaCoverage:

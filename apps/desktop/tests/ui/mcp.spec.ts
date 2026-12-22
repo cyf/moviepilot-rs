@@ -20,20 +20,20 @@ for (const language of ['en', 'zh-Hans'] as const) {
     await expect(panel.getByText(c.mcpStopped, { exact: true })).toBeVisible()
     const enabled = panel.getByRole('checkbox', { name: c.mcpEnable, exact: true })
     await enabled.check()
-    await panel.getByRole('spinbutton', { name: c.mcpPort, exact: true }).fill('33262')
+    await panel.getByRole('spinbutton', { name: c.mcpPort, exact: true }).fill('43032')
     await panel.getByRole('textbox', { name: c.mcpBindAddress, exact: true }).fill('127.0.0.1')
     const action = panel.getByRole('checkbox', { name: new RegExp(c.serviceTool_moviepilot_start_workflow) })
     await action.check()
     await panel.getByRole('button', { name: c.mcpSave, exact: true }).click()
-    await expect(panel.getByText('http://127.0.0.1:33262/mcp', { exact: true })).toBeVisible()
-    await expect(panel.getByText('http://127.0.0.1:33262/api', { exact: true })).toBeVisible()
+    await expect(panel.getByText('http://127.0.0.1:43032/mcp', { exact: true })).toBeVisible()
+    await expect(panel.getByText('http://127.0.0.1:43032/api', { exact: true })).toBeVisible()
     await panel.getByRole('button', { name: c.test, exact: true }).click()
     await expect(panel.getByRole('status').filter({ hasText: c.mcpTestSuccess.replace('{count}', '2') })).toBeVisible()
     const saved = await page.evaluate(() => window.mcpFixture.config)
     expect(saved).toMatchObject({
       enabled: true,
       bind_address: '127.0.0.1',
-      port: 33262,
+      port: 43032,
       tools: ['moviepilot_dashboard', 'moviepilot_start_workflow'],
     })
     const search = panel.getByRole('searchbox', { name: c.mcpFindTools, exact: true })

@@ -62,6 +62,15 @@
   gap: 0;
 }
 
+.startup-card:has(.server-details:only-child) {
+  width: min(100%, 480px);
+}
+
+.startup-card .server-selection:has(.server-details:only-child) {
+  grid-template-columns: minmax(0, 1fr);
+  min-height: 0;
+}
+
 .server-options {
   min-width: 0;
 }

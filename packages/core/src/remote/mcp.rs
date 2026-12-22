@@ -88,7 +88,7 @@ pub(super) async fn handle_mcp(State(state): State<Transport>, request: Request<
         return forbidden();
     }
     if !crate::service::lock(&engine.mcp_runtime)
-        .is_ok_and(|runtime| !runtime.stopped && runtime.port == Some(state.port))
+        .is_ok_and(|runtime| !runtime.stopped && runtime.address == Some(state.address))
     {
         return StatusCode::SERVICE_UNAVAILABLE.into_response();
     }
@@ -101,7 +101,7 @@ pub(super) async fn handle_mcp(State(state): State<Transport>, request: Request<
     let Ok(stored) = engine.stored_mcp() else {
         return StatusCode::SERVICE_UNAVAILABLE.into_response();
     };
-    if !stored.config.enabled || stored.config.port != state.port {
+    if !stored.config.enabled || stored.config.socket_address().ok() != Some(state.address) {
         return StatusCode::SERVICE_UNAVAILABLE.into_response();
     }
     let (parts, body) = request.into_parts();

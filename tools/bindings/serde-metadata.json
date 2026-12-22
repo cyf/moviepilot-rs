@@ -45,7 +45,7 @@
     ]
   },
   "CallbackConfig": {
-    "optional": ["bind_address", "body_dedup", "enabled", "port", "revision"]
+    "optional": ["body_dedup", "enabled", "revision"]
   },
   "CastMember": {
     "optional": ["id"]

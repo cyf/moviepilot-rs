@@ -142,7 +142,7 @@ pub(super) fn server_context(
         ))
     })?;
     if !crate::service::lock(&engine.mcp_runtime)
-        .is_ok_and(|runtime| !runtime.stopped && runtime.port == Some(state.port))
+        .is_ok_and(|runtime| !runtime.stopped && runtime.address == Some(state.address))
     {
         return Err(Box::new(api_error(
             StatusCode::SERVICE_UNAVAILABLE,
@@ -157,7 +157,7 @@ pub(super) fn server_context(
             "The remote server configuration is unavailable.",
         ))
     })?;
-    if !stored.config.enabled || stored.config.port != state.port {
+    if !stored.config.enabled || stored.config.socket_address().ok() != Some(state.address) {
         return Err(Box::new(api_error(
             StatusCode::SERVICE_UNAVAILABLE,
             "remote_stopped",
@@ -167,7 +167,7 @@ pub(super) fn server_context(
     if !allowed_host(
         headers,
         &stored.config.bind_address,
-        state.port,
+        state.address.port(),
         state.published_port,
     ) {
         return Err(Box::new(api_error(

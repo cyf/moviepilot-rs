@@ -28,7 +28,7 @@ pnpm desktop
 启动后台服务并创建超级管理员。后台服务会自动初始化凭据库。
 
 ```sh
-docker run -d --name moviepilot -v moviepilot:/data ghcr.io/cyf/moviepilot-rs:nightly
+docker run -d --name moviepilot -p 127.0.0.1:3032:3032 -v moviepilot:/data ghcr.io/cyf/moviepilot-rs:nightly
 docker exec -it moviepilot mpc init
 ```
 

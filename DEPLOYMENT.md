@@ -31,7 +31,9 @@ For a release, apply a Git tag to a checked commit on `main`. Use `vX.Y.Z` for s
 
 Mount persistent storage at `/data`, the default profile directory. A bind mount must be writable by UID 1000. Mount the downloader and library directories inside the container, then configure the paths MoviePilot can see. For a remote downloader, map each remote download path to its mounted path.
 
-Run `docker compose up -d` to start MoviePilot. The daemon initializes the Vault and saves its generated master key at `/data/vault-key` on the first start. Create the first administrator with `docker compose exec moviepilot mpc init`. Keep the data volume when upgrading or recreating containers.
+Compose uses `nightly` by default. Copy `.env.example` to `.env` and set `VERSION` to the image tag you want. Each `docker compose up -d` pulls the selected tag before starting MoviePilot.
+
+The daemon initializes the Vault and saves its generated master key at `/data/vault-key` on the first start. Create the first administrator with `docker compose exec moviepilot mpc init`. Keep the data volume when upgrading or recreating containers.
 
 For offline maintenance, stop the container and run the `mpd` maintenance command in a temporary container with the same image and data mount.
 
@@ -39,7 +41,16 @@ The container uses `/usr/bin/python3` for Python plugins. Set the Python interpr
 
 ## Remote access
 
-The HTTP listener is off by default. Enable it in settings or inspect its configuration with `mpc describe save_mcp_config`. For Docker, set the listener to `0.0.0.0:3032`. Compose maps it to `127.0.0.1:3032` on the host. Set `PORT` in `.env` to choose a different host port for your HTTPS reverse proxy.
+In Docker, the daemon listens on `0.0.0.0:3032` after you create the first administrator. Saved settings take precedence. Outside Docker, enable the listener in **Remote API and MCP**. REST, HTTP MCP and media server callbacks share one port. To accept callbacks, enable them separately, set a callback token and use `/callback/` with the `X-API-Key` header.
+
+Compose publishes the port on the Docker host at `127.0.0.1:3032`. Set `PORT` in `.env` to change the host port. For remote desktop sign-in, use an HTTPS reverse proxy on the host. Forward requests to the published HTTP address with the upstream host and port in the `Host` header. Alternatively, use an SSH tunnel and sign in at `http://127.0.0.1:3032`.
+
+Check the listener on the Docker host with the following commands. Replace `3032` in the URL if you changed `PORT`. An unauthenticated request returns HTTP 401 when the server is reachable.
+
+```sh
+docker compose exec moviepilot mpc call mcp_state
+curl -i --max-time 5 http://127.0.0.1:3032/api/v1/status
+```
 
 Remote desktop users sign in with a MoviePilot username and password. REST and HTTP MCP use separate, revocable bearer tokens scoped to the operations or tools allowed by the account role. Manage accounts and tokens in the desktop settings or use `mpc accounts --input -` locally. The operating system authorizes local CLI, desktop, and stdio MCP access. Point a local MCP client at `mpd mcp`. [OpenAPI specification](packages/core/assets/openapi.yaml)
 

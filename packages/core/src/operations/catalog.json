@@ -12472,12 +12472,6 @@
             "enabled": {
               "type": "boolean"
             },
-            "bind_address": {
-              "type": "string"
-            },
-            "port": {
-              "type": "number"
-            },
             "body_dedup": {
               "type": "boolean"
             }

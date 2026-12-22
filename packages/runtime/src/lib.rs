@@ -16,7 +16,7 @@ pub use launch::{
     connect_or_start, connect_or_start_default, connect_service, start_daemon, LaunchSpec,
 };
 
-use moviepilot_core::{AppError, Result};
+use moviepilot_core::{in_docker_container, AppError, Result};
 use std::path::PathBuf;
 
 /// Keep this identifier aligned with the desktop's Tauri application identifier.
@@ -35,11 +35,6 @@ pub fn default_profile() -> Result<PathBuf> {
     data_dir
         .map(|path| path.join(APPLICATION_ID))
         .ok_or_else(|| AppError::new("profile_directory", "The operating system did not provide an application data directory. Choose an explicit --profile path."))
-}
-
-fn in_docker_container() -> bool {
-    cfg!(target_os = "linux")
-        && std::env::var_os("DOCKER_CONTAINER").is_some_and(|value| value == "true")
 }
 
 pub fn docker_profile() -> Option<PathBuf> {

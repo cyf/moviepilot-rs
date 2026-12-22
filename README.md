@@ -28,7 +28,7 @@ Create the first administrator when you open a local profile. Configure your met
 Start the daemon and create the first administrator. The daemon initializes its Vault automatically.
 
 ```sh
-docker run -d --name moviepilot -v moviepilot:/data ghcr.io/cyf/moviepilot-rs:nightly
+docker run -d --name moviepilot -p 127.0.0.1:3032:3032 -v moviepilot:/data ghcr.io/cyf/moviepilot-rs:nightly
 docker exec -it moviepilot mpc init
 ```
 

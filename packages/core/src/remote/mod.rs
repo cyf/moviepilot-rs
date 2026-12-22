@@ -2,6 +2,7 @@ mod accounts;
 pub(crate) mod api;
 pub(crate) mod auth;
 pub mod client;
+mod listener;
 pub(crate) mod mcp;
 pub(crate) mod server;
 pub(crate) mod transport;

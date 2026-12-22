@@ -1,5 +1,5 @@
 name: "@moviepilot/desktop"
-version: 0.0.1-beta.1
+version: 0.0.1-beta.2
 private: true
 type: module
 scripts:

@@ -67,7 +67,7 @@ pub(super) async fn preflight(State(state): State<Transport>, mut headers: Heade
         Err(error) => return *error,
     };
     if !engine
-        .local_cookiecloud_enabled(state.port)
+        .local_cookiecloud_enabled(state.address.port())
         .unwrap_or(false)
     {
         return StatusCode::NOT_FOUND.into_response();
@@ -93,7 +93,7 @@ pub(super) async fn root(State(state): State<Transport>, headers: HeaderMap) -> 
         Ok(value) => value,
         Err(error) => return *error,
     };
-    match engine.local_cookiecloud_enabled(state.port) {
+    match engine.local_cookiecloud_enabled(state.address.port()) {
         Ok(true) => "MoviePilot CookieCloud".into_response(),
         Ok(false) => StatusCode::NOT_FOUND.into_response(),
         Err(error) => failure(error),
@@ -132,7 +132,7 @@ pub(super) async fn upload(State(state): State<Transport>, request: Request<Body
         .headers
         .get(header::CONTENT_ENCODING)
         .is_some_and(|value| value.as_bytes().eq_ignore_ascii_case(b"gzip"));
-    let port = state.port;
+    let port = state.address.port();
     let stored = run_blocking(move || {
         let decoded;
         let payload = if gzip {
@@ -193,7 +193,7 @@ pub(super) async fn read(
             Err(_) => return cors(StatusCode::BAD_REQUEST.into_response(), origin),
         }
     };
-    let port = state.port;
+    let port = state.address.port();
     let response =
         match run_blocking(move || engine.read_local_cookiecloud(port, &key, password.as_deref()))
             .await

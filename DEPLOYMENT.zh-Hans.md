@@ -31,7 +31,9 @@ Linux glibc 版提供 DEB 和 RPM。Musl `headless` 版提供 Alpine 的 APK，�
 
 将持久化存储挂载到默认配置目录 `/data`。绑定挂载时请让 UID 1000 可写。将下载目录和媒体库目录挂载到容器中，并在设置里填写容器内的路径。使用远程下载器时，将下载器所见的下载路径映射到挂载后的路径。
 
-执行 `docker compose up -d` 即可启动 MoviePilot。后台服务首次运行时自动初始化 Vault，并将生成的主密钥保存在 `/data/vault-key`。使用 `docker compose exec moviepilot mpc init` 创建首个超级管理员。升级或重建容器时请保留数据卷。
+Compose 默认使用 `nightly`。将 `.env.example` 复制为 `.env`，把 `VERSION` 设为需要的镜像标签。每次执行 `docker compose up -d` 时，Compose 都会先拉取指定标签的镜像，再启动 MoviePilot。
+
+后台服务首次运行时自动初始化 Vault，并将生成的主密钥保存在 `/data/vault-key`。使用 `docker compose exec moviepilot mpc init` 创建首个超级管理员。升级或重建容器时请保留数据卷。
 
 离线维护时先停止容器，再用相同镜像启动一个临时容器，挂载相同的数据卷，并执行 `mpd` 的维护命令。
 
@@ -39,7 +41,16 @@ Linux glibc 版提供 DEB 和 RPM。Musl `headless` 版提供 Alpine 的 APK，�
 
 ## 远程访问
 
-HTTP 监听默认关闭。可在设置中启用，或通过 `mpc describe save_mcp_config` 查看配置字段。在 Docker 中将监听地址设为 `0.0.0.0:3032`。Compose 默认映射到宿主机的 `127.0.0.1:3032`。HTTPS 反向代理需要使用其他宿主机端口时，在 `.env` 中设置 `PORT`。
+Docker 中创建首个超级管理员后，后台服务默认监听 `0.0.0.0:3032`。已保存的设置优先。其他部署方式需在「远程 API 与 MCP」中启用服务。REST、HTTP MCP 和媒体服务器回调共用一个端口。使用回调时，请单独启用回调、设置回调令牌，并在请求 `/callback/` 时通过 `X-API-Key` 请求头发送令牌。
+
+Compose 默认仅映射到宿主机的 `127.0.0.1:3032`。可在 `.env` 中设置 `PORT` 更改宿主机端口。远程桌面登录时，可在宿主机使用 HTTPS 反向代理，将请求转发到映射的 HTTP 地址，并把 `Host` 请求头设为上游地址和端口。也可通过 SSH 隧道访问，在桌面端填写 `http://127.0.0.1:3032`。
+
+在宿主机执行以下命令检查监听状态。若修改过 `PORT`，请替换网址中的 `3032`。未携带令牌时，返回 HTTP 401 表示已连通服务。
+
+```sh
+docker compose exec moviepilot mpc call mcp_state
+curl -i --max-time 5 http://127.0.0.1:3032/api/v1/status
+```
 
 远程桌面使用 MoviePilot 用户名和密码登录。REST 和 HTTP MCP 分别使用可撤销的 Bearer 令牌，令牌的操作或工具范围受账号角色限制。在桌面设置或本机的 `mpc accounts --input -` 管理账号和令牌。将本机 MCP 客户端配置为运行 `mpd mcp`。[OpenAPI 规范](packages/core/assets/openapi.yaml)
 

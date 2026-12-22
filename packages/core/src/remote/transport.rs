@@ -8,6 +8,7 @@ use axum::{
     Router,
 };
 use std::{
+    net::SocketAddr,
     sync::{Arc, Weak},
     time::Duration,
 };
@@ -16,11 +17,12 @@ use tokio::sync::Semaphore;
 #[derive(Clone)]
 pub(crate) struct Transport {
     pub(crate) engine: Weak<Engine>,
-    pub(crate) port: u16,
+    pub(crate) address: SocketAddr,
     pub(crate) published_port: Option<u16>,
     pub(crate) events: Arc<EventHub>,
     pub(crate) api_requests: Arc<Semaphore>,
     pub(crate) event_requests: Arc<Semaphore>,
+    callback_requests: Arc<Semaphore>,
     pub(crate) login_requests: Arc<Semaphore>,
     pub(crate) login_names: moka::sync::Cache<String, Arc<Semaphore>>,
     pub(crate) web_attachments: moka::sync::Cache<String, routes::web_agent::Attachment>,
@@ -28,8 +30,9 @@ pub(crate) struct Transport {
         Arc<tokio::sync::Mutex<Option<routes::search_recommendation::Recommendation>>>,
 }
 
-pub(crate) fn router(engine: Weak<Engine>, port: u16, events: Arc<EventHub>) -> Router {
+pub(crate) fn router(engine: Weak<Engine>, address: SocketAddr, events: Arc<EventHub>) -> Router {
     Router::new()
+        .route("/callback/", any(handle_callback))
         .route("/mcp", any(super::mcp::handle_mcp))
         .route("/api/v1/mcp", any(super::mcp::handle_mcp))
         .route("/api", any(super::api::handle_api))
@@ -72,7 +75,7 @@ pub(crate) fn router(engine: Weak<Engine>, port: u16, events: Arc<EventHub>) -> 
         .layer(from_fn(super::auth::http_authority))
         .with_state(Transport {
             engine,
-            port,
+            address,
             published_port: std::env::var("MOVIEPILOT_HTTP_PUBLISHED_PORT")
                 .ok()
                 .and_then(|value| value.parse().ok())
@@ -80,6 +83,7 @@ pub(crate) fn router(engine: Weak<Engine>, port: u16, events: Arc<EventHub>) -> 
             events,
             api_requests: Arc::new(Semaphore::new(16)),
             event_requests: Arc::new(Semaphore::new(8)),
+            callback_requests: Arc::new(Semaphore::new(16)),
             login_requests: Arc::new(Semaphore::new(4)),
             login_names: moka::sync::Cache::builder()
                 .max_capacity(1024)
@@ -94,6 +98,24 @@ pub(crate) fn router(engine: Weak<Engine>, port: u16, events: Arc<EventHub>) -> 
                 .build(),
             search_recommendation: Arc::new(tokio::sync::Mutex::new(None)),
         })
+}
+
+async fn handle_callback(
+    axum::extract::State(state): axum::extract::State<Transport>,
+    request: axum::extract::Request,
+) -> axum::response::Response {
+    let Ok(_permit) = state.callback_requests.try_acquire() else {
+        return api_error(
+            axum::http::StatusCode::TOO_MANY_REQUESTS,
+            "callback_queue",
+            "Too many callback requests.",
+        );
+    };
+    let (engine, _) = match server_context(&state, request.headers()) {
+        Ok(context) => context,
+        Err(response) => return *response,
+    };
+    crate::callbacks::http::handle(&engine, request).await
 }
 
 pub(super) use super::auth::{

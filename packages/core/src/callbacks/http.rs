@@ -1,40 +1,20 @@
 //! Bounded adapters for Emby, Plex, and Jellyfin webhook request envelopes.
 use super::CallbackInput;
-use crate::{service::lock, Engine};
+use crate::Engine;
 use axum::{
     body::{to_bytes, Body},
-    extract::{Request, State},
+    extract::Request,
     http::{header, HeaderMap, Method, StatusCode},
     response::{IntoResponse, Response},
-    routing::any,
-    Json, Router,
+    Json,
 };
 use serde_json::{json, Value};
-use std::{collections::BTreeMap, net::SocketAddr, sync::Arc, sync::Weak, time::Duration};
-use tokio::sync::Semaphore;
+use std::{collections::BTreeMap, sync::Arc, time::Duration};
 
 const MAX_BODY: usize = 1024 * 1024;
 const MAX_QUERY: usize = 32 * 1024;
 const MAX_FIELD: usize = 32 * 1024;
 const MAX_FIELDS: usize = 64;
-
-#[derive(Clone)]
-struct Transport {
-    engine: Weak<Engine>,
-    address: SocketAddr,
-    requests: Arc<Semaphore>,
-}
-
-pub(super) fn router(engine: Weak<Engine>, address: SocketAddr) -> Router {
-    Router::new()
-        .route("/api/v1/webhook/", any(handle))
-        .route("/webhook/", any(handle))
-        .with_state(Transport {
-            engine,
-            address,
-            requests: Arc::new(Semaphore::new(16)),
-        })
-}
 
 fn response(status: StatusCode, code: Option<&str>) -> Response {
     let value = code.map_or_else(
@@ -129,28 +109,8 @@ async fn rejected(engine: &Engine, token: &str, code: &str) -> Response {
     response(StatusCode::OK, None)
 }
 
-async fn handle(State(state): State<Transport>, request: Request<Body>) -> Response {
-    let Some(engine) = state.engine.upgrade() else {
-        return response(
-            StatusCode::SERVICE_UNAVAILABLE,
-            Some("callback_unavailable"),
-        );
-    };
-    if !lock(&engine.callback_runtime)
-        .is_ok_and(|runtime| runtime.is_running() && runtime.address == Some(state.address))
-    {
-        return response(
-            StatusCode::SERVICE_UNAVAILABLE,
-            Some("callback_unavailable"),
-        );
-    }
-    let Ok(_permit) = state.requests.try_acquire() else {
-        return response(StatusCode::TOO_MANY_REQUESTS, Some("callback_queue"));
-    };
+pub(crate) async fn handle(engine: &Arc<Engine>, request: Request<Body>) -> Response {
     let (parts, body) = request.into_parts();
-    if parts.headers.contains_key(header::ORIGIN) {
-        return response(StatusCode::FORBIDDEN, Some("callback_origin"));
-    }
     let pairs = fields(parts.uri.query().unwrap_or_default(), MAX_QUERY);
     let Some(token) = credential(&parts.headers, pairs.as_ref().ok().map(Vec::as_slice)) else {
         return unauthorized();
@@ -167,23 +127,23 @@ async fn handle(State(state): State<Transport>, request: Request<Body>) -> Respo
         return response;
     }
     let Ok(mut query) = pairs.and_then(unique) else {
-        return rejected(&engine, &token, "callback_payload").await;
+        return rejected(engine, &token, "callback_payload").await;
     };
     query.remove("token");
     let source = query.remove("source");
     if source.as_ref().is_some_and(|source| {
         source.trim().is_empty() || source.len() > 120 || source.chars().any(char::is_control)
     }) {
-        return rejected(&engine, &token, "callback_source").await;
+        return rejected(engine, &token, "callback_source").await;
     }
     let bytes = match tokio::time::timeout(Duration::from_secs(10), to_bytes(body, MAX_BODY)).await
     {
         Ok(Ok(bytes)) => bytes,
-        _ => return rejected(&engine, &token, "callback_payload").await,
+        _ => return rejected(engine, &token, "callback_payload").await,
     };
     let (form, body) = match envelope(&parts.headers, &bytes, &parts.method) {
         Ok(decoded) => decoded,
-        Err(()) => return rejected(&engine, &token, "callback_payload").await,
+        Err(()) => return rejected(engine, &token, "callback_payload").await,
     };
     let input = CallbackInput { query, form, body };
     match engine
@@ -196,7 +156,7 @@ async fn handle(State(state): State<Transport>, request: Request<Body>) -> Respo
             response(StatusCode::SERVICE_UNAVAILABLE, Some("callback_queue"))
         }
         Err(error) if matches!(error.code.as_str(), "callback_payload" | "callback_source") => {
-            rejected(&engine, &token, &error.code).await
+            rejected(engine, &token, &error.code).await
         }
         Err(_) => response(StatusCode::SERVICE_UNAVAILABLE, Some("callback_queue")),
     }

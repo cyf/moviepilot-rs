@@ -1,8 +1,7 @@
 //! Durable media-server callback admission and integration event publication.
 mod config;
 pub mod event;
-mod http;
-pub(crate) mod listener;
+pub(crate) mod http;
 mod overrides;
 pub mod parse;
 

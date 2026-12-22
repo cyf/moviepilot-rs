@@ -116,26 +116,6 @@ export function CallbackSettings({
                   />
                   <p>{t('callbacksBodyDedupHint')}</p>
                 </div>
-                <Field label={t('callbacksAddress')}>
-                  <Input
-                    value={draft.bind_address}
-                    required
-                    maxLength={45}
-                    spellCheck={false}
-                    onChange={(_, data) => update({ bind_address: data.value })}
-                  />
-                </Field>
-                <Field label={t('callbacksPort')}>
-                  <Input
-                    type="number"
-                    value={Number.isFinite(draft.port) ? String(draft.port) : ''}
-                    required
-                    min={1024}
-                    max={65535}
-                    step={1}
-                    onChange={(event) => update({ port: event.currentTarget.valueAsNumber })}
-                  />
-                </Field>
                 <p className="full-width">{t('callbacksReachability')}</p>
                 <Field label={t('callbacksToken')} hint={t('callbacksTokenHint')} className="full-width">
                   <Input

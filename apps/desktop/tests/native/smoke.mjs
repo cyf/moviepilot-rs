@@ -210,7 +210,7 @@ try {
     ).length,
   )
   await mcpPanel.getByRole('checkbox', { name: /Start workflow/ }).check()
-  await mcpPanel.getByRole('spinbutton', { name: 'Server port', exact: true }).fill('33262')
+  await mcpPanel.getByRole('spinbutton', { name: 'Server port', exact: true }).fill('43032')
   await mcpPanel.getByRole('button', { name: 'Save MCP settings', exact: true }).click()
   await waitForNative(
     async () => !(await mcpPanel.getByRole('button', { name: 'Save MCP settings', exact: true }).isEnabled()),
@@ -361,7 +361,7 @@ try {
   )
   assert.equal(savedMcp.config.enabled, false)
   assert.equal(savedMcp.config.bind_address, '127.0.0.1')
-  assert.equal(savedMcp.config.port, 33262)
+  assert.equal(savedMcp.config.port, 43032)
   assert.equal(savedMcp.config.tools.length, 10)
   assert(savedMcp.config.tools.includes('moviepilot_start_workflow'))
   assert.equal(savedMcp.credential_saved, true)
@@ -372,7 +372,7 @@ try {
   await localizedMcp.getByText('API 与 MCP 服务已停止', { exact: true }).waitFor()
   assert(await localizedMcp.getByRole('checkbox', { name: /启动工作流/ }).isChecked())
   assert.equal(await localizedMcp.getByRole('textbox', { name: '监听地址', exact: true }).inputValue(), '127.0.0.1')
-  assert.equal(await localizedMcp.getByRole('spinbutton', { name: '服务端口', exact: true }).inputValue(), '33262')
+  assert.equal(await localizedMcp.getByRole('spinbutton', { name: '服务端口', exact: true }).inputValue(), '43032')
   await localizedMcp.screenshot({ path: 'test-results/native/mcp-zh-Hans-dark.png', animations: 'disabled' })
   await localizedMcp.getByRole('button', { name: '远程 API 与 MCP', exact: true }).click()
   // Classification uses offline facts, real IPC and the temporary SQLite profile.

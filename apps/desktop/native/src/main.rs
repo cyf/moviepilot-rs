@@ -48,9 +48,10 @@ async fn execute(
 async fn server_selection(
     window: WebviewWindow,
     backend: tauri::State<'_, Arc<Backend>>,
+    switching: Option<bool>,
 ) -> Result<Selection, AppError> {
     main_window(&window)?;
-    Ok(backend.selection().await)
+    Ok(backend.selection(switching.unwrap_or_default()).await)
 }
 
 #[tauri::command]

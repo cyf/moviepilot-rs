@@ -27,6 +27,11 @@ pub struct LaunchSpec {
 }
 
 impl LaunchSpec {
+    /// Check for a launchable installation or an existing daemon without starting one.
+    pub fn available(&self, profile: &Path) -> bool {
+        validate(self).is_ok() || control::is_running(profile).is_ok_and(|running| running)
+    }
+
     pub fn installed() -> Result<Self> {
         let current = std::env::current_exe()?;
         let executable = current.with_file_name(format!("mpd{}", std::env::consts::EXE_SUFFIX));

@@ -40,6 +40,7 @@ pub struct Session {
 #[derive(Serialize)]
 pub struct Selection {
     target: Target,
+    local_available: bool,
     endpoint: Option<String>,
     session: Option<Session>,
 }
@@ -104,9 +105,30 @@ impl Backend {
         }
     }
 
-    pub async fn selection(&self) -> Selection {
+    async fn local_available(&self) -> bool {
+        let isolated = std::env::var_os("MOVIEPILOT_TEST_DATA_DIR").is_some();
+        let root = self.root.clone();
+        tokio::task::spawn_blocking(move || {
+            let profile = if isolated {
+                Ok(root)
+            } else {
+                runtime::default_profile()
+            };
+            profile.is_ok_and(|profile| {
+                LaunchSpec::installed().is_ok_and(|launch| launch.available(&profile))
+            }) || (!isolated && runtime::installed_service().is_some())
+        })
+        .await
+        .unwrap_or_else(|error| {
+            tracing::warn!(%error, "Could not check for a local daemon");
+            false
+        })
+    }
+
+    pub async fn selection(&self, switching: bool) -> Selection {
+        let local_available = self.local_available().await;
         let active = self.active.borrow().clone();
-        let refreshed = if let Some(active) = active {
+        let refreshed = if let Some(active) = active.filter(|_| !switching) {
             let settings = active.connection.settings().await;
             settings
                 .ok()
@@ -126,12 +148,16 @@ impl Backend {
             }
         }
         Selection {
-            // An existing remote configuration predates explicit selection.
-            target: saved.target.unwrap_or(if saved.endpoint.is_some() {
+            local_available,
+            target: if !local_available {
                 Target::Remote
             } else {
-                Target::Local
-            }),
+                saved.target.unwrap_or(if saved.endpoint.is_some() {
+                    Target::Remote
+                } else {
+                    Target::Local
+                })
+            },
             endpoint: saved.endpoint,
             session,
         }

@@ -2,7 +2,6 @@ export const callbackErrorKeys = {
   callback_validation: 'callbacksErrorValidation',
   callback_changed: 'callbacksErrorChanged',
   callback_credential: 'callbacksErrorCredential',
-  callback_bind: 'callbacksErrorBind',
   callback_authentication: 'callbacksErrorAuthentication',
   callback_payload: 'callbacksErrorPayload',
   callback_source: 'callbacksErrorSource',
@@ -11,5 +10,4 @@ export const callbackErrorKeys = {
   callback_unavailable: 'callbacksErrorUnavailable',
   callback_busy: 'callbacksErrorQueue',
   callback_method: 'callbacksErrorRequest',
-  callback_origin: 'callbacksErrorRequest',
 } as const

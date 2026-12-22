@@ -138,9 +138,9 @@ async fn torrent_file_rest_endpoints_check_authentication_and_apply_a_reviewed_s
         },
     };
     engine.db.put("mcp", "server", &stored).unwrap();
-    engine.mcp_runtime.lock().unwrap().port = Some(port);
+    engine.mcp_runtime.lock().unwrap().address = Some(address);
     let events = EventHub::new("file-fixture".into(), Arc::new(AtomicBool::new(true)));
-    let app = router(Arc::downgrade(&engine), port, events);
+    let app = router(Arc::downgrade(&engine), address, events);
     let server = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
     let client = reqwest::Client::builder()
         .no_proxy()
@@ -250,9 +250,9 @@ async fn manual_rest_transfer_includes_matching_sidecars_for_a_selected_video() 
         },
     };
     engine.db.put("mcp", "server", &stored).unwrap();
-    engine.mcp_runtime.lock().unwrap().port = Some(port);
+    engine.mcp_runtime.lock().unwrap().address = Some(address);
     let events = EventHub::new("transfer-fixture".into(), Arc::new(AtomicBool::new(true)));
-    let app = router(Arc::downgrade(&engine), port, events);
+    let app = router(Arc::downgrade(&engine), address, events);
     let server = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
     let client = reqwest::Client::builder()
         .no_proxy()
@@ -340,11 +340,11 @@ async fn http2_multiplexes_rest_and_mcp_while_an_event_poll_waits() {
         },
     };
     engine.db.put("mcp", "server", &stored).unwrap();
-    engine.mcp_runtime.lock().unwrap().port = Some(port);
+    engine.mcp_runtime.lock().unwrap().address = Some(address);
     let events = EventHub::new("http2-fixture".into(), Arc::new(AtomicBool::new(true)));
     let event_worker = tokio::spawn(events.clone().capture(engine.events()));
     let polling = Arc::new(Notify::new());
-    let router = router(Arc::downgrade(&engine), port, events).layer(middleware::from_fn({
+    let router = router(Arc::downgrade(&engine), address, events).layer(middleware::from_fn({
         let polling = polling.clone();
         move |request: Request, next: middleware::Next| {
             let polling = polling.clone();

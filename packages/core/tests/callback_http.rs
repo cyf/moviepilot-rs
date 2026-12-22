@@ -1,3 +1,5 @@
+#[path = "common/callback_server.rs"]
+mod callback_server;
 use moviepilot_core::{
     callbacks::{CallbackConfig, CallbackReceiptState},
     media_server::connections::MediaServerConfig,
@@ -205,7 +207,7 @@ impl Fixture {
     async fn enable(&self) -> String {
         let mut config = self.engine.media_server_callbacks().unwrap().config;
         config.enabled = true;
-        config.port = free_port();
+        callback_server::start(&self.engine).await;
         self.engine
             .save_media_server_callbacks(config, Some(TOKEN.into()))
             .await
@@ -220,12 +222,11 @@ impl Fixture {
 }
 
 #[tokio::test]
-async fn listener_is_disabled_by_default_and_configuration_is_revisioned_and_secret() {
+async fn callbacks_are_disabled_by_default_and_configuration_is_revisioned_and_secret() {
     let fixture = Fixture::new();
     let defaults = fixture.engine.media_server_callbacks().unwrap();
     assert!(!defaults.config.enabled && !defaults.running && !defaults.token_saved);
-    assert_eq!(defaults.config.bind_address, "127.0.0.1");
-    assert_eq!(defaults.config.port, 33262);
+    assert!(!fixture.engine.mcp_state().unwrap().config.enabled);
     assert!(defaults.endpoint.is_none());
     let mut enabled = defaults.config.clone();
     enabled.enabled = true;
@@ -238,26 +239,6 @@ async fn listener_is_disabled_by_default_and_configuration_is_revisioned_and_sec
             .code,
         "callback_credential"
     );
-    for (address, port) in [
-        ("localhost", 33262),
-        ("224.0.0.1", 33262),
-        ("127.0.0.1", 80),
-    ] {
-        let config = CallbackConfig {
-            bind_address: address.into(),
-            port,
-            ..defaults.config.clone()
-        };
-        assert_eq!(
-            fixture
-                .engine
-                .save_media_server_callbacks(config, None)
-                .await
-                .unwrap_err()
-                .code,
-            "callback_validation"
-        );
-    }
     let rotated = fixture
         .engine
         .rotate_media_server_callback_token("")
@@ -294,31 +275,49 @@ async fn listener_is_disabled_by_default_and_configuration_is_revisioned_and_sec
         .engine
         .authorize_media_server_callback(&rotated.token)
         .is_err());
-    fixture.engine.stop_media_server_callbacks().await.unwrap();
+    fixture.engine.stop_mcp_server().await.unwrap();
 }
 
 #[tokio::test]
 async fn explicitly_enabled_wildcard_bind_reports_a_usable_local_endpoint() {
     let fixture = Fixture::new();
+    callback_server::start(&fixture.engine).await;
+    let mut server = fixture.engine.mcp_state().unwrap().config;
+    let port = server.port;
+    server.bind_address = "0.0.0.0".into();
+    assert!(
+        fixture
+            .engine
+            .save_mcp_config(server)
+            .await
+            .unwrap()
+            .running
+    );
     let config = CallbackConfig {
         enabled: true,
-        bind_address: "0.0.0.0".into(),
-        port: free_port(),
-        ..fixture.engine.media_server_callbacks().unwrap().config
+        ..Default::default()
     };
     let status = fixture
         .engine
         .save_media_server_callbacks(config, Some(TOKEN.into()))
         .await
         .unwrap();
-    assert_eq!(status.config.bind_address, "0.0.0.0");
     assert_eq!(
         status.endpoint,
-        Some(format!(
-            "http://127.0.0.1:{}/api/v1/webhook/",
-            status.config.port
-        ))
+        Some(format!("http://127.0.0.1:{port}/callback/"))
     );
+    assert_eq!(
+        fixture
+            .http
+            .get(format!("http://127.0.0.1:{port}/api/v1/status"))
+            .header("X-API-KEY", TOKEN)
+            .send()
+            .await
+            .unwrap()
+            .status(),
+        StatusCode::UNAUTHORIZED
+    );
+    assert!(fixture.engine.test_mcp_server().await.is_ok());
     assert_eq!(
         fixture
             .http
@@ -331,7 +330,7 @@ async fn explicitly_enabled_wildcard_bind_reports_a_usable_local_endpoint() {
             .status(),
         StatusCode::OK
     );
-    fixture.engine.stop_media_server_callbacks().await.unwrap();
+    fixture.engine.stop_mcp_server().await.unwrap();
 }
 
 #[tokio::test]
@@ -401,7 +400,7 @@ async fn upstream_http_envelopes_are_acknowledged_queued_and_processed_without_s
             .unwrap(),
         fixture
             .http
-            .get(endpoint.replace("/api/v1/webhook/", "/webhook/"))
+            .get(&endpoint)
             .header("X-API-KEY", TOKEN)
             .query(&[("Event", "library.changed")])
             .send()
@@ -458,7 +457,7 @@ async fn upstream_http_envelopes_are_acknowledged_queued_and_processed_without_s
         .list::<Value>("callback_inputs")
         .unwrap()
         .is_empty());
-    fixture.engine.stop_media_server_callbacks().await.unwrap();
+    fixture.engine.stop_mcp_server().await.unwrap();
 }
 
 #[tokio::test]
@@ -525,7 +524,7 @@ async fn header_credentials_override_query_and_duplicate_or_unauthenticated_requ
         StatusCode::METHOD_NOT_ALLOWED
     );
     assert_eq!(fixture.count(), 1);
-    fixture.engine.stop_media_server_callbacks().await.unwrap();
+    fixture.engine.stop_mcp_server().await.unwrap();
 }
 
 #[tokio::test]
@@ -599,37 +598,18 @@ async fn authenticated_malformed_oversized_and_unknown_source_deliveries_get_suc
         .list::<Value>("callback_inputs")
         .unwrap()
         .is_empty());
-    fixture.engine.stop_media_server_callbacks().await.unwrap();
+    fixture.engine.stop_mcp_server().await.unwrap();
 }
 
 #[tokio::test]
-async fn bind_conflicts_and_vault_failures_preserve_the_previous_listener_configuration_and_token()
-{
+async fn vault_failures_preserve_the_previous_callback_configuration_and_token() {
     let fixture = Fixture::new();
     let endpoint = fixture.enable().await;
     let before = fixture.engine.media_server_callbacks().unwrap();
-    let busy = TcpListener::bind("127.0.0.1:0").unwrap();
-    let mut config = before.config.clone();
-    config.port = busy.local_addr().unwrap().port();
-    assert_eq!(
-        fixture
-            .engine
-            .save_media_server_callbacks(config, Some("uncommitted-private-access-token".into()))
-            .await
-            .unwrap_err()
-            .code,
-        "callback_bind"
-    );
-    let unchanged = fixture.engine.media_server_callbacks().unwrap();
-    assert_eq!(unchanged.config.revision, before.config.revision);
-    assert_eq!(unchanged.endpoint.as_ref(), Some(&endpoint));
-    assert!(fixture
-        .engine
-        .authorize_media_server_callback(TOKEN)
-        .is_ok());
+    assert_eq!(before.endpoint.as_ref(), Some(&endpoint));
     fixture.vault.fail.store(true, Ordering::Relaxed);
     let mut config = before.config.clone();
-    config.port = free_port();
+    config.body_dedup = true;
     assert_eq!(
         fixture
             .engine
@@ -666,7 +646,7 @@ async fn bind_conflicts_and_vault_failures_preserve_the_previous_listener_config
         .await
         .unwrap();
     assert_eq!(response.status(), StatusCode::OK);
-    fixture.engine.stop_media_server_callbacks().await.unwrap();
+    fixture.engine.stop_mcp_server().await.unwrap();
 }
 
 #[tokio::test]
@@ -703,7 +683,7 @@ async fn token_rotation_disable_and_restart_retain_the_stable_opt_in_endpoint() 
             .status(),
         StatusCode::OK
     );
-    fixture.engine.stop_media_server_callbacks().await.unwrap();
+    fixture.engine.stop_mcp_server().await.unwrap();
     assert!(!fixture.engine.media_server_callbacks().unwrap().running);
     assert!(
         fixture
@@ -717,18 +697,15 @@ async fn token_rotation_disable_and_restart_retain_the_stable_opt_in_endpoint() 
         .engine
         .authorize_media_server_callback(&rotated.token)
         .is_err());
-    let resumed = fixture.engine.start_media_server_callbacks().await.unwrap();
+    fixture.engine.start_mcp_server().await.unwrap();
+    let resumed = fixture.engine.media_server_callbacks().unwrap();
     assert_eq!(resumed.endpoint.as_ref(), Some(&endpoint));
-    fixture.engine.stop_media_server_callbacks().await.unwrap();
+    fixture.engine.stop_mcp_server().await.unwrap();
     let reopened = Engine::with_vault(fixture.root.path(), fixture.vault.clone()).unwrap();
     assert!(!reopened.media_server_callbacks().unwrap().running);
+    reopened.start_mcp_server().await.unwrap();
     assert_eq!(
-        reopened
-            .start_media_server_callbacks()
-            .await
-            .unwrap()
-            .endpoint
-            .as_ref(),
+        reopened.media_server_callbacks().unwrap().endpoint.as_ref(),
         Some(&endpoint)
     );
     assert!(reopened
@@ -746,17 +723,22 @@ async fn token_rotation_disable_and_restart_retain_the_stable_opt_in_endpoint() 
         .await
         .unwrap();
     assert!(!disabled.running && disabled.token_saved && disabled.endpoint.is_none());
-    assert!(
-        !reopened
-            .start_media_server_callbacks()
+    assert!(reopened.mcp_state().unwrap().running);
+    assert_eq!(
+        fixture
+            .http
+            .get(&endpoint)
+            .header("X-API-KEY", &rotated.token)
+            .send()
             .await
             .unwrap()
-            .running
+            .status(),
+        StatusCode::UNAUTHORIZED
     );
     assert!(reopened
         .authorize_media_server_callback(&rotated.token)
         .is_err());
-    reopened.stop_media_server_callbacks().await.unwrap();
+    reopened.stop_mcp_server().await.unwrap();
 }
 
 #[tokio::test]
@@ -769,7 +751,7 @@ async fn rotating_the_token_while_a_body_is_in_flight_prevents_late_admission() 
         .await
         .unwrap();
     let payload = json!({"NotificationType":"PlaybackStart"}).to_string();
-    let headers=format!("POST /api/v1/webhook/?source=Jellyfin+primary HTTP/1.1\r\nHost: 127.0.0.1\r\nX-API-KEY: {TOKEN}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",payload.len());
+    let headers=format!("POST /callback/?source=Jellyfin+primary HTTP/1.1\r\nHost: 127.0.0.1:{}\r\nX-API-KEY: {TOKEN}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",address.port().unwrap(),payload.len());
     socket.write_all(headers.as_bytes()).await.unwrap();
     socket.write_all(&payload.as_bytes()[..1]).await.unwrap();
     let revision = fixture
@@ -791,5 +773,5 @@ async fn rotating_the_token_while_a_body_is_in_flight_prevents_late_admission() 
         .unwrap();
     assert!(response.starts_with("HTTP/1.1 401"), "{response}");
     assert_eq!(fixture.count(), 0);
-    fixture.engine.stop_media_server_callbacks().await.unwrap();
+    fixture.engine.stop_mcp_server().await.unwrap();
 }

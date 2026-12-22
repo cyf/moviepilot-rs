@@ -1,5 +1,23 @@
 use super::*;
 
+#[test]
+fn local_availability_requires_a_daemon_binary_or_an_active_lease() {
+    let root = tempfile::tempdir().unwrap();
+    let profile = root.path().join("profile");
+    let mut launch = LaunchSpec {
+        executable: root.path().join("mpd"),
+        args: Vec::new(),
+    };
+    assert!(!launch.available(&profile));
+    assert!(!profile.exists());
+    let lease = control::RuntimeLease::acquire(&profile).unwrap();
+    assert!(launch.available(&profile));
+    drop(lease);
+    assert!(!launch.available(&profile));
+    launch.executable = std::env::current_exe().unwrap();
+    assert!(launch.available(&profile));
+}
+
 #[tokio::test]
 async fn stopped_system_service_returns_without_starting_a_user_daemon() {
     let root = tempfile::tempdir().unwrap();

@@ -1,6 +1,7 @@
 services:
   moviepilot:
-    image: ghcr.io/cyf/moviepilot-rs:nightly
+    image: ghcr.io/cyf/moviepilot-rs:${VERSION:-nightly}
+    pull_policy: always
     restart: unless-stopped
     ports:
       - "127.0.0.1:${PORT:-3032}:3032"

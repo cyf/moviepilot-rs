@@ -207,14 +207,23 @@ pub(super) fn parse_sc_query(exit_ok: bool, output: &str) -> ServiceStatus {
     ServiceStatus::Unknown
 }
 
+// A desktop login check must not open a console window.
+pub(super) fn query(program: &str, args: &[&str]) -> std::io::Result<std::process::Output> {
+    let mut command = std::process::Command::new(program);
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        use windows_sys::Win32::System::Threading::CREATE_NO_WINDOW;
+        command.creation_flags(CREATE_NO_WINDOW);
+    }
+    command.args(args).output()
+}
+
 pub(super) fn scm_status() -> ServiceStatus {
     if super::detect_platform() != super::Platform::Windows {
         return ServiceStatus::Unsupported;
     }
-    match std::process::Command::new("sc.exe")
-        .args(["query", WINDOWS_SERVICE_NAME])
-        .output()
-    {
+    match query("sc.exe", &["query", WINDOWS_SERVICE_NAME]) {
         Ok(output) => {
             let mut response = String::from_utf8_lossy(&output.stdout).into_owned();
             response.push_str(&String::from_utf8_lossy(&output.stderr));

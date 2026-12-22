@@ -66,9 +66,6 @@ where
     if let Err(error) = engine.start_mcp_server().await {
         tracing::warn!(code=%error.code, "MCP startup deferred");
     }
-    if let Err(error) = engine.start_media_server_callbacks().await {
-        tracing::warn!(code=%error.code, "Media-server callback startup deferred");
-    }
     server.mark_ready();
     tracing::info!(pid = std::process::id(), "MoviePilot daemon ready");
     let outcome = tokio::select! {
@@ -84,14 +81,7 @@ where
     cancel_jobs(&engine);
     // Close both admission paths in the same poll. An OS signal must not leave
     // control commands enabled while the MCP listener drains, or vice versa.
-    let (mcp, callbacks, ()) = tokio::join!(
-        engine.stop_mcp_server(),
-        engine.stop_media_server_callbacks(),
-        server.shutdown()
-    );
-    if let Err(error) = callbacks {
-        tracing::warn!(code=%error.code, "Media-server callback listener shutdown deferred");
-    }
+    let (mcp, ()) = tokio::join!(engine.stop_mcp_server(), server.shutdown());
     if let Err(error) = mcp {
         tracing::warn!(code=%error.code, "MCP listener shutdown deferred");
     }

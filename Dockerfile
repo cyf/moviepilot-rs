@@ -33,7 +33,7 @@ ENV DOCKER_CONTAINER=true \
     MOVIEPILOT_PYTHON_PATH=/usr/bin/python3 \
     USER=moviepilot
 VOLUME ["/data"]
-EXPOSE 3032 33262
+EXPOSE 3032
 WORKDIR /data
 USER moviepilot
 RUN /sbin/tini --version && mpc --version && mpd --version \

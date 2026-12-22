@@ -107,8 +107,7 @@ export async function smokeCallbacks(page, waitForNative, profile) {
   const previousSettings = await execute({ type: 'get_settings' })
   const previous = await execute({ type: 'media_server_callbacks' })
   assert.equal(previous.config.enabled, false)
-  assert.equal(previous.config.bind_address, '127.0.0.1')
-  assert.equal(previous.config.port, 33262)
+  assert.equal(previous.config.body_dedup, false)
   assert.equal(previous.token_saved, false)
   assert.equal(previous.running, false)
   assert.equal(previous.endpoint, null)
@@ -163,22 +162,20 @@ export async function smokeCallbacks(page, waitForNative, profile) {
         ? {
             settings: 'Services & connections',
             title: 'Media server callbacks',
-            address: 'Callback bind address',
-            port: 'Callback port',
-            enabled: 'Enable the callback listener',
+            dedup: 'Reuse identical callback payloads',
+            enabled: 'Enable callbacks',
             token: 'Callback access token',
             missing: 'No callback token is saved',
-            disabled: 'Listener disabled',
+            disabled: 'Callbacks disabled',
             save: 'Save callback settings',
             saved: 'Callback settings saved.',
             refresh: 'Refresh callback status',
             rotate: 'Create or rotate callback token',
-            rotatePrompt:
-              'Create a new callback token? The previous token will stop working. Listener settings will stay as saved.',
+            rotatePrompt: 'Create a new callback token? The previous token will stop working.',
             rotateConfirm: 'Confirm callback token rotation',
             cancel: 'Cancel',
             credentialError:
-              'Save or generate a callback token of 16–256 visible ASCII characters before enabling the listener.',
+              'Save or generate a callback token of 16–256 visible ASCII characters before enabling callbacks.',
             receipts: 'Callback receipts',
             processed: 'Processed',
             rejected: 'Rejected',
@@ -190,20 +187,19 @@ export async function smokeCallbacks(page, waitForNative, profile) {
         : {
             settings: '服务与连接',
             title: '媒体服务器回调',
-            address: '回调监听地址',
-            port: '回调端口',
-            enabled: '启用回调监听',
+            dedup: '复用相同回调内容',
+            enabled: '启用回调',
             token: '回调访问令牌',
             missing: '尚未保存回调令牌',
-            disabled: '监听已停用',
+            disabled: '回调已停用',
             save: '保存回调设置',
             saved: '回调设置已保存。',
             refresh: '刷新回调状态',
             rotate: '生成或轮换回调令牌',
-            rotatePrompt: '生成新的回调令牌？原令牌将立即失效，监听设置将保持已保存的状态。',
+            rotatePrompt: '生成新的回调令牌？原令牌将立即失效。',
             rotateConfirm: '确认轮换回调令牌',
             cancel: '取消',
-            credentialError: '启用监听前，请先保存或生成由 16–256 个可见 ASCII 字符组成的回调令牌。',
+            credentialError: '启用回调前，请先保存或生成由 16–256 个可见 ASCII 字符组成的回调令牌。',
             receipts: '回调回执',
             processed: '已处理',
             rejected: '已拒绝',
@@ -218,8 +214,8 @@ export async function smokeCallbacks(page, waitForNative, profile) {
       await page.reload()
       await navigate(page, labels.settings)
       const panel = page.getByRole('region', { name: labels.title, exact: true })
-      const address = panel.getByRole('textbox', { name: labels.address, exact: true })
-      await waitForNative(() => address.inputValue().then((value) => value === '127.0.0.1'), 'Callback settings absent')
+      const dedup = panel.getByRole('checkbox', { name: labels.dedup, exact: true })
+      await dedup.waitFor()
       assert.equal(await page.locator('html').getAttribute('lang'), language)
       assert.equal(await page.locator('html').getAttribute('data-theme'), english ? 'light' : 'dark')
       const enabled = panel.getByRole('checkbox', { name: labels.enabled, exact: true })
@@ -230,13 +226,12 @@ export async function smokeCallbacks(page, waitForNative, profile) {
       await panel.getByText(labels.disabled, { exact: true }).waitFor()
       await panel.getByText(labels.missing, { exact: true }).waitFor()
       const beforeSave = await execute({ type: 'media_server_callbacks' })
-      const port = english ? 33263 : 33264
-      await panel.getByRole('spinbutton', { name: labels.port, exact: true }).fill(String(port))
+      await dedup.setChecked(english)
       await panel.getByRole('button', { name: labels.save, exact: true }).click()
       await panel.getByRole('status').filter({ hasText: labels.saved }).waitFor()
       const saved = await execute({ type: 'media_server_callbacks' })
       assert.notEqual(saved.config.revision, beforeSave.config.revision)
-      assert.equal(saved.config.port, port)
+      assert.equal(saved.config.body_dedup, english)
       assert.equal(saved.config.enabled, false)
       assert.equal(saved.token_saved, false)
       assert.equal(saved.running, false)
@@ -280,11 +275,7 @@ export async function smokeCallbacks(page, waitForNative, profile) {
       await page.reload()
       await navigate(page, labels.settings)
       await waitForNative(
-        () =>
-          panel
-            .getByRole('spinbutton', { name: labels.port, exact: true })
-            .inputValue()
-            .then((value) => value === String(port)),
+        () => dedup.isChecked().then((value) => value === english),
         'Disabled callback settings did not persist across reload',
       )
       assert.equal(await enabled.isChecked(), false)

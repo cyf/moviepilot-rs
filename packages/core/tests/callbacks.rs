@@ -1,3 +1,5 @@
+#[path = "common/callback_server.rs"]
+mod callback_server;
 use moviepilot_core::{
     callbacks::{CallbackInput, CallbackReceiptState, CallbackServer},
     media_server::connections::MediaServerConfig,
@@ -40,12 +42,9 @@ impl Fixture {
             .rotate_media_server_callback_token(&config.revision)
             .await
             .unwrap();
-        let socket = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
-        let port = socket.local_addr().unwrap().port();
-        drop(socket);
+        callback_server::start(&engine).await;
         let mut config = token.status.config;
         config.enabled = true;
-        config.port = port;
         engine
             .save_media_server_callbacks(config, None)
             .await
@@ -105,7 +104,7 @@ impl Fixture {
             .unwrap()
     }
     async fn stop(&self) {
-        self.engine.stop_media_server_callbacks().await.unwrap();
+        self.engine.stop_mcp_server().await.unwrap();
     }
 }
 fn input() -> CallbackInput {

@@ -19,6 +19,7 @@ const endpoint = 'http://192.0.2.10:3032'
 declare global {
   interface Window {
     serverFixture: {
+      localAvailable: boolean
       attempts: Target[]
       rejectRemote: boolean
       recoveryPending: boolean
@@ -35,11 +36,13 @@ function install({
   theme,
   endpoint,
   rememberedEndpoint = true,
+  localAvailable = true,
 }: {
   language: 'en' | 'zh-Hans'
   theme: 'light' | 'dark'
   endpoint: string
   rememberedEndpoint?: boolean
+  localAvailable?: boolean
 }) {
   localStorage.setItem('moviepilot.appearance.v1', JSON.stringify({ language, theme, hue: 185 }))
   Object.defineProperty(window, 'isTauri', { value: true })
@@ -64,6 +67,7 @@ function install({
   const accounts = [{ id: 'owner', username: 'owner', role: 'super_admin', enabled: true }]
   let tokens: Array<{ id: string; expires_at: string; access: unknown }> = []
   window.serverFixture = {
+    localAvailable,
     attempts: [],
     rejectRemote: !session,
     recoveryPending: false,
@@ -89,7 +93,12 @@ function install({
       invoke: async (name: string, payload: Call & { username?: string } = {}) => {
         switch (name) {
           case 'server_selection':
-            return { target: session?.target ?? 'remote', endpoint: rememberedEndpoint ? endpoint : null, session }
+            return {
+              local_available: window.serverFixture.localAvailable,
+              target: session?.target ?? (localAvailable ? 'remote' : 'local'),
+              endpoint: rememberedEndpoint ? endpoint : null,
+              session,
+            }
           case 'initialize_local':
             window.serverFixture.initializedUsername = payload.username ?? null
             window.serverFixture.setupRequired = false
@@ -183,6 +192,45 @@ for (const [language, theme] of [
   ['en', 'light'],
   ['zh-Hans', 'dark'],
 ] as const) {
+  test(`client without a daemon goes straight to remote sign-in in ${language}`, async ({ page }) => {
+    const t = language === 'en' ? en : zhHans
+    await page.addInitScript(install, { language, theme, endpoint, localAvailable: false })
+    await page.goto('/')
+    const card = page.locator('.startup-card')
+    await expect(card.getByRole('heading', { name: t.startupRemoteSignIn })).toBeVisible()
+    await expect(card.getByRole('radio')).toHaveCount(0)
+    await expect(card.getByText(t.chooseServer, { exact: true })).toHaveCount(0)
+    await expect(card.getByLabel(t.remoteConnectionEndpoint)).toHaveValue(endpoint)
+    await expect(card.getByText(t.remoteSavedSession)).toBeVisible()
+    for (const width of [1280, 360]) {
+      await page.setViewportSize({ width, height: 780 })
+      await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
+      await page.screenshot({
+        path: `test-results/ui/client-login-${language}-${theme}-${width}.png`,
+        animations: 'disabled',
+      })
+    }
+    await page.setViewportSize({ width: 1280, height: 780 })
+    await page.evaluate(() => {
+      window.serverFixture.rejectRemote = false
+    })
+    await card.getByRole('button', { name: t.remoteConnectionConnect }).click()
+    const switcher = page.getByRole('button', { name: new RegExp(t.switchServer) })
+    await expect(switcher).toContainText(t.serverRemote)
+    expect(await page.evaluate(() => window.serverFixture.attempts)).toEqual(['remote'])
+    await switcher.click()
+    const dialog = page.getByRole('dialog', { name: t.switchServer })
+    await expect(dialog.getByLabel(t.remoteConnectionEndpoint)).toHaveValue(endpoint)
+    await expect(dialog.getByRole('radio')).toHaveCount(0)
+    await dialog.getByRole('button', { name: t.cancel }).click()
+    await page.evaluate(() => {
+      window.serverFixture.localAvailable = true
+    })
+    await switcher.click()
+    await expect(dialog.getByRole('radio', { name: t.serverLocal, exact: true })).toBeVisible()
+    await expect(dialog.getByRole('radio', { name: t.serverRemote, exact: true })).toBeChecked()
+  })
+
   test(`remote login supports keyboard entry and password visibility in ${language}`, async ({ page }) => {
     const t = language === 'en' ? en : zhHans
     await page.addInitScript(install, { language, theme, endpoint, rememberedEndpoint: false })

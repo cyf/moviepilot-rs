@@ -40,6 +40,7 @@ export interface ServerSession {
   settings: Settings
 }
 interface ServerSelection {
+  local_available: boolean
   target: ServerTarget
   endpoint: string | null
   session: ServerSession | null
@@ -57,7 +58,7 @@ export function Desktop({ initialAppearance }: { initialAppearance: Appearance }
   const [selection, setSelection] = useState<ServerSelection>()
   const [loading, setLoading] = useState(desktop)
   const [failure, setFailure] = useState('')
-  const [switching, setSwitching] = useState(false)
+  const [switching, setSwitching] = useState<ServerSelection>()
   const appearance = switching ? readAppearance() : initialAppearance
   const dark = useDarkMode(appearance.theme)
   const theme = moviePilotTheme(appearance.hue, dark)
@@ -81,15 +82,25 @@ export function Desktop({ initialAppearance }: { initialAppearance: Appearance }
     if (desktop) void load()
   }, [])
 
+  async function switchServer() {
+    try {
+      setSwitching(await invoke<ServerSelection>('server_selection', { switching: true }))
+    } catch {
+      // The last selection can still be used if the native check is temporarily unavailable.
+      setSwitching(selection)
+    }
+  }
+
   function connected(session: ServerSession) {
-    if (selection?.session) {
+    if (!selection) return
+    if (selection.session) {
       // Discard the previous document, including drafts, modal state, cached data,
       // pending handlers and module-level stores.
       window.location.reload()
       return
     }
     applySession(session)
-    setSelection({ target: session.target, endpoint: session.endpoint ?? selection?.endpoint ?? null, session })
+    setSelection({ ...selection, target: session.target, endpoint: session.endpoint ?? selection.endpoint, session })
   }
 
   if (!desktop) return <WorkspaceHost />
@@ -99,11 +110,11 @@ export function Desktop({ initialAppearance }: { initialAppearance: Appearance }
         <WorkspaceHost
           settings={selection.session.settings}
           server={selection.session}
-          switchServer={() => setSwitching(true)}
+          switchServer={() => void switchServer()}
         />
         {switching && (
           <FluentProvider theme={theme}>
-            <ServerChooser selection={selection} t={t} connected={connected} cancel={() => setSwitching(false)} />
+            <ServerChooser selection={switching} t={t} connected={connected} cancel={() => setSwitching(undefined)} />
           </FluentProvider>
         )}
       </>
@@ -186,7 +197,9 @@ function ServerChooser({
   connected: (session: ServerSession) => void
   cancel?: () => void
 }) {
-  const [target, setTarget] = useState(selection.session?.target ?? selection.target)
+  const [target, setTarget] = useState<ServerTarget>(
+    selection.local_available ? (selection.session?.target ?? selection.target) : 'remote',
+  )
   const [endpoint, setEndpoint] = useState(selection.endpoint ?? '')
   const [remoteUsername, setRemoteUsername] = useState('')
   const [remotePassword, setRemotePassword] = useState('')
@@ -256,63 +269,66 @@ function ServerChooser({
 
   const form = (
     <form className="server-selection" aria-busy={busy} onSubmit={(event) => void submit(event)}>
-      <div className="server-options">
-        {!cancel && (
-          <>
-            <StartupBrand />
-            <h2 className="server-options-title">{title}</h2>
-          </>
-        )}
-        <RadioGroup
-          className="server-options-list"
-          aria-label={title}
-          value={target}
-          disabled={busy}
-          onChange={(_, { value }) => {
-            setTarget(value === 'remote' ? 'remote' : 'local')
-            setFailure('')
-            setPassword('')
-            setConfirmation('')
-            setRemotePassword('')
-          }}
-        >
-          <Radio
-            className="server-option"
-            value="local"
-            aria-label={t('serverLocal')}
-            aria-describedby={localDescriptionId}
-            label={{
-              children: (
-                <>
-                  <DesktopRegular className="server-option-icon" aria-hidden />
-                  <span className="server-option-copy">
-                    <strong>{t('serverLocal')}</strong>
-                    <span id={localDescriptionId}>{t('startupLocalDescription')}</span>
-                  </span>
-                </>
-              ),
+      {selection.local_available && (
+        <div className="server-options">
+          {!cancel && (
+            <>
+              <StartupBrand />
+              <h2 className="server-options-title">{title}</h2>
+            </>
+          )}
+          <RadioGroup
+            className="server-options-list"
+            aria-label={title}
+            value={target}
+            disabled={busy}
+            onChange={(_, { value }) => {
+              setTarget(value === 'remote' ? 'remote' : 'local')
+              setFailure('')
+              setPassword('')
+              setConfirmation('')
+              setRemotePassword('')
             }}
-          />
-          <Radio
-            className="server-option"
-            value="remote"
-            aria-label={t('serverRemote')}
-            aria-describedby={remoteDescriptionId}
-            label={{
-              children: (
-                <>
-                  <ServerRegular className="server-option-icon" aria-hidden />
-                  <span className="server-option-copy">
-                    <strong>{t('serverRemote')}</strong>
-                    <span id={remoteDescriptionId}>{t('startupRemoteDescription')}</span>
-                  </span>
-                </>
-              ),
-            }}
-          />
-        </RadioGroup>
-      </div>
+          >
+            <Radio
+              className="server-option"
+              value="local"
+              aria-label={t('serverLocal')}
+              aria-describedby={localDescriptionId}
+              label={{
+                children: (
+                  <>
+                    <DesktopRegular className="server-option-icon" aria-hidden />
+                    <span className="server-option-copy">
+                      <strong>{t('serverLocal')}</strong>
+                      <span id={localDescriptionId}>{t('startupLocalDescription')}</span>
+                    </span>
+                  </>
+                ),
+              }}
+            />
+            <Radio
+              className="server-option"
+              value="remote"
+              aria-label={t('serverRemote')}
+              aria-describedby={remoteDescriptionId}
+              label={{
+                children: (
+                  <>
+                    <ServerRegular className="server-option-icon" aria-hidden />
+                    <span className="server-option-copy">
+                      <strong>{t('serverRemote')}</strong>
+                      <span id={remoteDescriptionId}>{t('startupRemoteDescription')}</span>
+                    </span>
+                  </>
+                ),
+              }}
+            />
+          </RadioGroup>
+        </div>
+      )}
       <div className="server-details">
+        {!selection.local_available && !cancel && <StartupBrand />}
         <header className="server-details-heading">
           <DetailHeading>{detailTitle}</DetailHeading>
           {target === 'local' && <p>{t(localSetup ? 'startupInitialAdminDescription' : 'startupLocalAccess')}</p>}

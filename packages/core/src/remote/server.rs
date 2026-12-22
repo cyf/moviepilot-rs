@@ -1,24 +1,18 @@
-use crate::{
-    mcp::{bind_address, Stored},
-    service::lock,
-    Engine, Result,
-};
-use std::{
-    net::SocketAddr,
-    sync::{
-        atomic::{AtomicBool, Ordering},
-        Arc,
-    },
+use crate::{mcp::Stored, service::lock, Engine, Result};
+use std::sync::{
+    atomic::{AtomicBool, Ordering},
+    Arc,
 };
 use tokio::{net::TcpListener, sync::oneshot};
 
 pub(crate) async fn refresh_listener(engine: &Arc<Engine>, stored: &Stored) -> Result<()> {
     let credential_ready = crate::accounts::Accounts::new(&engine.db).initialized()?;
     let ready = !lock(&engine.mcp_runtime)?.stopped && stored.config.enabled && credential_ready;
+    let address = stored.config.socket_address()?;
     let previous = {
         let mut runtime = lock(&engine.mcp_runtime)?;
         if ready
-            && runtime.port == Some(stored.config.port)
+            && runtime.address == Some(address)
             && runtime
                 .task
                 .as_ref()
@@ -31,7 +25,7 @@ pub(crate) async fn refresh_listener(engine: &Arc<Engine>, stored: &Stored) -> R
             let _ = stop.send(());
         }
         let previous = runtime.task.take();
-        runtime.port = None;
+        runtime.address = None;
         runtime.error_code =
             (stored.config.enabled && !credential_ready).then(|| "mcp_credentials".into());
         previous
@@ -48,8 +42,7 @@ pub(crate) async fn refresh_listener(engine: &Arc<Engine>, stored: &Stored) -> R
     if !ready {
         return Ok(());
     }
-    let address = bind_address(&stored.config.bind_address)?;
-    let listener = match TcpListener::bind(SocketAddr::new(address, stored.config.port)).await {
+    let listener = match TcpListener::bind(address).await {
         Ok(listener) => listener,
         Err(_) => {
             lock(&engine.mcp_runtime)?.error_code = Some("mcp_bind".into());
@@ -68,9 +61,9 @@ pub(crate) async fn refresh_listener(engine: &Arc<Engine>, stored: &Stored) -> R
     let event_hub =
         crate::control::events::EventHub::new(uuid::Uuid::new_v4().to_string(), accepting.clone());
     let event_worker = tokio::spawn(event_hub.clone().capture(engine.events()));
-    let router = super::transport::router(Arc::downgrade(engine), stored.config.port, event_hub);
+    let router = super::transport::router(Arc::downgrade(engine), address, event_hub);
     let task = tokio::spawn(async move {
-        if axum::serve(listener, router)
+        if axum::serve(super::listener::BoundedListener::new(listener), router)
             .with_graceful_shutdown(async {
                 let _ = receiver.await;
             })
@@ -82,7 +75,7 @@ pub(crate) async fn refresh_listener(engine: &Arc<Engine>, stored: &Stored) -> R
         accepting.store(false, Ordering::Release);
         event_worker.abort();
     });
-    runtime.port = Some(stored.config.port);
+    runtime.address = Some(address);
     runtime.stop = Some(stop);
     runtime.task = Some(task);
     runtime.error_code = None;
@@ -94,7 +87,7 @@ pub(crate) async fn stop_listener(engine: &Engine) -> Result<()> {
     let previous = {
         let mut runtime = lock(&engine.mcp_runtime)?;
         runtime.stopped = true;
-        runtime.port = None;
+        runtime.address = None;
         runtime.error_code = None;
         if let Some(stop) = runtime.stop.take() {
             let _ = stop.send(());

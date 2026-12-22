@@ -325,13 +325,14 @@ pub(crate) fn registration_exists() -> bool {
             Path::new(macos::LAUNCH_DAEMON_DIRECTORY).join("rs.moviepilot.plist")
         }
         InitSystem::ServiceControlManager => {
-            return std::process::Command::new("reg.exe")
-                .args([
+            return windows::query(
+                "reg.exe",
+                &[
                     "query",
                     r"HKLM\SYSTEM\CurrentControlSet\Services\moviepilot",
-                ])
-                .output()
-                .is_ok_and(|output| output.status.success());
+                ],
+            )
+            .is_ok_and(|output| output.status.success());
         }
         InitSystem::Unsupported => return false,
     };

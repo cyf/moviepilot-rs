@@ -1,4 +1,4 @@
-//! Authenticated, opt-in loopback MCP transport. No independent database process is started.
+//! Shared HTTP server settings for REST, MCP and media server callbacks.
 mod catalog;
 pub mod clients;
 mod types;
@@ -9,7 +9,12 @@ use crate::{
 pub(crate) use catalog::compact_schema;
 pub use catalog::tool_page;
 use serde::{Deserialize, Serialize};
-use std::{collections::HashSet, net::IpAddr, str::FromStr, sync::Arc};
+use std::{
+    collections::HashSet,
+    net::{IpAddr, SocketAddr},
+    str::FromStr,
+    sync::{Arc, LazyLock},
+};
 use tokio::{sync::oneshot, task::JoinHandle};
 pub use types::*;
 
@@ -17,7 +22,7 @@ pub const PROTOCOL_VERSIONS: &[&str] = &["2025-11-25", "2025-06-18", "2025-03-26
 #[derive(Default)]
 pub(crate) struct Runtime {
     pub(crate) stopped: bool,
-    pub(crate) port: Option<u16>,
+    pub(crate) address: Option<SocketAddr>,
     pub(crate) stop: Option<oneshot::Sender<()>>,
     pub(crate) task: Option<JoinHandle<()>>,
     pub(crate) error_code: Option<String>,
@@ -49,9 +54,37 @@ fn display_host(address: &str) -> String {
         value => value.into(),
     }
 }
+impl McpConfig {
+    pub(crate) fn socket_address(&self) -> Result<SocketAddr> {
+        Ok(SocketAddr::new(
+            bind_address(&self.bind_address)?,
+            self.port,
+        ))
+    }
+
+    pub(crate) fn endpoint(&self, path: &str) -> String {
+        format!(
+            "http://{}:{}{path}",
+            display_host(&self.bind_address),
+            self.port
+        )
+    }
+}
+
 impl Engine {
     pub(crate) fn stored_mcp(&self) -> Result<Stored> {
-        Ok(self.db.get("mcp", "server")?.unwrap_or_default())
+        // The default tool list is built from the catalog. Reuse it for each HTTP request.
+        static DEFAULT: LazyLock<McpConfig> = LazyLock::new(|| {
+            let mut config = McpConfig::default();
+            if crate::in_docker_container() {
+                config.enabled = true;
+                config.bind_address = "0.0.0.0".into();
+            }
+            config
+        });
+        Ok(self.db.get("mcp", "server")?.unwrap_or_else(|| Stored {
+            config: DEFAULT.clone(),
+        }))
     }
     pub fn mcp_state(&self) -> Result<McpState> {
         let stored = self.stored_mcp()?;
@@ -59,25 +92,13 @@ impl Engine {
         let runtime = lock(&self.mcp_runtime)?;
         let running = !runtime.stopped
             && stored.config.enabled
-            && runtime.port == Some(stored.config.port)
+            && runtime.address == Some(stored.config.socket_address()?)
             && runtime
                 .task
                 .as_ref()
                 .is_some_and(|task| !task.is_finished());
-        let api_endpoint = running.then(|| {
-            format!(
-                "http://{}:{}/api",
-                display_host(&stored.config.bind_address),
-                runtime.port.unwrap_or_default()
-            )
-        });
-        let endpoint = running.then(|| {
-            format!(
-                "http://{}:{}/mcp",
-                display_host(&stored.config.bind_address),
-                runtime.port.unwrap_or_default()
-            )
-        });
+        let api_endpoint = running.then(|| stored.config.endpoint("/api"));
+        let endpoint = running.then(|| stored.config.endpoint("/mcp"));
         Ok(McpState {
             config: stored.config,
             credential_saved,

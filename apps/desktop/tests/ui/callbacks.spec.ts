@@ -72,7 +72,7 @@ function initialize(language: 'en' | 'zh-Hans') {
   })
   const state: CallbackFixture = {
     status: {
-      config: { revision: 'initial', enabled: false, bind_address: '127.0.0.1', port: 33262 },
+      config: { revision: 'initial', enabled: false, body_dedup: false },
       token_saved: false,
       running: false,
       endpoint: null,
@@ -108,9 +108,7 @@ function initialize(language: 'en' | 'zh-Hans') {
   }
   const publish = () => {
     state.status.running = state.status.config.enabled && state.status.token_saved
-    state.status.endpoint = state.status.running
-      ? `http://${state.status.config.bind_address}:${state.status.config.port}/api/v1/webhook/`
-      : null
+    state.status.endpoint = state.status.running ? 'http://127.0.0.1:3032/callback/' : null
     state.status.error_code = null
   }
   Object.defineProperty(window, 'isTauri', { value: true })
@@ -180,7 +178,7 @@ async function open(page: Page, language: 'en' | 'zh-Hans') {
   await page.goto('/')
   await navigate(page, c.settingsConnections)
   const panel = page.getByRole('region', { name: c.callbacksTitle, exact: true })
-  await expect(panel.getByRole('textbox', { name: c.callbacksAddress, exact: true })).toHaveValue('127.0.0.1')
+  await expect(panel.getByRole('checkbox', { name: c.callbacksBodyDedup, exact: true })).not.toBeChecked()
   return panel
 }
 async function release(page: Page, operation: HeldOperation) {
@@ -216,9 +214,7 @@ for (const language of ['en', 'zh-Hans'] as const) {
     await enabled.check()
     await save.click()
     await expect(panel.getByText(c.callbacksRunning, { exact: true })).toBeVisible()
-    await expect(panel.getByLabel(c.callbacksEndpoint, { exact: true })).toHaveValue(
-      'http://127.0.0.1:33262/api/v1/webhook/',
-    )
+    await expect(panel.getByLabel(c.callbacksEndpoint, { exact: true })).toHaveValue('http://127.0.0.1:3032/callback/')
     const saves = await page.evaluate(() =>
       window.callbackFixture.calls.filter((call) => call.type === 'save_media_server_callbacks'),
     )
@@ -330,57 +326,55 @@ for (const language of ['en', 'zh-Hans'] as const) {
     await panel.getByRole('button', { name: c.callbacksRefresh, exact: true }).click()
     await expect(panel.getByText(c.callbacksPaused, { exact: true })).toBeVisible()
     await expect(panel.getByRole('alert')).toHaveText(c.callbacksErrorCredential)
-    const address = panel.getByRole('textbox', { name: c.callbacksAddress, exact: true })
+    const dedup = panel.getByRole('checkbox', { name: c.callbacksBodyDedup, exact: true })
     const token = panel.getByLabel(c.callbacksToken, { exact: true })
-    await address.fill('192.168.10.9')
+    await dedup.check()
     await token.fill('PRIVATE_CALLBACK_DRAFT_TOKEN')
     await page.evaluate(() => {
-      window.callbackFixture.failures.save = 'callback_bind'
+      window.callbackFixture.failures.save = 'callback_changed'
     })
     await panel.getByRole('button', { name: c.callbacksSave, exact: true }).click()
-    await expect(panel.getByRole('alert').filter({ hasText: c.callbacksErrorBind })).toBeVisible()
-    await expect(address).toHaveValue('192.168.10.9')
+    await expect(panel.getByRole('alert').filter({ hasText: c.callbacksErrorChanged })).toBeVisible()
+    await expect(dedup).toBeChecked()
     await expect(token).toHaveValue('PRIVATE_CALLBACK_DRAFT_TOKEN')
     await expect(panel.getByRole('button', { name: c.callbacksRotate, exact: true })).toBeDisabled()
     await page.evaluate(() => {
-      window.callbackFixture.failures.save = 'callback_validation'
+      window.callbackFixture.failures.save = 'callback_queue'
     })
     await panel.getByRole('button', { name: c.callbacksSave, exact: true }).click()
-    await expect(panel.getByRole('alert').filter({ hasText: c.callbacksErrorValidation })).toBeVisible()
-    expect(await page.evaluate(() => window.callbackFixture.status.config.bind_address)).toBe('127.0.0.1')
+    await expect(panel.getByRole('alert').filter({ hasText: c.callbacksErrorQueue })).toBeVisible()
+    expect(await page.evaluate(() => window.callbackFixture.status.config.body_dedup)).toBe(false)
     expect(await panel.textContent()).not.toContain('Raw callback fixture error')
   })
 
   test(`${language}: refresh and revision conflicts preserve dirty fields until explicit discard`, async ({ page }) => {
     const panel = await open(page, language)
-    const address = panel.getByRole('textbox', { name: c.callbacksAddress, exact: true })
+    const dedup = panel.getByRole('checkbox', { name: c.callbacksBodyDedup, exact: true })
     const token = panel.getByLabel(c.callbacksToken, { exact: true })
-    await address.fill('192.168.10.5')
+    await dedup.check()
     await token.fill('PRIVATE_CONFLICT_TOKEN')
     await page.evaluate(() => {
       window.callbackFixture.status.config = {
         revision: 'external',
         enabled: false,
-        bind_address: '127.0.0.2',
-        port: 34000,
+        body_dedup: false,
       }
     })
     await panel.getByRole('button', { name: c.callbacksRefresh, exact: true }).click()
     await expect(panel.getByText(c.callbacksStale, { exact: true })).toBeVisible()
-    await expect(address).toHaveValue('192.168.10.5')
+    await expect(dedup).toBeChecked()
     await expect(token).toHaveValue('PRIVATE_CONFLICT_TOKEN')
     await panel.getByRole('button', { name: c.callbacksSave, exact: true }).click()
     await expect(panel.getByRole('alert')).toHaveText(c.callbacksErrorChanged)
-    await expect(address).toHaveValue('192.168.10.5')
+    await expect(dedup).toBeChecked()
     await panel.getByRole('button', { name: c.callbacksReload, exact: true }).click()
     await expect(panel.getByText(c.callbacksDiscardPrompt, { exact: true })).toBeVisible()
     await panel.getByRole('button', { name: c.cancel, exact: true }).click()
     await expect(token).toHaveValue('PRIVATE_CONFLICT_TOKEN')
     await panel.getByRole('button', { name: c.callbacksReload, exact: true }).click()
     await panel.getByRole('button', { name: c.callbacksDiscard, exact: true }).click()
-    await expect(address).toHaveValue('127.0.0.2')
+    await expect(dedup).not.toBeChecked()
     await expect(token).toHaveValue('')
-    await expect(panel.getByRole('spinbutton', { name: c.callbacksPort, exact: true })).toHaveValue('34000')
     await expect(panel.getByText(c.callbacksStale, { exact: true })).toHaveCount(0)
   })
 
@@ -391,12 +385,12 @@ for (const language of ['en', 'zh-Hans'] as const) {
     })
     await panel.getByRole('button', { name: c.callbacksRefresh, exact: true }).click()
     await expect.poll(() => page.evaluate(() => window.callbackFixture.pending.status?.length)).toBe(1)
-    const address = panel.getByRole('textbox', { name: c.callbacksAddress, exact: true })
-    await address.fill('192.168.10.7')
+    const dedup = panel.getByRole('checkbox', { name: c.callbacksBodyDedup, exact: true })
+    await dedup.check()
     await panel.getByRole('button', { name: c.callbacksSave, exact: true }).click()
     await expect(panel.getByRole('status')).toHaveText(c.callbacksSaved)
     await release(page, 'status')
-    await expect(address).toHaveValue('192.168.10.7')
+    await expect(dedup).toBeChecked()
     await expect(panel.getByRole('button', { name: c.callbacksSave, exact: true })).toBeDisabled()
     expect(await page.evaluate(() => window.callbackFixture.status.config.revision)).toBe('saved-1')
   })
@@ -406,15 +400,15 @@ for (const language of ['en', 'zh-Hans'] as const) {
   }) => {
     await page.clock.install()
     const panel = await open(page, language)
-    const address = panel.getByRole('textbox', { name: c.callbacksAddress, exact: true })
-    await address.fill('192.168.10.8')
+    const dedup = panel.getByRole('checkbox', { name: c.callbacksBodyDedup, exact: true })
+    await dedup.check()
     await page.evaluate(() => {
       const state = window.callbackFixture
       state.status = {
-        config: { revision: 'external-poll', enabled: true, bind_address: '127.0.0.1', port: 33262 },
+        config: { revision: 'external-poll', enabled: true, body_dedup: false },
         token_saved: true,
         running: true,
-        endpoint: 'http://127.0.0.1:33262/api/v1/webhook/',
+        endpoint: 'http://127.0.0.1:3032/callback/',
         error_code: null,
       }
       state.receipts[0].items[0] = {
@@ -427,7 +421,7 @@ for (const language of ['en', 'zh-Hans'] as const) {
     await page.clock.runFor(5100)
     await expect(panel.getByText(c.callbacksRunning, { exact: true })).toBeVisible()
     await expect(panel.locator('[data-receipt-id="pending"]')).toContainText(c.callbacksState_processed)
-    await expect(address).toHaveValue('192.168.10.8')
+    await expect(dedup).toBeChecked()
     await expect(panel.getByRole('checkbox', { name: c.callbacksEnabled, exact: true })).not.toBeChecked()
     await expect(panel.getByText(c.callbacksStale, { exact: true })).toBeVisible()
   })

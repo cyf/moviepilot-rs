@@ -50,3 +50,8 @@ mod xml;
 
 pub use error::{AppError, Result};
 pub use service::Engine;
+
+pub fn in_docker_container() -> bool {
+    cfg!(target_os = "linux")
+        && std::env::var_os("DOCKER_CONTAINER").is_some_and(|value| value == "true")
+}

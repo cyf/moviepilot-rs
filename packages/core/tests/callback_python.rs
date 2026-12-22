@@ -1,4 +1,6 @@
 //! Real durable callback delivery into an unchanged-style optional Python handler.
+#[path = "common/callback_server.rs"]
+mod callback_server;
 use moviepilot_core::{
     callbacks::CallbackInput, media_server::connections::MediaServerConfig,
     models::PluginDeliveryState, vault::Vault, Engine, Result,
@@ -85,11 +87,9 @@ async fn durable_python_callback_delivery_preserves_upstream_model_and_reviews_h
         )
         .unwrap();
     let token = engine.rotate_media_server_callback_token("").await.unwrap();
-    let socket = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    callback_server::start(&engine).await;
     let mut config = token.status.config;
     config.enabled = true;
-    config.port = socket.local_addr().unwrap().port();
-    drop(socket);
     engine
         .save_media_server_callbacks(config, None)
         .await
@@ -125,7 +125,7 @@ async fn durable_python_callback_delivery_preserves_upstream_model_and_reviews_h
     assert_eq!(saved["value"]["media_source"], "themoviedb");
     assert_eq!(saved["value"]["media_id"], "123");
     assert!(saved["value"].get("tmdb_id").is_none());
-    engine.stop_media_server_callbacks().await.unwrap();
+    engine.stop_mcp_server().await.unwrap();
     let plugin = engine
         .plugin_catalog()
         .unwrap()
