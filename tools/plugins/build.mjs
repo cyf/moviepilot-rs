@@ -54,7 +54,7 @@ for (const { name, source, member, manifest } of plugins) {
   await mkdir(directory, { recursive: true })
   await copyFile(join(metadata.target_directory, 'debug', executable), join(directory, executable))
   await copyFile(join(source, 'README.md'), join(directory, 'README.md'))
-  await copyFile(join(workspaceRoot, 'LICENSE'), join(directory, 'LICENSE'))
+  await copyFile(join(workspaceRoot, 'LICENSE.md'), join(directory, 'LICENSE.md'))
   await writeFile(join(directory, 'manifest.json'), `${JSON.stringify({ ...manifest, executable }, null, 2)}\n`)
   console.log(`Plugin package: ${directory}`)
 }

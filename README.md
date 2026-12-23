@@ -54,4 +54,4 @@ The automation engine lives in `packages/core`, daemon lifecycle and local commu
 
 ## License
 
-This project is based on MoviePilot and is distributed under the GNU General Public License v3.0. [License](LICENSE)
+This project is based on MoviePilot and is distributed under the GNU General Public License v3.0. [License](LICENSE.md)

@@ -54,4 +54,4 @@ docker exec -it moviepilot mpc init
 
 ## 许可证
 
-本项目基于 MoviePilot，使用 GNU 通用公共许可证第 3 版发布。[许可证](LICENSE)
+本项目基于 MoviePilot，使用 GNU 通用公共许可证第 3 版发布。[许可证](LICENSE.md)

@@ -333,4 +333,4 @@ synthesize so a stray filesystem `app` package can never shadow the shim.
 
 ## License
 
-See the repository [LICENSE](../../LICENSE).
+See the repository [LICENSE.md](../../LICENSE.md).
