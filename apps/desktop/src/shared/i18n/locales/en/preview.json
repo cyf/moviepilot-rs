@@ -3,7 +3,7 @@
   "activeDownloads": "Active downloads",
   "added": "Added",
   "all": "All",
-  "appearance": "Appearance & language",
+  "appearance": "Appearance",
   "appLauncher": "App center",
   "automationRules": "Automation rules",
   "browse": "Browse media",
@@ -35,10 +35,10 @@
   "saveAppearance": "Save changes",
   "saved": "Settings saved",
   "searchDownloads": "Search downloads",
-  "servicesConnections": "Services & connections",
+  "servicesConnections": "Connections",
   "status": "Status",
-  "storageOrganization": "Storage & organization",
-  "systemBackups": "System & backups",
+  "storageOrganization": "File organization",
+  "systemBackups": "Maintenance",
   "systemMode": "Follow system",
   "themeColorLabel": "Theme color"
 }

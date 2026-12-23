@@ -1,5 +1,10 @@
 import { Button } from '@fluentui/react-components'
-import { ArrowSwapRegular, SettingsRegular } from '@fluentui/react-icons'
+import {
+  ArrowSwapRegular,
+  PanelLeftContractRegular,
+  PanelLeftExpandRegular,
+  SettingsRegular,
+} from '@fluentui/react-icons'
 import type { ComponentProps, Ref } from 'react'
 import { AppCenter } from '@/features/appcenter/AppCenter'
 import { HuePicker } from '@/features/settings/HuePicker'
@@ -14,6 +19,8 @@ export function WorkspaceToolbar({
   page,
   appearance,
   drawer,
+  collapsed,
+  toggleSidebar,
   appsOpen,
   hueOpen,
   native,
@@ -31,6 +38,8 @@ export function WorkspaceToolbar({
   page: Page
   appearance: Appearance
   drawer: boolean
+  collapsed: boolean
+  toggleSidebar: () => void
   appsOpen: boolean
   hueOpen: boolean
   native?: ComponentProps<typeof WindowControls> & { drag: (event: MouseEvent) => void }
@@ -46,6 +55,7 @@ export function WorkspaceToolbar({
   openAppearance: () => void
 }) {
   const { t } = useTranslation()
+  const sidebarLabel = t(collapsed ? 'expandSidebar' : 'collapseSidebar')
   return (
     /* biome-ignore lint/a11y/noStaticElementInteractions: Native window dragging requires the primary pointer press. */
     <header
@@ -53,6 +63,17 @@ export function WorkspaceToolbar({
       className={native ? 'topbar fluent-topbar native-titlebar' : 'topbar fluent-topbar'}
       onMouseDown={native ? (event) => native.drag(event.nativeEvent) : undefined}
     >
+      <Button
+        className="sidebar-toggle"
+        data-control="sidebar"
+        appearance="subtle"
+        icon={collapsed ? <PanelLeftExpandRegular /> : <PanelLeftContractRegular />}
+        aria-label={sidebarLabel}
+        title={sidebarLabel}
+        aria-controls="page-navigation"
+        aria-expanded={!collapsed}
+        onClick={toggleSidebar}
+      />
       <Toolbar
         page={page}
         labels={navigationLabels(t)}
@@ -103,6 +124,7 @@ export function WorkspaceToolbar({
 export function WorkspaceSidebar({
   page,
   open,
+  collapsed,
   subscriptions,
   sidebar,
   navigate,
@@ -112,6 +134,7 @@ export function WorkspaceSidebar({
 }: {
   page: Page
   open: boolean
+  collapsed: boolean
   subscriptions: number
   sidebar: Ref<HTMLElement>
   navigate: (page: Page) => void
@@ -120,28 +143,40 @@ export function WorkspaceSidebar({
   switchServer?: () => void
 }) {
   const { t } = useTranslation()
+  const serverName =
+    server &&
+    [t(server.target === 'local' ? 'serverLocal' : 'serverRemote'), server.endpoint && new URL(server.endpoint).host]
+      .filter(Boolean)
+      .join(' · ')
+  const serverLabel = [t('switchServer'), serverName].join(' · ')
   return (
     <>
       <aside
         id="page-navigation"
         ref={sidebar}
+        data-collapsed={collapsed}
         className={open ? 'sidebar fluent-sidebar open' : 'sidebar fluent-sidebar'}
       >
-        <Sidebar page={page} labels={navigationLabels(t)} subscriptions={subscriptions} navigate={navigate} />
+        <Sidebar
+          page={page}
+          labels={navigationLabels(t)}
+          groupLabel={t}
+          subscriptions={subscriptions}
+          navigate={navigate}
+        />
         {server && switchServer && (
           <div className="sidebar-bottom">
             <Button
               className="profile server-switch"
+              title={serverLabel}
+              aria-label={serverLabel}
               appearance="subtle"
               icon={<ArrowSwapRegular />}
               onClick={switchServer}
             >
               <span className="server-switch-label">
                 {t('switchServer')}
-                <small title={server.endpoint ?? undefined}>
-                  {t(server.target === 'local' ? 'serverLocal' : 'serverRemote')}
-                  {server.endpoint && ` \u00b7 ${new URL(server.endpoint).host}`}
-                </small>
+                <small title={server.endpoint ?? undefined}>{serverName}</small>
               </span>
             </Button>
           </div>

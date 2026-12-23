@@ -45,7 +45,7 @@ test('configure Transmission independently, test saved settings and submit in bo
   group = page.getByRole('group', { name: 'Downloader', exact: true })
   await expect(group.getByRole('combobox', { name: 'Downloader', exact: true })).toHaveValue('transmission')
   await expect(group.getByRole('textbox', { name: 'Username', exact: true })).toHaveValue('transmission-user')
-  await navigate(page, 'Appearance & language')
+  await navigate(page, 'Appearance')
   await page.getByRole('combobox', { name: 'Language', exact: true }).selectOption('zh-Hans')
   await page.getByRole('combobox', { name: '主题', exact: true }).selectOption('dark')
   await navigate(page, '下载器配置')

@@ -160,7 +160,7 @@ export async function smokeCallbacks(page, waitForNative, profile) {
       const english = language === 'en'
       const labels = english
         ? {
-            settings: 'Services & connections',
+            settings: 'Connections',
             title: 'Media server callbacks',
             dedup: 'Reuse identical callback payloads',
             enabled: 'Enable callbacks',
@@ -185,7 +185,7 @@ export async function smokeCallbacks(page, waitForNative, profile) {
             identity: 'Metadata: themoviedb · 42',
           }
         : {
-            settings: '服务与连接',
+            settings: '连接配置',
             title: '媒体服务器回调',
             dedup: '复用相同回调内容',
             enabled: '启用回调',

@@ -40,7 +40,7 @@ const SiteRow = component<
       <article className={'site-card'}>
         <div className={'record-main'}>
           <div className={'section-heading'}>
-            <h2>{renderedSite.config.name}</h2>
+            <h3>{renderedSite.config.name}</h3>
             <span className={joinClasses(['badge', renderedSite.config.enabled ? 'completed' : ''])}>
               {t(renderedSite.config.enabled ? 'enabled' : 'disabled')}
             </span>
@@ -51,6 +51,8 @@ const SiteRow = component<
             {' · '}
             {t('sitePriorityValue', { priority: renderedSite.config.priority })}
           </p>
+        </div>
+        <div className="site-health">
           <p className={'helper'}>{t(renderedSite.credential_saved ? 'credentialSaved' : 'siteNoCredentials')}</p>
           {renderedBudgetLabel ? (
             <p className={'helper'}>
@@ -64,7 +66,7 @@ const SiteRow = component<
             </p>
           ) : null}
           {renderedFailures ? (
-            <p className={'helper'}>{t('siteSearchBudgetFailures', { count: renderedFailures })}</p>
+            <p className="helper site-failures">{t('siteSearchBudgetFailures', { count: renderedFailures })}</p>
           ) : null}
           {renderedCheckedAt ? <p className={'helper'}>{t('siteCheckedAt', { date: renderedCheckedAt })}</p> : null}
           {renderedFailure ? (

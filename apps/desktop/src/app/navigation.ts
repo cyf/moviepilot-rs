@@ -32,11 +32,38 @@ export function isSettingsPage(page: Page): page is SettingsPage {
 
 export type Section = 'media' | 'automation' | 'organize' | 'manage'
 
+const sidebarKey = 'moviepilot.sidebar.collapsed'
+
+export function readSidebarCollapsed() {
+  try {
+    return localStorage.getItem(sidebarKey) === 'true'
+  } catch {
+    return false
+  }
+}
+
+export function rememberSidebarCollapsed(collapsed: boolean) {
+  try {
+    localStorage.setItem(sidebarKey, String(collapsed))
+  } catch {
+    // The in-memory choice still works when local storage is unavailable.
+  }
+}
+
+export const manageGroups = [
+  { label: 'manageGeneral', pages: ['settingsAppearance', 'settingsSystem'] },
+  { label: 'manageServices', pages: ['settingsConnections', 'settingsDownloaders', 'sites', 'plugins'] },
+  { label: 'manageRules', pages: ['settingsOrganization', 'settingsAutomation', 'notifications'] },
+] as const
+
 export const sections: ReadonlyArray<{ id: Section; pages: readonly [Page, ...Page[]] }> = [
   { id: 'media', pages: ['overview', 'discover', 'music', 'search'] },
   { id: 'automation', pages: ['subscriptions', 'downloads', 'workflows', 'assistant'] },
   { id: 'organize', pages: ['library', 'intake', 'storage'] },
-  { id: 'manage', pages: [...settingsPages, 'sites', 'plugins', 'notifications'] },
+  {
+    id: 'manage',
+    pages: [...manageGroups[0].pages, ...manageGroups[1].pages, ...manageGroups[2].pages],
+  },
 ]
 
 export const sectionOfPage = {} as Record<Page, Section>

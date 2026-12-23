@@ -300,7 +300,7 @@ test('paged discovery keeps applied filters and rejects late category responses'
     page: 1,
     sort: 'popularity',
   })
-  await navigate(page, 'Appearance & language')
+  await navigate(page, 'Appearance')
   await expect(page.getByRole('heading', { name: 'Search results', exact: true })).toBeHidden()
   expect(errors).toEqual([])
 })
@@ -331,7 +331,7 @@ test('late season responses cannot change subscription bounds and unavailable de
   await expect(dialog.getByRole('alert')).toContainText('The service rejected your credentials. Check Settings.')
   await expect(dialog.getByRole('button', { name: 'Find releases' })).toBeEnabled()
   await dialog.getByRole('button', { name: 'Close', exact: true }).click()
-  await navigate(page, 'Appearance & language')
+  await navigate(page, 'Appearance')
   await page.getByRole('combobox', { name: 'Language', exact: true }).selectOption('zh-Hans')
   await page.getByRole('combobox', { name: '主题', exact: true }).selectOption('light')
   await navigate(page, '发现')
@@ -415,7 +415,7 @@ test('title, person and season views preserve explicit subscription limits in bo
     season: 2,
     end_episode: null,
   })
-  await navigate(page, 'Appearance & language')
+  await navigate(page, 'Appearance')
   await page.getByRole('combobox', { name: 'Language', exact: true }).selectOption('zh-Hans')
   await page.getByRole('combobox', { name: '主题', exact: true }).selectOption('dark')
   await page.getByRole('button', { name: '保存设置', exact: true }).click()

@@ -61,9 +61,7 @@ export async function smokePeople(page) {
         animations: 'disabled',
       })
       await region.getByRole('button', { name: english ? 'Open settings' : '打开设置', exact: true }).click()
-      await page
-        .getByRole('heading', { name: english ? 'Services & connections' : '服务与连接', exact: true })
-        .waitFor()
+      await page.getByRole('heading', { name: english ? 'Connections' : '连接配置', exact: true }).waitFor()
     }
     assert.deepEqual(await subscriptionRevisions(), subscriptions)
     console.log(

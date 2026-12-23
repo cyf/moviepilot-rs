@@ -207,7 +207,7 @@ for (const language of ['en', 'zh-Hans'] as const) {
       await expect(controls.getByRole('button')).toHaveCount(3)
       await expect(page.locator('html')).toHaveAttribute('data-theme', theme)
       await expect(page.locator('html')).toHaveAttribute('lang', language)
-      for (const width of [900, 1440, 360]) {
+      for (const width of [721, 801, 900, 951, 1151, 1440, 360]) {
         await page.setViewportSize({ width, height: 900 })
         const bounds = await controls.boundingBox()
         const closeBounds = await close.boundingBox()
@@ -219,6 +219,11 @@ for (const language of ['en', 'zh-Hans'] as const) {
         expect(bounds.y + bounds.height).toBeLessThanOrEqual(topbarBounds.y + 64)
         expect(closeBounds.x + closeBounds.width).toBeGreaterThanOrEqual(bounds.x + bounds.width - 1)
         expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width)
+        const sectionNav = page.locator('.topbar .section-nav')
+        expect(
+          await sectionNav.evaluate((el) => el.scrollWidth - el.clientWidth),
+          `hidden navigation at ${width}`,
+        ).toBeLessThanOrEqual(1)
         if (width === 1440 || width === 360)
           await page.screenshot({
             path: test.info().outputPath(`titlebar-${width}.png`),

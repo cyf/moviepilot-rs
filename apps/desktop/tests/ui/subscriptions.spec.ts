@@ -303,7 +303,7 @@ test('configure episode upgrades and RSS, then reconcile a submission in both la
   await legacy.getByRole('button', { name: 'Already in downloader', exact: true }).click()
   await expect(page.getByText('S01 E02', { exact: false })).toBeVisible()
   await expect(page.getByText('Submitted', { exact: true })).toBeVisible()
-  await navigate(page, 'Appearance & language')
+  await navigate(page, 'Appearance')
   await page.getByRole('combobox', { name: 'Language', exact: true }).selectOption('zh-Hans')
   await expect(page.locator('.nav-item[aria-label="订阅"]')).toHaveCount(1)
   await navigate(page, '订阅')

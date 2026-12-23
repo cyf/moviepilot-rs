@@ -33,7 +33,7 @@ test('configure Plex, synchronize and browse episodes, then preserve inventory a
   page.on('pageerror', (error) => errors.push(error.message))
   await page.addInitScript(initializeServerFixture)
   await page.goto('/')
-  await navigate(page, 'Services & connections')
+  await navigate(page, 'Connections')
   await page.getByRole('combobox', { name: 'Media server', exact: true }).selectOption('plex')
   await expect(
     page.getByText('For Plex, enter a server access token. Tokens remain in the operating system credential store.', {
@@ -98,7 +98,7 @@ test('configure Plex, synchronize and browse episodes, then preserve inventory a
   await expect.poll(() => artwork.evaluate((element: HTMLImageElement) => element.naturalWidth)).toBe(160)
   await page.screenshot({ path: 'test-results/ui/server-artwork-en-light.png', animations: 'disabled' })
   await page.getByRole('dialog').getByRole('button', { name: 'Close', exact: true }).click()
-  await navigate(page, 'Appearance & language')
+  await navigate(page, 'Appearance')
   await page.getByRole('combobox', { name: 'Language', exact: true }).selectOption('zh-Hans')
   await page.getByRole('combobox', { name: '主题', exact: true }).selectOption('dark')
   await navigate(page, '总览')

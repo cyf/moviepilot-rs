@@ -178,7 +178,6 @@ input:focus, select:focus { box-shadow: 0 0 0 3px color-mix(in oklab, var(--gree
 .workflow-resource-fields{border:0;padding:0;margin:16px 0;min-width:0}
 .workflow-resource-fields>label{margin:14px 0}
 
-.subscription-tabs { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 24px; }
 .feed-error { color: var(--error-text); font-size: 12px; margin-top: 12px; }
 .library-actions { align-items: flex-start; flex-wrap: wrap; }
 .library-actions > div:first-child { flex: 1; min-width: 200px; }

@@ -81,7 +81,12 @@ export function LibraryInventoryView({
   return (
     <div className="library-inventory">
       <div className="library-review-actions library-inventory-heading">
-        {libraryPath && <p className="library-review-muted">{displayPath(libraryPath)}</p>}
+        {libraryPath && (
+          <div className="library-location">
+            <span className="library-review-muted">{t('libraryScanRoot')}</span>
+            <strong>{displayPath(libraryPath)}</strong>
+          </div>
+        )}
         <div className="library-review-actions">
           {serverConfigured && (
             <Button icon={<ArrowClockwiseRegular />} disabled={busy || !available} onClick={commands.refresh}>
@@ -125,13 +130,7 @@ export function LibraryInventoryView({
       <div className="library-review-actions library-inventory-controls">
         <fieldset className="library-review-actions library-inventory-tabs" aria-label={t('library')}>
           {(Object.keys(tabs) as InventoryTab[]).map((id) => (
-            <ToggleButton
-              key={id}
-              size="small"
-              appearance="subtle"
-              checked={id === tab}
-              onClick={() => commands.selectTab(id)}
-            >
+            <ToggleButton key={id} appearance="subtle" checked={id === tab} onClick={() => commands.selectTab(id)}>
               {t(tabs[id])}
             </ToggleButton>
           ))}
@@ -185,7 +184,6 @@ export function LibraryInventoryView({
                 </div>
                 <div className="library-review-actions library-inventory-file-actions">
                   <Badge
-                    size="small"
                     appearance="tint"
                     color={availability === 'missing' || availability === 'unavailable' ? 'danger' : 'subtle'}
                   >

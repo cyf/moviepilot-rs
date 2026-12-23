@@ -7,11 +7,13 @@ import {
   Spinner,
 } from '@fluentui/react-components'
 import { ArrowClockwiseRegular, DismissRegular } from '@fluentui/react-icons'
+import type { ReactNode } from 'react'
 import { useTranslation } from '@/shared/i18n/useTranslation'
 
 type Props = {
   title: string
   subtitle: string
+  actions?: ReactNode
   loading: boolean
   refreshing: boolean
   error: string
@@ -19,7 +21,7 @@ type Props = {
   dismiss: () => void
 }
 
-export function PageHeader({ title, subtitle, loading, refreshing, error, refresh, dismiss }: Props) {
+export function PageHeader({ title, subtitle, actions, loading, refreshing, error, refresh, dismiss }: Props) {
   const { t } = useTranslation()
   return (
     <>
@@ -28,6 +30,7 @@ export function PageHeader({ title, subtitle, loading, refreshing, error, refres
           <h1>{title}</h1>
           {subtitle && <p>{subtitle}</p>}
         </div>
+        {actions}
         {refresh && (
           <Button
             disabled={refreshing}

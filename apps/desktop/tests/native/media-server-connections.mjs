@@ -121,7 +121,7 @@ export async function smokeMediaServerConnections(page, waitForNative) {
         },
       })
       await page.reload()
-      await navigate(page, english ? 'Services & connections' : '服务与连接')
+      await navigate(page, english ? 'Connections' : '连接配置')
       const panel = page.getByRole('region', {
         name: english ? 'Media server connections' : '媒体服务器连接',
         exact: true,

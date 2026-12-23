@@ -15,6 +15,7 @@ export async function smokeWindowChrome(page, pid, waitForNative) {
   const bounds = await controls.boundingBox()
   const viewport = await page.evaluate(() => ({
     width: window.innerWidth,
+    height: window.innerHeight,
     client: document.documentElement.clientWidth,
   }))
   console.log('Native titlebar geometry:', { bounds, viewport })
@@ -139,6 +140,8 @@ if ($taskWindow -eq [IntPtr]::Zero) { throw 'Minimized native smoke window is mi
   await waitForNative(async () => !(await query('is_minimized')), 'Fixture restore after minimize failed')
   await maximize.waitFor()
   await page.screenshot({ path: 'test-results/native/window-titlebar.png' })
+  // Keep the restored viewport for business scenarios if Windows minimizes the CEF surface.
+  await page.setViewportSize({ width: viewport.width, height: viewport.height })
   console.log(
     'PASS: native resizable window, F11 fullscreen, right-aligned controls, minimize, maximize/restore, topbar double press and controls through single and nested modals.',
   )

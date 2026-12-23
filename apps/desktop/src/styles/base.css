@@ -31,7 +31,7 @@
   .local-badge{display:none}
   .palette-panel{width:min(292px,calc(100vw - 24px));max-height:calc(100dvh - 90px);overflow-y:auto}
 }
-@media(max-width:480px){
+@media(max-width:640px){
   .topbar{height:104px;flex-wrap:wrap;align-content:center;row-gap:6px;padding-block:8px}
   .section-nav{order:1;flex:1 0 100%}
   .section-tab{flex:1;justify-content:center;padding:8px 6px}

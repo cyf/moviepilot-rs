@@ -83,7 +83,6 @@ export function SiteStatistics({
           </div>
         )}
         <section aria-label={t('siteStatsAggregate')} className="site-stats-summary">
-          <h3>{t('siteStatsAggregate')}</h3>
           <dl className="aggregate-grid">
             {aggregate.map(({ label, value }) => (
               <div key={label}>

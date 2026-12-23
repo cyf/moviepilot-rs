@@ -162,7 +162,7 @@ try {
     .fill('Appearance')
   await page.keyboard.press('Tab')
   await page.keyboard.press('Enter')
-  await page.getByRole('heading', { name: 'Appearance & language', exact: true }).waitFor()
+  await page.getByRole('heading', { name: 'Appearance', exact: true }).waitFor()
   await waitForNative(
     () => page.locator('main').evaluate((element) => element === document.activeElement),
     'App-center navigation did not focus the selected page',
@@ -184,7 +184,7 @@ try {
   assert.equal(await paletteTrigger.getAttribute('aria-expanded'), 'false')
   await paletteTrigger.click()
   await page.locator('.palette-panel').getByRole('button', { name: 'Open appearance settings', exact: true }).click()
-  await page.getByRole('heading', { name: 'Appearance & language', exact: true }).waitFor()
+  await page.getByRole('heading', { name: 'Appearance', exact: true }).waitFor()
   assert.equal(await page.locator('.palette-panel').count(), 0)
   assert.equal(await page.locator('.section-tab[data-section="manage"]').getAttribute('aria-current'), 'page')
   await waitForNative(
@@ -193,7 +193,7 @@ try {
   )
   assert.equal(await page.locator('.theme-color-field input').inputValue(), '150')
   await page.getByRole('combobox', { name: 'Theme', exact: true }).selectOption('light')
-  await navigate(page, 'Services & connections')
+  await navigate(page, 'Connections')
   // Test listener configuration without issuing a client token.
   const mcpPanel = page.getByRole('region', { name: 'Remote API and MCP', exact: true })
   await mcpPanel.getByRole('button', { name: 'Remote API and MCP', exact: true }).click()
@@ -218,7 +218,7 @@ try {
   )
   await mcpPanel.screenshot({ path: 'test-results/native/mcp-en-light.png', animations: 'disabled' })
   await mcpPanel.getByRole('button', { name: 'Remote API and MCP', exact: true }).click()
-  await navigate(page, 'Appearance & language')
+  await navigate(page, 'Appearance')
   await page.getByRole('combobox', { name: 'Language', exact: true }).selectOption('zh-Hans')
   await page.getByRole('combobox', { name: '主题', exact: true }).selectOption('dark')
   await navigate(page, '自动化规则')
@@ -229,7 +229,7 @@ try {
   const defaultDownloadDirectory = page.getByRole('textbox', { name: '默认下载目录', exact: true })
   assert.equal(await defaultDownloadDirectory.inputValue(), '')
   await defaultDownloadDirectory.fill('/remote-downloads')
-  await navigate(page, '存储与整理')
+  await navigate(page, '文件整理')
   const globalRecognition = page.getByRole('group', { name: '全局识别词', exact: true })
   await globalRecognition
     .getByRole('textbox', { name: '自定义识别词', exact: true })
@@ -283,7 +283,7 @@ try {
     hue: 150,
   })
   // A transient toast follows the current language; an unsaved preview does not replace saved preferences.
-  await navigate(page, '外观与语言')
+  await navigate(page, '外观')
   await page.getByRole('combobox', { name: '语言', exact: true }).selectOption('en')
   await page.getByRole('status').filter({ hasText: 'Settings saved.' }).waitFor()
   await page.getByRole('combobox', { name: 'Theme', exact: true }).selectOption('light')
@@ -341,10 +341,10 @@ try {
   }
   await page.screenshot({ path: 'test-results/native/collections-zh-Hans-dark.png', animations: 'disabled' })
   await page.getByRole('button', { name: '打开设置', exact: true }).click()
-  await page.getByRole('heading', { name: '服务与连接', exact: true }).waitFor()
+  await page.getByRole('heading', { name: '连接配置', exact: true }).waitFor()
   await navigate(page, '下载器配置')
   assert.equal(await defaultDownloadDirectory.inputValue(), '/remote-downloads')
-  await navigate(page, '存储与整理')
+  await navigate(page, '文件整理')
   assert.equal(await page.getByRole('textbox', { name: '电影命名模板', exact: true }).inputValue(), namingRule)
   assert.equal(
     await page
@@ -366,7 +366,7 @@ try {
   assert(savedMcp.config.tools.includes('moviepilot_start_workflow'))
   assert.equal(savedMcp.credential_saved, true)
   assert.equal(savedMcp.running, false)
-  await navigate(page, '服务与连接')
+  await navigate(page, '连接配置')
   const localizedMcp = page.getByRole('region', { name: '远程 API 与 MCP', exact: true })
   await localizedMcp.getByRole('button', { name: '远程 API 与 MCP', exact: true }).click()
   await localizedMcp.getByText('API 与 MCP 服务已停止', { exact: true }).waitFor()
@@ -437,7 +437,7 @@ try {
   })
   assert.equal(nativeClassification.result.snapshot.effective.category_id, 'native-series')
   assert.deepEqual(nativeClassification.result.snapshot.labels, ['native'])
-  await navigate(page, '存储与整理')
+  await navigate(page, '文件整理')
   const classificationPanel = page.getByRole('region', { name: '媒体分类', exact: true })
   await classificationPanel.getByRole('button', { name: '重新加载已发布策略', exact: true }).click()
   await classificationPanel.getByRole('textbox', { name: '名称', exact: true }).first().waitFor()
@@ -607,6 +607,7 @@ try {
   await page.getByText('MoviePilot Desktop 测试通知', { exact: true }).first().waitFor()
   await page.screenshot({ path: 'test-results/native/notifications-zh-Hans-dark.png', animations: 'disabled' })
   await page.getByRole('dialog', { name: '发送历史', exact: true }).press('Escape')
+  await page.getByRole('dialog', { name: '发送历史', exact: true }).waitFor({ state: 'hidden' })
   // Exercise every new provider's real form/serde boundary without secrets or external sends.
   for (const kind of ['ding_talk', 'feishu', 'synology_chat', 'voce_chat']) {
     await page.getByRole('button', { name: '通知渠道', exact: true }).click()
@@ -636,9 +637,11 @@ try {
     await row.locator('.badge').filter({ hasText: '失败' }).waitFor()
     await row.locator('.feed-error').filter({ hasText: '请检查已保存的令牌或 Webhook 地址' }).waitFor()
     await page.getByRole('dialog', { name: '发送历史', exact: true }).press('Escape')
+    await page.getByRole('dialog', { name: '发送历史', exact: true }).waitFor({ state: 'hidden' })
     await page.getByRole('button', { name: '通知渠道', exact: true }).click()
     await card.getByRole('button', { name: '暂停', exact: true }).click()
     await page.getByRole('dialog', { name: '通知渠道', exact: true }).press('Escape')
+    await page.getByRole('dialog', { name: '通知渠道', exact: true }).waitFor({ state: 'hidden' })
   }
   await page.reload()
   await page.getByRole('heading', { name: '总览' }).waitFor()

@@ -380,7 +380,7 @@ export async function smokeMusic(page, waitForNative) {
         .waitFor()
       await smokeAlbumSubscriptions(page, waitForNative, albumId, editionId, english)
       await smokeMusicServers(page, waitForNative, albumId, editionId, english)
-      await navigate(page, english ? 'Services & connections' : '服务与连接')
+      await navigate(page, english ? 'Connections' : '连接配置')
       assert.equal(
         await page
           .getByRole('textbox', { name: english ? 'MusicBrainz API URL' : 'MusicBrainz API 地址', exact: true })

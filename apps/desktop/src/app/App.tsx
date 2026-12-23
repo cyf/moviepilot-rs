@@ -2,7 +2,7 @@ import { listen, type UnlistenFn } from '@tauri-apps/api/event'
 import { ArrowRight, Check, LoaderCircle, Monitor, Music2, Plus, Trash2, X } from 'lucide-react'
 import { createElement } from 'react'
 import { animatePage } from '@/app/motion'
-import { allPages, isSettingsPage, type Page } from '@/app/navigation'
+import { allPages, isSettingsPage, type Page, readSidebarCollapsed, rememberSidebarCollapsed } from '@/app/navigation'
 import { OverviewWorkspace } from '@/app/OverviewWorkspace'
 import { PageHeader } from '@/app/PageHeader'
 import { WorkspaceSidebar, WorkspaceToolbar } from '@/app/WorkspaceNavigation'
@@ -57,6 +57,7 @@ import type { QueryMode, SearchQueryView } from '@/features/search/ResourceQuery
 import { ResourceWorkspace } from '@/features/search/ResourceWorkspace'
 import { AppearanceFields } from '@/features/settings/AppearanceFields'
 import { AutomationFields } from '@/features/settings/AutomationFields'
+import { ConnectionMenu } from '@/features/settings/ConnectionMenu'
 import { MemoryCache, SaveSettings } from '@/features/settings/SettingsControls'
 import SitesPanel from '@/features/sites/SitesPanel'
 import StoragePanel from '@/features/storage/StoragePanel'
@@ -318,12 +319,13 @@ const App = component<{
   )
   const paletteOpen = observableState(false)
   const sidebarOpen = observableState(false)
+  const sidebarCollapsed = observableState(readSidebarCollapsed())
   const appCenterOpen = observableState(false)
   const palettePanel = observableState<HTMLElement | null>(null)
   const toolbar = observableState<HTMLElement | null>(null)
   const chromeAppearance = derived(() => ({ ...normalizeAppearance(settings.value), hue: hue.value }))
 
-  function toolbarControl(control: 'drawer' | 'apps' | 'hue') {
+  function toolbarControl(control: 'drawer' | 'sidebar' | 'apps' | 'hue') {
     return toolbar.value?.querySelector<HTMLButtonElement>(`[data-control="${control}"]`) ?? null
   }
   const appearanceField = elementRef<HTMLElement | null>(null)
@@ -374,7 +376,9 @@ const App = component<{
     // A browser can blur a control as soon as the media query hides it, before
     // delivering this event. Retain its focus destination across that layout.
     const focused = document.activeElement === document.body ? focusedNavigationControl : document.activeElement
-    const focusHidden = event.matches ? sidebar.value?.contains(focused) : focused === toolbarControl('drawer')
+    const focusHidden = event.matches
+      ? sidebar.value?.contains(focused) || focused === toolbarControl('sidebar')
+      : focused === toolbarControl('drawer')
     // Desktop always exposes the sidebar. Returning to a narrow window starts
     // with a closed drawer, with keyboard focus on a control that remains visible.
     sidebarOpen.value = false
@@ -387,7 +391,11 @@ const App = component<{
     if (!(event.target instanceof Node)) return
     if (event.type === 'focusin' && event.target instanceof HTMLElement && event.target !== document.body)
       focusedNavigationControl =
-        sidebar.value?.contains(event.target) || toolbarControl('drawer')?.contains(event.target) ? event.target : null
+        sidebar.value?.contains(event.target) ||
+        toolbarControl('drawer')?.contains(event.target) ||
+        toolbarControl('sidebar')?.contains(event.target)
+          ? event.target
+          : null
     else if (
       event.type === 'pointerdown' &&
       !sidebar.value?.contains(event.target) &&
@@ -1633,6 +1641,7 @@ const App = component<{
     const renderedPage = page.value
     const renderedChromeAppearance = chromeAppearance.value
     const renderedSidebarOpen = sidebarOpen.value
+    const renderedSidebarCollapsed = sidebarCollapsed.value
     const renderedAppCenterOpen = appCenterOpen.value
     const renderedPaletteOpen = paletteOpen.value
     const renderedWindowMaximized = windowMaximized.value
@@ -1740,6 +1749,12 @@ const App = component<{
               page: renderedPage,
               appearance: renderedChromeAppearance,
               drawer: renderedSidebarOpen,
+              collapsed: renderedSidebarCollapsed,
+              toggleSidebar: () => {
+                closePopover()
+                sidebarCollapsed.value = !sidebarCollapsed.value
+                rememberSidebarCollapsed(sidebarCollapsed.value)
+              },
               appsOpen: renderedAppCenterOpen,
               hueOpen: renderedPaletteOpen,
               native: nativeWindow
@@ -1774,6 +1789,7 @@ const App = component<{
               {createElement(WorkspaceSidebar, {
                 page: renderedPage,
                 open: renderedSidebarOpen,
+                collapsed: renderedSidebarCollapsed,
                 subscriptions: renderedDashboard.subscriptions,
                 sidebar: setSidebarRef,
                 navigate: go,
@@ -1802,6 +1818,7 @@ const App = component<{
                   <div className="shell-component">
                     {createElement(PageHeader, {
                       title: t(renderedPage),
+                      actions: renderedPage === 'settingsConnections' ? createElement(ConnectionMenu) : undefined,
                       subtitle: renderedSubtitle,
                       loading: working('boot') || working('page'),
                       refreshing: working('page'),
@@ -2075,40 +2092,26 @@ const App = component<{
                   </>
                 ) : renderedPage === 'library' ? (
                   <>
-                    <fieldset aria-label={t('library')} className={'subscription-tabs'} data-screen-app={''}>
-                      <button
-                        type={'button'}
-                        aria-pressed={renderedLibraryView === 'local'}
-                        onClick={() => {
-                          libraryView.value = 'local'
-                        }}
-                        className={joinClasses(['button', renderedLibraryView === 'local' ? 'primary' : 'secondary'])}
-                        data-screen-app={''}
-                      >
-                        {t('localLibrary')}
-                      </button>
-                      <button
-                        type={'button'}
-                        aria-pressed={renderedLibraryView === 'server'}
-                        onClick={() => {
-                          libraryView.value = 'server'
-                        }}
-                        className={joinClasses(['button', renderedLibraryView === 'server' ? 'primary' : 'secondary'])}
-                        data-screen-app={''}
-                      >
-                        {t('serverLibrary')}
-                      </button>
-                      <button
-                        type={'button'}
-                        aria-pressed={renderedLibraryView === 'history'}
-                        onClick={() => {
-                          openOrganizationHistory(null)
-                        }}
-                        className={joinClasses(['button', renderedLibraryView === 'history' ? 'primary' : 'secondary'])}
-                        data-screen-app={''}
-                      >
-                        {t('organizationHistory')}
-                      </button>
+                    <fieldset aria-label={t('library')} className="library-views">
+                      {(
+                        [
+                          ['local', 'localLibrary'],
+                          ['server', 'serverLibrary'],
+                          ['history', 'organizationHistory'],
+                        ] as const
+                      ).map(([view, label]) => (
+                        <button
+                          key={view}
+                          type="button"
+                          aria-pressed={renderedLibraryView === view}
+                          onClick={() => {
+                            if (view === 'history') openOrganizationHistory(null)
+                            else libraryView.value = view
+                          }}
+                        >
+                          {t(label)}
+                        </button>
+                      ))}
                     </fieldset>
                     {renderedLibraryView === 'local' ? (
                       <LibraryPanel
@@ -2288,7 +2291,7 @@ const App = component<{
                               <small data-screen-app={''}>{t('openSubtitlesHint')}</small>
                             </div>
                           </div>
-                          <div className={'service-form'} data-screen-app={''}>
+                          <div className={'service-form'} data-setting={t('metadataProvider')} data-screen-app={''}>
                             <label data-screen-app={''}>
                               {t('metadataProvider')}
                               <select
@@ -3276,7 +3279,7 @@ const App = component<{
                         </section>
                       ) : null}
                       {renderedPage === 'settingsConnections' ? (
-                        <section className={'panel settings-section'} data-screen-app={''}>
+                        <section className={'panel settings-section'} data-setting={t('rssProxy')} data-screen-app={''}>
                           <h2 data-screen-app={''}>{t('rssProxy')}</h2>
                           <div className={'form-grid'} data-screen-app={''}>
                             <label className={'full-width'} data-screen-app={''}>
@@ -3319,6 +3322,7 @@ const App = component<{
                       {renderedPage === 'settingsConnections' ? (
                         <section
                           aria-label={t('pluginCompatibility')}
+                          data-setting={t('pluginCompatibility')}
                           className={'panel settings-section'}
                           data-screen-app={''}
                         >
@@ -3422,12 +3426,24 @@ const App = component<{
                     ) : null}
                     {renderedPage === 'settingsConnections' ? (
                       <>
-                        <MediaServerConnectionsPanel />
-                        <MediaServerCallbacksPanel />
-                        <ModelSettings />
-                        <McpClientsSettings />
-                        <McpSettings />
-                        <Accounts />
+                        <div data-setting={t('serverConnections')}>
+                          <MediaServerConnectionsPanel />
+                        </div>
+                        <div data-setting={t('callbacksTitle')}>
+                          <MediaServerCallbacksPanel />
+                        </div>
+                        <div data-setting={t('assistantModels')}>
+                          <ModelSettings />
+                        </div>
+                        <div data-setting={t('mcpClientsTitle')}>
+                          <McpClientsSettings />
+                        </div>
+                        <div data-setting={t('mcpTitle')}>
+                          <McpSettings />
+                        </div>
+                        <div data-setting={desktop ? t('accountManagement') : undefined}>
+                          <Accounts />
+                        </div>
                       </>
                     ) : null}
                     {renderedPage === 'settingsOrganization' ? <ClassificationPanel /> : null}

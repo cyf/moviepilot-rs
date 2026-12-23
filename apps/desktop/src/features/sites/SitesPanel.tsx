@@ -1,4 +1,4 @@
-import { Button } from '@fluentui/react-components'
+import { Button, MessageBar, MessageBarBody } from '@fluentui/react-components'
 import { AddRegular } from '@fluentui/react-icons'
 import { createElement, Fragment, createElement as h } from 'react'
 import { connections, loadConnections } from '@/features/downloads/connections'
@@ -217,14 +217,20 @@ const SitesPanel = component<
       null,
       createElement(
         'div',
-        { className: 'site-actions fluent-site-actions' },
+        { className: 'fluent-site-actions' },
+        createElement('h2', { id: 'site-connections-title' }, t('siteConnections')),
         createElement(
           Button,
           { appearance: 'primary', icon: createElement(AddRegular), disabled, onClick: () => edit() },
           t('siteAdd'),
         ),
       ),
-      notice.value && createElement('p', { role: 'status' }, t('siteSaved')),
+      notice.value &&
+        createElement(
+          MessageBar,
+          { intent: 'success', role: 'status' },
+          createElement(MessageBarBody, null, t('siteSaved')),
+        ),
       error.value && !config && createElement(SiteError, { children: error.value }),
       config &&
         createElement(SiteEditor, {
@@ -295,8 +301,8 @@ const SitesPanel = component<
   const SiteRows = () =>
     props.sites.length
       ? h(
-          'section',
-          { className: 'fluent-site-list', 'aria-label': t('sites') },
+          'div',
+          { className: 'fluent-site-list' },
           props.sites.map((site) =>
             h(SiteRow, {
               key: site.config.id,
@@ -329,8 +335,10 @@ const SitesPanel = component<
     const renderedSites = props.sites
     return (
       <>
-        <div className={'shell-component'}>{renderContent()}</div>
-        {SiteRows()}
+        <section className="site-connections" aria-labelledby="site-connections-title">
+          <div className={'shell-component'}>{renderContent()}</div>
+          {SiteRows()}
+        </section>
         <SiteStatisticsPanel ref={statistics.attach} sites={renderedSites} />
         <CookieCloudPanel
           sites={renderedSites}

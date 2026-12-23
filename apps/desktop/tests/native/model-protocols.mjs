@@ -191,7 +191,7 @@ export async function smokeModelProtocols(page, waitForNative) {
       const name = `Native ${protocol}`,
         model = `native-${protocol}`,
         title = `${name} conversation`
-      await navigate(page, '服务与连接')
+      await navigate(page, '连接配置')
       const models = page.getByRole('region', { name: 'AI 模型提供商', exact: true })
       await models.locator('summary').first().click()
       await models.getByRole('button', { name: '添加模型提供商', exact: true }).click()

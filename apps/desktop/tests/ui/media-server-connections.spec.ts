@@ -7,7 +7,7 @@ for (const language of ['en', 'zh-Hans'])
     const english = language === 'en'
     await page.addInitScript(initializeServerConnectionsFixture, language)
     await page.goto('/')
-    await navigate(page, english ? 'Services & connections' : '服务与连接')
+    await navigate(page, english ? 'Connections' : '连接配置')
     const panel = page.getByRole('region', {
       name: english ? 'Media server connections' : '媒体服务器连接',
       exact: true,
@@ -50,7 +50,7 @@ for (const language of ['en', 'zh-Hans'])
     const english = language === 'en'
     await page.addInitScript(initializeServerConnectionsFixture, language)
     await page.goto('/')
-    await navigate(page, english ? 'Services & connections' : '服务与连接')
+    await navigate(page, english ? 'Connections' : '连接配置')
     const panel = page.getByRole('region', {
       name: english ? 'Media server connections' : '媒体服务器连接',
       exact: true,
@@ -124,7 +124,7 @@ for (const language of ['en', 'zh-Hans'])
     page.on('pageerror', (error) => errors.push(error.message))
     await page.addInitScript(initializeServerConnectionsFixture, language)
     await page.goto('/')
-    await navigate(page, english ? 'Services & connections' : '服务与连接')
+    await navigate(page, english ? 'Connections' : '连接配置')
     const panel = page.getByRole('region', {
       name: english ? 'Media server connections' : '媒体服务器连接',
       exact: true,
@@ -233,7 +233,7 @@ for (const language of ['en', 'zh-Hans'])
       true,
     )
     await page.screenshot({ path: `test-results/ui/media-servers-${language}.png`, animations: 'disabled' })
-    await navigate(page, english ? 'Services & connections' : '服务与连接')
+    await navigate(page, english ? 'Connections' : '连接配置')
     page.once('dialog', (dialog) => dialog.accept())
     await cinema.getByRole('button', { name: english ? 'Remove' : '删除', exact: true }).click()
     await expect(cinema).not.toBeVisible()

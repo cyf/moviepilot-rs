@@ -342,48 +342,53 @@ const LibraryPanel = component<
     return (
       <>
         <div>{renderContent()}</div>
-        <SubtitleSearchPanel
-          configured={renderedSubtitlesConfigured}
-          language={renderedSubtitleLanguage}
-          sites={renderedSubtitleSites}
-          onSettings={() => {
-            props.onSettings?.()
-          }}
-        />
-        <LibraryMatchingPanel
-          files={renderedInventory.files}
-          jobs={renderedJobs}
-          onRefresh={() => {
-            props.onRefresh?.()
-          }}
-        />
-        <LibraryClassificationPanel
-          items={renderedItems}
-          jobs={renderedJobs}
-          onRefresh={() => {
-            props.onRefresh?.()
-          }}
-        />
-        <NfoImportPanel
-          files={renderedInventory.files}
-          jobs={renderedJobs}
-          onRefresh={() => {
-            props.onRefresh?.()
-          }}
-        />
-        <ScrapeBatchPanel
-          items={renderedItems}
-          jobs={renderedJobs}
-          onRefresh={() => {
-            props.onRefresh?.()
-          }}
-        />
-        <RemoteLibraryPanel
-          ref={remoteLibrary.attach}
-          jobs={renderedJobs}
-          onIdentify={identify}
-          onSubtitles={openSubtitleSearch}
-        />
+        <section className="library-tools" aria-labelledby="library-tools-title">
+          <h2 id="library-tools-title">{t('libraryTools')}</h2>
+          <div className="library-tool-list">
+            <SubtitleSearchPanel
+              configured={renderedSubtitlesConfigured}
+              language={renderedSubtitleLanguage}
+              sites={renderedSubtitleSites}
+              onSettings={() => {
+                props.onSettings?.()
+              }}
+            />
+            <LibraryMatchingPanel
+              files={renderedInventory.files}
+              jobs={renderedJobs}
+              onRefresh={() => {
+                props.onRefresh?.()
+              }}
+            />
+            <LibraryClassificationPanel
+              items={renderedItems}
+              jobs={renderedJobs}
+              onRefresh={() => {
+                props.onRefresh?.()
+              }}
+            />
+            <NfoImportPanel
+              files={renderedInventory.files}
+              jobs={renderedJobs}
+              onRefresh={() => {
+                props.onRefresh?.()
+              }}
+            />
+            <ScrapeBatchPanel
+              items={renderedItems}
+              jobs={renderedJobs}
+              onRefresh={() => {
+                props.onRefresh?.()
+              }}
+            />
+            <RemoteLibraryPanel
+              ref={remoteLibrary.attach}
+              jobs={renderedJobs}
+              onIdentify={identify}
+              onSubtitles={openSubtitleSearch}
+            />
+          </div>
+        </section>
         {renderedPlans.length ? (
           <section className={'panel history-panel'}>
             <div className={'section-heading'}>

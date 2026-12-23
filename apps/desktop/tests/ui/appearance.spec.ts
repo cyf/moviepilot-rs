@@ -83,7 +83,7 @@ for (const language of ['en', 'zh-Hans'] as const) {
       await expect(page.locator('html')).toHaveAttribute('data-theme', theme)
       await expect(page.locator('html')).toHaveCSS('color-scheme', theme)
       const chinese = language === 'zh-Hans'
-      await navigate(page, chinese ? '外观与语言' : 'Appearance & language')
+      await navigate(page, chinese ? '外观' : 'Appearance')
       await expect(page.getByRole('combobox', { name: chinese ? '主题' : 'Theme', exact: true })).toHaveValue(theme)
       await expect(page.getByRole('combobox', { name: chinese ? '语言' : 'Language', exact: true })).toHaveValue(
         language,
@@ -311,7 +311,7 @@ test('saved appearance precedes the first screen and saving captures only submit
     language: 'zh-Hans',
     theme: 'dark',
   })
-  await navigate(page, '外观与语言')
+  await navigate(page, '外观')
   await page.getByRole('combobox', { name: '语言', exact: true }).selectOption('en')
   await page.getByRole('combobox', { name: 'Theme', exact: true }).selectOption('light')
   expect(await page.evaluate(storedAppearance)).toEqual({
@@ -359,11 +359,11 @@ for (const storage of ['corrupt', 'unavailable']) {
     await expect(page.locator('html')).toHaveAttribute('lang', 'en')
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'system')
     await expect(page.locator('html')).toHaveCSS('color-scheme', 'dark')
-    await navigate(page, 'Appearance & language')
+    await navigate(page, 'Appearance')
     await page.getByRole('combobox', { name: 'Language', exact: true }).selectOption('zh-Hans')
     await page.getByRole('combobox', { name: '主题', exact: true }).selectOption('light')
     await expect(page.locator('html')).toHaveCSS('color-scheme', 'light')
-    await expect(page.getByRole('heading', { name: '外观与语言', exact: true })).toBeVisible()
+    await expect(page.getByRole('heading', { name: '外观', exact: true })).toBeVisible()
     expect(errors).toEqual([])
   })
 }

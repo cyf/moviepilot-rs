@@ -187,7 +187,7 @@ test('preview sidecars, preserve existing metadata, and resume a failed scrape a
   await expect(dialog.getByRole('alert')).toContainText('来源图片不是有效的 JPEG/PNG')
   await dialog.getByRole('button', { name: '关闭', exact: true }).click()
   await expect(page.getByRole('heading', { name: '待处理的元数据预览', exact: true })).toBeVisible()
-  await navigate(page, '外观与语言')
+  await navigate(page, '外观')
   await page.getByRole('combobox', { name: '语言', exact: true }).selectOption('en')
   await page.getByRole('combobox', { name: 'Theme', exact: true }).selectOption('light')
   await navigate(page, 'Library')

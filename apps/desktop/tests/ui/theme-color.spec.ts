@@ -135,7 +135,7 @@ test('topbar sections switch the sidebar level-2 menu', async ({ page }) => {
 
   // A level-1 tab leads with its section, so the sidebar swaps wholesale.
   await tab(page, 'manage').click()
-  await expect(page.getByRole('heading', { name: 'Appearance & language', exact: true })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Appearance', exact: true })).toBeVisible()
   await expect(tab(page, 'manage')).toHaveAttribute('aria-current', 'page')
   await expect(tab(page, 'media')).not.toHaveAttribute('aria-current', 'page')
   for (const pageId of pagesOf('manage'))
@@ -339,7 +339,7 @@ test('reduced motion hue preview has no computed transitions during the change',
 
 test('hue previews immediately and persists only with Save changes', async ({ page }) => {
   await bootWith(page, baseSettings)
-  await navigate(page, 'Appearance & language')
+  await navigate(page, 'Appearance')
 
   const slider = page.locator('.theme-color-field').getByRole('slider', { name: 'Theme color' })
   await expect(slider).toHaveValue(String(defaultHue))
@@ -360,14 +360,14 @@ test('hue previews immediately and persists only with Save changes', async ({ pa
   await page.reload()
   await expect(page.locator('.app-shell')).toBeVisible()
   expect(await rootHue(page)).toBe('150')
-  await navigate(page, 'Appearance & language')
+  await navigate(page, 'Appearance')
   await expect(slider).toHaveValue('150')
 })
 
 for (const change of ['slider', 'topbar reset'] as const) {
   test(`pending appearance saves preserve a newer ${change} preview`, async ({ page }) => {
     await bootWith(page, baseSettings)
-    await navigate(page, 'Appearance & language')
+    await navigate(page, 'Appearance')
     const slider = page.locator('.theme-color-field').getByRole('slider', { name: 'Theme color' })
     await slider.fill('150')
     await page.evaluate(() => {
@@ -404,13 +404,13 @@ for (const { language, theme, hue, labels } of [
     language: 'en',
     theme: 'light',
     hue: defaultHue,
-    labels: { color: 'Theme color', reset: 'Reset to the default color', settings: 'Appearance & language' },
+    labels: { color: 'Theme color', reset: 'Reset to the default color', settings: 'Appearance' },
   },
   {
     language: 'zh-Hans',
     theme: 'dark',
     hue: 150,
-    labels: { color: '主题色', reset: '恢复默认颜色', settings: '外观与语言' },
+    labels: { color: '主题色', reset: '恢复默认颜色', settings: '外观' },
   },
 ] as const) {
   test(`hue control, palette panel and shell render in ${language}/${theme}`, async ({ page }) => {

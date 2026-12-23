@@ -75,14 +75,14 @@ export async function smokeMemoryCache(page, waitForNative, profile) {
       const english = language === 'en'
       const labels = english
         ? {
-            settings: 'System & backups',
+            settings: 'Maintenance',
             cache: 'Enable memory cache',
             hint: 'Keep recently used data in memory for faster responses. Save to apply. Turning this off clears the cache.',
             save: 'Save changes',
             saved: 'Settings saved.',
           }
         : {
-            settings: '系统与备份',
+            settings: '系统维护',
             cache: '启用内存缓存',
             hint: '在内存中保留近期使用的数据以加快响应。保存后生效。关闭会清空缓存。',
             save: '保存设置',
@@ -204,7 +204,7 @@ export async function smokeMemoryCache(page, waitForNative, profile) {
       }
     }, 'The GUI did not reconnect to the restarted daemon')
     await page.reload()
-    await navigate(page, '系统与备份')
+    await navigate(page, '系统维护')
     await waitForNative(
       async () => !(await page.getByRole('checkbox', { name: '启用内存缓存', exact: true }).isChecked()),
       'The reloaded GUI did not restore the saved disabled cache preference',

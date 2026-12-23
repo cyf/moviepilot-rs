@@ -58,10 +58,10 @@ test('app center searches localized pages and routes to an existing page', async
   await expect(panel.getByRole('button', { name: /Discover/ })).toBeVisible()
 
   await panel.getByRole('searchbox', { name: 'Search pages and extensions…' }).fill('appearance')
-  await expect(panel.getByRole('button', { name: 'Appearance & language', exact: true })).toBeVisible()
+  await expect(panel.getByRole('button', { name: 'Appearance', exact: true })).toBeVisible()
   await expect(panel.getByRole('button', { name: /Discover/ })).toHaveCount(0)
-  await panel.getByRole('button', { name: 'Appearance & language', exact: true }).click()
-  await expect(page.getByRole('heading', { name: 'Appearance & language', exact: true })).toBeVisible()
+  await panel.getByRole('button', { name: 'Appearance', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Appearance', exact: true })).toBeVisible()
   await expect(page.locator('.app-center-panel')).toHaveCount(0)
 })
 

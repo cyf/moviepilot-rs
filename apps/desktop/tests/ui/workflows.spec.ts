@@ -638,7 +638,7 @@ test('edit graph actions, connections, cron and plugin parameters in both langua
   expect(submitted.edges).toEqual([
     { source: submitted.nodes[0].id, target: submitted.nodes[1].id, condition: 'success' },
   ])
-  await navigate(page, 'Appearance & language')
+  await navigate(page, 'Appearance')
   await page.getByRole('combobox', { name: 'Language', exact: true }).selectOption('zh-Hans')
   await page.getByRole('combobox', { name: '主题', exact: true }).selectOption('dark')
   await navigate(page, '工作流')
@@ -687,7 +687,7 @@ test('edit conditions and typed input expressions, then inspect saved JSON in bo
   expect(submitted.nodes[2].when).toBe('nodes.before.output_available')
   expect(submitted.nodes[2].inputs).toEqual({ message: 'outputs.before.message' })
 
-  await navigate(page, 'Appearance & language')
+  await navigate(page, 'Appearance')
   await page.getByRole('combobox', { name: 'Language', exact: true }).selectOption('zh-Hans')
   await page.getByRole('combobox', { name: '主题', exact: true }).selectOption('dark')
   await navigate(page, '工作流')
@@ -728,7 +728,7 @@ test('edit conditions and typed input expressions, then inspect saved JSON in bo
   await expect(outputs.nth(0).locator('pre')).toHaveCSS('background-color', await resolvedToken(page, '--surface-soft'))
   await page.screenshot({ path: 'test-results/ui/workflow-output-zh-Hans-dark.png', animations: 'disabled' })
   await details.getByRole('button', { name: '关闭', exact: true }).click()
-  await navigate(page, '外观与语言')
+  await navigate(page, '外观')
   await page.getByRole('combobox', { name: '语言', exact: true }).selectOption('en')
   await page.getByRole('combobox', { name: 'Theme', exact: true }).selectOption('light')
   await navigate(page, 'Workflows')
@@ -762,7 +762,7 @@ test('review a failed run, preserve completed actions, and retain localized exec
   await dialog.getByRole('button', { name: 'Close', exact: true }).click()
   await page.getByRole('button', { name: 'Pause', exact: true }).click()
   await expect(page.getByText('Automatic triggers paused', { exact: true })).toBeVisible()
-  await navigate(page, 'Appearance & language')
+  await navigate(page, 'Appearance')
   await page.getByRole('combobox', { name: 'Language', exact: true }).selectOption('zh-Hans')
   await page.getByRole('combobox', { name: '主题', exact: true }).selectOption('dark')
   await page.getByRole('button', { name: '保存设置', exact: true }).click()

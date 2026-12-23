@@ -207,7 +207,7 @@ for await(const line of createInterface({input:process.stdin})){
     })
     for (const transport of ['streamable_http', 'stdio', 'sse']) {
       const name = `Native MCP ${transport}`
-      await navigate(page, '服务与连接')
+      await navigate(page, '连接配置')
       const panel = page.getByRole('region', { name: '外部 MCP 服务器', exact: true })
       await panel.getByRole('button', { name: '外部 MCP 服务器', exact: true }).click()
       await panel.getByRole('button', { name: '添加 MCP 服务器', exact: true }).click()
@@ -302,7 +302,7 @@ for await(const line of createInterface({input:process.stdin})){
           !request.headers.authorization && !request.headers['x-api-key'] && !request.headers['x-goog-api-key'],
       ),
     )
-    await navigate(page, '服务与连接')
+    await navigate(page, '连接配置')
     const access = page.getByRole('region', { name: '远程 API 与 MCP', exact: true })
     await access.getByRole('button', { name: '远程 API 与 MCP', exact: true }).click()
     await access.getByText('Native MCP stdio / echo', { exact: true }).waitFor()

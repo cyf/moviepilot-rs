@@ -9,16 +9,18 @@ import {
   NavigationRegular,
   WeatherSunnyRegular,
 } from '@fluentui/react-icons'
-import { type ReactNode, useMemo } from 'react'
+import { Fragment, type ReactNode, useMemo } from 'react'
 import type { Appearance } from '@/shared/appearance'
 import type { TranslationKey } from '@/shared/i18n'
 import appIcon from '../../assets/icon.svg'
 import { pageIcons } from './icons'
-import { type Page, type Section, sectionFor, sections } from './navigation'
+import { manageGroups, type Page, type Section, sectionFor, sections } from './navigation'
 import { moviePilotTheme, useDarkMode } from './theme'
 import './shell.css'
 
 type Labels = Record<Page | Section, string>
+
+const groupLabels = new Map<Page, TranslationKey>(manageGroups.map(({ label, pages }) => [pages[0], label]))
 
 export function ShellTheme({ appearance, children }: { appearance: Appearance; children: ReactNode }) {
   const dark = useDarkMode(appearance.theme)
@@ -162,11 +164,13 @@ export function Sidebar({
   page,
   labels,
   subscriptions,
+  groupLabel,
   navigate,
 }: {
   page: Page
   labels: Labels
   subscriptions: number
+  groupLabel: (key: TranslationKey) => string
   navigate: (page: Page) => void
 }) {
   const activeSection = sectionFor(page)
@@ -176,22 +180,30 @@ export function Sidebar({
         <div className="nav-group" key={id} hidden={id !== activeSection}>
           {pages.map((item) => {
             const Icon = pageIcons[item]
+            const group = groupLabels.get(item)
             return (
-              <Button
-                key={item}
-                type="button"
-                appearance="subtle"
-                className={`nav-item${page === item ? ' active' : ''}`}
-                data-page={item}
-                data-section={id}
-                aria-label={labels[item]}
-                aria-current={page === item ? 'page' : undefined}
-                icon={<Icon />}
-                onClick={() => navigate(item)}
-              >
-                <span>{labels[item]}</span>
-                {item === 'subscriptions' && subscriptions > 0 && <span className="nav-count">{subscriptions}</span>}
-              </Button>
+              <Fragment key={item}>
+                {group && (
+                  <div className="sidebar-group-label">
+                    <span>{groupLabel(group)}</span>
+                  </div>
+                )}
+                <Button
+                  title={labels[item]}
+                  type="button"
+                  appearance="subtle"
+                  className={`nav-item${page === item ? ' active' : ''}`}
+                  data-page={item}
+                  data-section={id}
+                  aria-label={labels[item]}
+                  aria-current={page === item ? 'page' : undefined}
+                  icon={<Icon />}
+                  onClick={() => navigate(item)}
+                >
+                  <span>{labels[item]}</span>
+                  {item === 'subscriptions' && subscriptions > 0 && <span className="nav-count">{subscriptions}</span>}
+                </Button>
+              </Fragment>
             )
           })}
         </div>

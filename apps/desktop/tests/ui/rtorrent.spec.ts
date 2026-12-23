@@ -52,7 +52,7 @@ test('rTorrent keeps independent HTTP and SCGI settings, vault credentials, and 
     .getByRole('textbox', { name: 'rTorrent RPC endpoint', exact: true })
     .fill('scgi+unix:///run/rtorrent.sock')
   await page.getByRole('button', { name: 'Save changes', exact: true }).click()
-  await navigate(page, 'Appearance & language')
+  await navigate(page, 'Appearance')
   await page.getByRole('combobox', { name: 'Language', exact: true }).selectOption('zh-Hans')
   await page.getByRole('combobox', { name: '主题', exact: true }).selectOption('dark')
   await navigate(page, '下载器配置')

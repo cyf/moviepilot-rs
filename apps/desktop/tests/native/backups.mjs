@@ -44,7 +44,7 @@ export async function smokeDatabaseBackups(page, root, waitForNative) {
         args: { settings: { ...settings, language, theme: english ? 'light' : 'dark' } },
       })
       await page.reload()
-      await navigate(page, english ? 'System & backups' : '系统与备份')
+      await navigate(page, english ? 'Maintenance' : '系统维护')
       const panel = page.getByRole('region', { name: english ? 'Database backups' : '数据库备份', exact: true })
       const create = panel.getByRole('button', {
         name: english ? 'Create database backup' : '立即备份数据库',

@@ -151,7 +151,7 @@ export async function smokeAssistant(page, waitForNative) {
         },
       },
     })
-    await navigate(page, '服务与连接')
+    await navigate(page, '连接配置')
     const models = page.getByRole('region', { name: 'AI 模型提供商', exact: true })
     await models.locator('summary').first().click()
     await models.getByRole('button', { name: '添加模型提供商', exact: true }).click()
@@ -186,7 +186,9 @@ export async function smokeAssistant(page, waitForNative) {
     }
     async function send(number) {
       await conversation.getByRole('textbox', { name: '消息', exact: true }).fill(`Native assistant request ${number}`)
-      await conversation.getByRole('button', { name: '发送消息', exact: true }).click()
+      const submit = conversation.getByRole('button', { name: '发送消息', exact: true })
+      await submit.evaluate((button) => button.scrollIntoView({ block: 'center' }))
+      await submit.click()
       await conversation.getByRole('button', { name: '批准此操作', exact: true }).waitFor()
     }
     await send(1)

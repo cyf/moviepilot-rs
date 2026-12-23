@@ -6,9 +6,18 @@
   gap: 8px;
 }
 
-.fluent-site-actions {
-  margin-block-end: 14px;
+.site-connections, .site-stats-overview, .cookiecloud-view {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-large);
+  padding: clamp(14px, 2vw, 22px);
 }
+.fluent-site-actions {
+  justify-content: space-between;
+  margin-block-end: 16px;
+}
+.site-connections h2, .site-stats-heading h2 { font-size: 18px; }
+.site-connections .fui-MessageBar { margin-block-end: 14px; }
 
 .fluent-site-list {
   display: grid;
@@ -17,21 +26,36 @@
 
 .fluent-site-list .site-card {
   display: grid;
-  gap: 12px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px 24px;
   min-width: 0;
-  padding-block: 14px;
-  border-block-end: 1px solid var(--border);
+  padding-block: 18px;
+  font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
 }
 
-.site-card .record-main {
+.fluent-site-list .site-card:last-child { padding-block-end: 0; }
+.site-card + .site-card { border-block-start: 1px solid var(--border); }
+.site-card .record-main, .site-health {
   display: grid;
-  gap: 4px;
+  gap: 6px;
+  align-content: start;
   margin: 0;
 }
 
-.site-card .record-main p {
-  margin: 0;
+.site-card .record-main p, .site-card .site-health p { margin: 0; }
+.site-card .record-main .section-heading { margin: 0; flex-wrap: wrap; gap: 8px; }
+.site-card .section-heading h3 { font-size: 16px; }
+.site-card .site-failures { color: var(--warning-text); }
+.site-card .feed-error { font-size: 14px; color: var(--error-text); }
+.site-card .site-row-actions { grid-column: 1 / -1; }
+.site-row-actions .fui-Button, .site-stats-heading .fui-Button {
+  min-height: 32px;
+  font-size: 13px;
+}
+.site-row-actions .fui-Button[aria-label] { min-width: 32px; }
+@media (max-width: 740px) {
+  .fluent-site-list .site-card { grid-template-columns: minmax(0, 1fr); }
 }
 
 .fluent-site-dialog.fui-DialogSurface {
@@ -109,7 +133,7 @@
 }
 
 .site-stats-overview {
-  margin-block: 24px;
+  margin-block: 20px;
 }
 
 .site-stats-heading {
@@ -123,13 +147,15 @@
 .aggregate-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 0 16px;
+  gap: 14px;
   margin: 0;
+  padding: 16px;
+  background: var(--bg);
+  border-radius: var(--radius-medium);
 }
 
 .aggregate-grid > div {
-  border-block-start: 1px solid var(--colorNeutralStroke2);
-  padding-block: 10px;
+  min-width: 0;
   overflow-wrap: anywhere;
 }
 
@@ -140,7 +166,7 @@
 
 .aggregate-grid dd {
   margin: 4px 0 0;
-  font-size: 16px;
+  font-size: 18px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
@@ -179,8 +205,6 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 14px;
-  padding-block: 18px;
-  border-block-start: 1px solid var(--colorNeutralStroke2);
 }
 
 .cookiecloud-view h2 {
