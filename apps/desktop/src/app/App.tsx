@@ -405,12 +405,6 @@ const App = component<{
     const trigger = paletteOpen.value ? toolbarControl('hue') : appCenterOpen.value ? toolbarControl('apps') : null
     if (panel && !panel.contains(event.target) && !trigger?.contains(event.target)) closePopover()
   }
-  scope.watch([paletteOpen, appCenterOpen], async ([palette, appCenter]) => {
-    if (!palette && !appCenter) return
-    await afterRender()
-    const panel = palette ? palettePanel.value : appCenterPanel.value
-    panel?.querySelector<HTMLInputElement>('input')?.focus()
-  })
   function toggleTheme() {
     const order = ['light', 'dark', 'system'] as const
     const next = order[(order.indexOf(settings.value.theme as (typeof order)[number]) + 1) % order.length]

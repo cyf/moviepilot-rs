@@ -26,6 +26,7 @@ for (const language of ['en', 'zh-Hans'] as const) {
       }
       await search.fill(c.settingsAppearance)
       const entry = panel.getByRole('button', { name: c.settingsAppearance, exact: true })
+      await expect(panel.locator('.app-center-entry')).toHaveCount(1)
       await page.keyboard.press('Tab')
       await expect(entry).toBeFocused()
       await page.keyboard.press('Enter')
