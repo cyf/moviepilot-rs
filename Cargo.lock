@@ -3617,7 +3617,7 @@ dependencies = [
 
 [[package]]
 name = "moviepilot-bindings"
-version = "0.0.1-beta.3"
+version = "0.0.1-beta.4"
 dependencies = [
  "moviepilot-core",
  "serde_json",
@@ -3627,7 +3627,7 @@ dependencies = [
 
 [[package]]
 name = "moviepilot-cli"
-version = "0.0.1-beta.3"
+version = "0.0.1-beta.4"
 dependencies = [
  "clap",
  "moviepilot-core",
@@ -3644,7 +3644,7 @@ dependencies = [
 
 [[package]]
 name = "moviepilot-core"
-version = "0.0.1-beta.3"
+version = "0.0.1-beta.4"
 dependencies = [
  "aes",
  "aes-gcm",
@@ -3715,7 +3715,7 @@ dependencies = [
 
 [[package]]
 name = "moviepilot-desktop"
-version = "0.0.1-beta.3"
+version = "0.0.1-beta.4"
 dependencies = [
  "keyring",
  "moviepilot-core",
@@ -3737,7 +3737,7 @@ dependencies = [
 
 [[package]]
 name = "moviepilot-plugin-hello-world"
-version = "0.0.1-beta.3"
+version = "0.0.1-beta.4"
 dependencies = [
  "moviepilot-sdk",
  "serde_json",
@@ -3745,7 +3745,7 @@ dependencies = [
 
 [[package]]
 name = "moviepilot-runtime"
-version = "0.0.1-beta.3"
+version = "0.0.1-beta.4"
 dependencies = [
  "chrono",
  "dirs 7.0.0",
@@ -3764,7 +3764,7 @@ dependencies = [
 
 [[package]]
 name = "moviepilot-sdk"
-version = "0.0.1-beta.3"
+version = "0.0.1-beta.4"
 dependencies = [
  "serde",
  "serde_json",
