@@ -24,19 +24,20 @@
 }
 .organization-facts dt[data-screen-music-organization],
 .organization-paths dt[data-screen-music-organization] {
-  font-size: 11px;
+  font-size: 13px;
   color: var(--muted);
   margin-bottom: 4px;
 }
 .organization-facts dd[data-screen-music-organization],
 .organization-paths dd[data-screen-music-organization] {
-  font-size: 12px;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
   margin: 0;
   overflow-wrap: anywhere;
 }
 .organization-warnings[data-screen-music-organization] {
   padding-left: 20px;
-  font-size: 12px;
+  font-size: 13px;
   line-height: 1.7;
   color: var(--warning-text);
 }
@@ -69,7 +70,7 @@
   margin: 14px 0;
 }
 .organization-entry details[data-screen-music-organization] {
-  font-size: 12px;
+  font-size: 13px;
 }
 .organization-entry summary[data-screen-music-organization] {
   cursor: pointer;
@@ -78,7 +79,7 @@
 }
 .organization-entry-error[data-screen-music-organization] {
   color: var(--error-text);
-  font-size: 12px;
+  font-size: 13px;
   margin: 12px 0;
 }
 .organization-discard[data-screen-music-organization] {
@@ -92,6 +93,14 @@
 }
 .music-organization-dialog .error-banner .text-button[data-screen-music-organization] {
   flex-shrink: 0;
+}
+@media (min-width: 601px) {
+  .organization-paths > div[data-screen-music-organization] {
+    display: grid;
+    grid-template-columns: 9rem minmax(0, 1fr);
+    gap: 12px;
+    align-items: baseline;
+  }
 }
 @media (max-width: 600px) {
 .organization-facts[data-screen-music-organization] {

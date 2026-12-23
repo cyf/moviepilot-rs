@@ -147,6 +147,20 @@ for (const language of ['en', 'zh-Hans'] as const) {
         .getByText(c.musicLibraryFilenameHint, { exact: true }),
     ).toBeVisible()
     await details.screenshot({ path: `test-results/ui/music-audio-evidence-${language}.png`, animations: 'disabled' })
+    const facts = details.locator(':scope > .evidence-facts')
+    const pairedStatusAndDate = () =>
+      facts
+        .locator('dt')
+        .evaluateAll((labels) => labels[1]?.getBoundingClientRect().top === labels[2]?.getBoundingClientRect().top)
+    expect(await pairedStatusAndDate()).toBe(true)
+    await page.setViewportSize({ width: 360, height: 720 })
+    expect(await pairedStatusAndDate()).toBe(false)
+    expect(await details.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
+    await details.screenshot({
+      path: `test-results/ui/music-audio-evidence-360-${language}.png`,
+      animations: 'disabled',
+    })
+    await page.setViewportSize({ width: 1440, height: 1000 })
     await page.keyboard.press('Escape')
     await expect(inspect).toBeFocused()
     const unavailable = table.getByRole('row').filter({

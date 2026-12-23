@@ -58,9 +58,6 @@
 }
 .app-center .app-center-search.fui-SearchBox { width: 100%; max-width: none; }
 .app-center .app-center-entry.fui-Button { justify-content: flex-start; text-align: start; padding: 7px; scroll-margin-block: 6px; }
-.app-center .app-center-group h3 { text-transform: none; letter-spacing: normal; font-size: 12px; }
-.app-center .app-center-copy strong { font-size: 13px; }
-.app-center .app-center-copy small { font-size: 12px; }
 
 .sidebar.fluent-sidebar { padding-inline: 12px; background: var(--surface); }
 .fluent-sidebar nav { padding-block-end: 6px; }
@@ -160,11 +157,13 @@
 .settings-content .settings-section-heading h2 { font-size: 17px; }
 .settings-content .settings-section > h2 + .form-grid { margin-block-start: 12px; }
 .settings-content .settings-section .credential-hint { margin: 0 0 12px; }
-.settings-content .settings-section .helper { font-size: 12px; }
+.settings-content .settings-section label:not(.fui-Label) { font-size: 14px; }
+.settings-content .settings-section label :is(input, select, textarea) { font-weight: 400; }
+.settings-content .settings-section label + .helper { margin-block-start: 8px; }
 .settings-content .service-form { padding-block: 20px; }
 .settings-content .service-form > label + label { margin-block-start: 14px; }
-.settings-content .service-form-heading { gap: 8px; margin-block-end: 12px; }
-.settings-content .service-form-heading h3 { font-size: 15px; }
+.settings-content .service-form-heading { flex-wrap: wrap; gap: 8px; margin-block-end: 12px; }
+.settings-content .service-form-heading h3 { font-size: 16px; }
 .settings-content .settings-form select:not(:disabled),
 .downloader-editor .fui-Select select:not(:disabled) { border-color: var(--control-border); }
 .settings-content .original-downloader h2 { font-size: 18px; letter-spacing: normal; }

@@ -45,12 +45,13 @@
   cursor: pointer;
 }
 .acquisition-facts dt[data-screen-music-acquisition] {
-  font-size: 11px;
+  font-size: 13px;
   color: var(--muted);
   margin-bottom: 5px;
 }
 .acquisition-facts dd[data-screen-music-acquisition] {
-  font-size: 12px;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
   margin: 0;
   overflow-wrap: anywhere;
 }
@@ -106,7 +107,7 @@
 .acquisition-tracks small[data-screen-music-acquisition] {
   display: block;
   color: var(--muted);
-  font-size: 11px;
+  font-size: 13px;
   margin-top: 5px;
 }
 .acquisition-dialog .error-banner[data-screen-music-acquisition] {

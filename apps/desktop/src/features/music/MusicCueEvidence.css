@@ -24,7 +24,7 @@
 .cue-heading p[data-screen-music-cue-evidence] {
   margin-top: 4px;
   color: var(--muted);
-  font-size: 12px;
+  font-size: 13px;
 }
 .cue-album[data-screen-music-cue-evidence] {
   display: grid;
@@ -34,7 +34,7 @@
 }
 .cue-album dt[data-screen-music-cue-evidence] {
   color: var(--muted);
-  font-size: 12px;
+  font-size: 13px;
 }
 .cue-album dd[data-screen-music-cue-evidence] {
   margin: 2px 0 0;
@@ -46,7 +46,7 @@
 .cue-track-table[data-screen-music-cue-evidence] {
   width: 100%;
   border-collapse: collapse;
-  font-size: 12px;
+  font-size: 13px;
   font-variant-numeric: tabular-nums;
 }
 .cue-track-table th[data-screen-music-cue-evidence],
@@ -57,7 +57,7 @@
 }
 .cue-track-table th[data-screen-music-cue-evidence] {
   color: var(--muted);
-  font-size: 10px;
+  font-size: 13px;
 }
 .cue-track-table td[data-screen-music-cue-evidence] {
   white-space: nowrap;

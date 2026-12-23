@@ -9,7 +9,7 @@ table[data-screen-music-evidence-comparison] {
   border-collapse: collapse;
   min-width: 600px;
   width: 100%;
-  font-size: 12px;
+  font-size: 13px;
   text-align: left;
 }
 th[data-screen-music-evidence-comparison],
@@ -23,7 +23,7 @@ td[data-screen-music-evidence-comparison] {
 thead th[data-screen-music-evidence-comparison] {
   background: var(--surface-soft);
   color: var(--muted);
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 500;
 }
 tbody th[data-screen-music-evidence-comparison] {

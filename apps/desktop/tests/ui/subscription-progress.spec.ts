@@ -65,6 +65,13 @@ for (const language of ['en', 'zh-Hans'] as const) {
     await expect(progress.getByText(chinese ? '待播出：E02' : 'Upcoming: E02', { exact: true })).toBeVisible()
     await page.screenshot({ path: `test-results/ui/subscription-progress-${language}.png`, animations: 'disabled' })
     await page.setViewportSize({ width: 360, height: 900 })
+    const tabs = page.locator('.subscription-toolbar').getByRole('tab')
+    await expect(tabs).toHaveCount(5)
+    expect(await tabs.evaluateAll((items) => new Set(items.map((tab) => tab.offsetTop)).size)).toBeLessThanOrEqual(2)
+    for (const controls of ['.subscription-toolbar', '.subscription-filters']) {
+      expect(await page.locator(controls).evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
+    }
+    await page.screenshot({ path: `test-results/ui/subscription-toolbar-360-${language}.png`, animations: 'disabled' })
     await progress.scrollIntoViewIfNeeded()
     await expect(
       page.getByRole('tabpanel').getByRole('button', { name: chinese ? '设置' : 'Settings', exact: true }),

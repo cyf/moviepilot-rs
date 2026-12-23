@@ -84,7 +84,12 @@ export function SubscriptionToolbar({
           <Button icon={<PlayRegular />} disabled={busy || !count} onClick={run}>
             {t('runNow')}
           </Button>
-          <Button icon={<ArrowClockwiseRegular />} disabled={busy || refreshing} onClick={refresh}>
+          <Button
+            className="refresh-resources"
+            icon={<ArrowClockwiseRegular />}
+            disabled={busy || refreshing}
+            onClick={refresh}
+          >
             {t('subscriptionRefreshResources')}
           </Button>
           <Button icon={<CheckmarkRegular />} disabled={busy || !count} onClick={reconcile}>

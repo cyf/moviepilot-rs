@@ -7,3 +7,43 @@
 .subscription-toolbar .search-batch-copy { flex: 1; display: grid; gap: 6px; }
 .subscription-toolbar .search-batch-heading { display: flex; flex-wrap: wrap; gap: 4px 12px; }
 .subscription-toolbar .search-batch-heading span { color: var(--colorNeutralForeground2); }
+
+@media (max-width: 620px) {
+  .subscription-toolbar .fui-TabList {
+    gap: 0;
+  }
+  .subscription-toolbar .fui-Tab {
+    flex: 1 0 33%;
+    min-width: 0;
+    padding: 8px 3px;
+    font-size: 13px;
+    text-wrap: balance;
+  }
+  .subscription-toolbar .fui-Tab:nth-last-child(-n+2) { flex-basis: 50%; }
+}
+
+@media (max-width: 760px) {
+  .subscription-toolbar > .subscription-commands, .subscription-filters {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .subscription-toolbar .fui-Button, .subscription-filters .fui-Button {
+    min-height: 36px;
+    padding-inline: 6px;
+    text-wrap: balance;
+  }
+  .subscription-toolbar .refresh-resources, .subscription-filters .fui-Input {
+    grid-column: 1 / -1;
+  }
+  .subscription-filters .fui-Select, .subscription-filters .fui-Select select {
+    min-width: 0;
+    width: 100%;
+  }
+}
+
+@media (max-width: 400px) {
+  .subscription-toolbar .subscription-commands .fui-Button:not(.refresh-resources) .fui-Button__icon {
+    display: none;
+  }
+}

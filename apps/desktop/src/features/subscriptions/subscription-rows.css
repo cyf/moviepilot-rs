@@ -18,24 +18,26 @@
 .subscription-copy { min-width: 0; flex: 1; overflow-wrap: anywhere; }
 .subscription-heading { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 10px; margin-block-end: 4px; }
 .subscription-heading h2 { text-wrap: balance; }
-.subscription-copy p { color: var(--colorNeutralForeground2); font-size: 13px; }
+.subscription-copy p { color: var(--colorNeutralForeground2); font-size: 14px; line-height: 1.5; }
+.subscription-copy > p + p { margin-block-start: 3px; }
 .subscription-copy .subscription-search-status { display: grid; gap: 0; margin-block-start: 8px; }
 .subscription-row-buttons { display: flex; justify-content: flex-end; align-items: center; align-content: flex-start; flex-wrap: wrap; gap: 4px; }
 .subscription-list .subscription-progress {
   display: grid;
-  gap: 6px;
-  border: 0;
-  border-block-start: 1px solid var(--border);
-  border-radius: 0;
-  background: transparent;
-  margin: 10px 0 0;
-  padding: 8px 0 0;
+  gap: 10px;
+  border-inline-start: 3px solid var(--colorBrandStroke1);
+  background: var(--surface);
+  margin: 14px 0 0;
+  padding: 12px 14px;
   max-width: 520px;
 }
 
 .subscription-progress-summary { display: flex; align-items: center; gap: 4px 8px; flex-wrap: wrap; }
-.subscription-progress summary { cursor: pointer; font-size: 13px; width: fit-content; }
-.subscription-progress details[open] summary { margin-block-end: 4px; }
+.subscription-progress-summary p { font-weight: 600; color: var(--text); }
+.subscription-progress summary { cursor: pointer; font-size: 14px; font-weight: 600; width: fit-content; }
+.subscription-progress details[open] summary { margin-block-end: 8px; }
+.subscription-progress details p:first-of-type { font-size: 13px; margin-block-end: 8px; }
+.subscription-progress details p + p { margin-block-start: 4px; }
 .subscription-progress p { font-variant-numeric: tabular-nums; }
 .subscription-list-empty {
   border-block: 1px solid var(--border);

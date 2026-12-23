@@ -2286,7 +2286,6 @@ const App = component<{
                             </label>
                             <div className={'service-footer'} data-screen-app={''}>
                               <small data-screen-app={''}>{t('openSubtitlesHint')}</small>
-                              <span data-screen-app={''} />
                             </div>
                           </div>
                           <div className={'service-form'} data-screen-app={''}>

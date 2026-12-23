@@ -141,6 +141,9 @@ for (const language of ['en', 'zh-Hans'] as const) {
             '.stat-icon.purple',
             '.stat-icon.amber',
             '.settings-form label',
+            '.service-footer small',
+            '.service-footer .text-button',
+            '.service-form-heading .badge',
             '.settings-form select',
             '.settings-form input[type="url"]',
             '.settings-form textarea',
@@ -151,6 +154,7 @@ for (const language of ['en', 'zh-Hans'] as const) {
               const control = element.closest('.fui-Input') ?? element
               return {
                 selector,
+                fontSize: Number.parseFloat(style.fontSize),
                 text: contrast(style.color, bg),
                 border: element.matches('input,select,textarea')
                   ? contrast(getComputedStyle(control).borderTopColor, bg)
@@ -161,6 +165,11 @@ for (const language of ['en', 'zh-Hans'] as const) {
         })
         expect(contrasts.length).toBeGreaterThan(minimum)
         for (const result of contrasts) {
+          if (result.selector.startsWith('.service-')) {
+            expect(result.fontSize, result.selector).toBeGreaterThanOrEqual(
+              result.selector.includes('.badge') ? 12 : 13,
+            )
+          }
           expect(result.text, `${result.selector} text contrast`).toBeGreaterThanOrEqual(4.5)
           if (result.border !== null)
             expect(result.border, `${result.selector} border contrast`).toBeGreaterThanOrEqual(3)

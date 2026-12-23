@@ -23,6 +23,16 @@ for (const language of ['en', 'zh-Hans'] as const) {
       if (visit === 0) {
         await expect(panel.getByRole('heading', { name: c.appCenter, exact: true })).toBeVisible()
         await panel.screenshot({ path: `test-results/ui/app-center-${language}.png`, animations: 'disabled' })
+        await page.setViewportSize({ width: 360, height: 720 })
+        const description = panel.getByText(c.intakeHint, { exact: true })
+        await description.scrollIntoViewIfNeeded()
+        await expect(description).toBeInViewport({ ratio: 1 })
+        expect(
+          await description.evaluate((el) => el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight),
+        ).toBe(true)
+        expect(await panel.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
+        await panel.screenshot({ path: `test-results/ui/app-center-360-${language}.png`, animations: 'disabled' })
+        await page.setViewportSize({ width: 1440, height: 1000 })
       }
       await search.fill(c.settingsAppearance)
       const entry = panel.getByRole('button', { name: c.settingsAppearance, exact: true })

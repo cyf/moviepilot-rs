@@ -107,7 +107,7 @@
   display: block;
 }
 .music-artist-card small[data-screen-music-panel] {
-  font-size: 11px;
+  font-size: 13px;
   color: var(--muted);
   margin-top: 4px;
 }

@@ -55,6 +55,15 @@ for (const language of ['en', 'zh-Hans'] as const) {
       const fields = page.locator('main').getByRole('combobox', { name: c.language, exact: true })
       await expect(fields).toHaveCount(route === 'settingsAppearance' ? 1 : 0)
       await page.screenshot({ path: `test-results/ui/${route}-${language}.png`, animations: 'disabled' })
+      if (route === 'settingsConnections') {
+        await page.setViewportSize({ width: 360, height: 720 })
+        const tmdb = page.locator('.service-form').filter({ has: page.getByRole('heading', { name: 'TMDB' }) })
+        const footer = tmdb.locator('.service-footer')
+        await expect(footer.getByRole('button')).toBeVisible()
+        expect(await footer.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
+        await tmdb.screenshot({ path: `test-results/ui/connections-360-${language}.png`, animations: 'disabled' })
+        await page.setViewportSize({ width: 1440, height: 1000 })
+      }
     }
     await sidebar.getByRole('button', { name: c.settingsAppearance, exact: true }).click()
     await page.setViewportSize({ width: 360, height: 700 })

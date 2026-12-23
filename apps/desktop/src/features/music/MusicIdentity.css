@@ -11,7 +11,7 @@
   overflow-wrap: anywhere;
 }
 .music-identity > .helper[data-screen-music-identity] {
-  font-size: 12px;
+  font-size: 13px;
   margin-bottom: 0;
 }
 .identity-facts[data-screen-music-identity] {
@@ -24,12 +24,13 @@
   grid-column: 1 / -1;
 }
 .identity-facts dt[data-screen-music-identity] {
-  font-size: 11px;
+  font-size: 13px;
   color: var(--muted);
   margin-bottom: 4px;
 }
 .identity-facts dd[data-screen-music-identity] {
-  font-size: 12px;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
   margin: 0;
 }

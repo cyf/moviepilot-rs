@@ -66,7 +66,7 @@
 .tagging-history-list small[data-screen-music-tagging] {
   display: block;
   color: var(--muted);
-  font-size: 11px;
+  font-size: 13px;
   margin-top: 4px;
 }
 .tagging-actions[data-screen-music-tagging] {
@@ -89,12 +89,13 @@
   margin: 20px 0;
 }
 .tagging-facts dt[data-screen-music-tagging] {
-  font-size: 11px;
+  font-size: 13px;
   color: var(--muted);
   margin-bottom: 5px;
 }
 .tagging-facts dd[data-screen-music-tagging] {
-  font-size: 12px;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
   margin: 0;
   overflow-wrap: anywhere;
 }
