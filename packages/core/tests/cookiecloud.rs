@@ -369,6 +369,112 @@ async fn allowlist_exclusions_paused_sites_and_api_keys_are_preserved() {
 }
 
 #[tokio::test]
+async fn local_snapshots_follow_vault_backups_and_credential_replacement() {
+    use moviepilot_core::{
+        accounts::{Access, Accounts},
+        mcp::McpConfig,
+        vault::ProfileVault,
+    };
+
+    let root = tempdir().unwrap();
+    let engine = Engine::open_managed(root.path()).unwrap();
+    let accounts = Accounts::new(&engine.db);
+    let owner = accounts
+        .initialize("owner", "cookiecloud fixture password")
+        .unwrap();
+    let token = accounts
+        .issue_token(
+            owner.id,
+            Access::Rest {
+                operations: ["compatibility_api".to_owned()].into_iter().collect(),
+            },
+            chrono::TimeDelta::hours(1),
+        )
+        .unwrap();
+    let port = std::net::TcpListener::bind("127.0.0.1:0")
+        .unwrap()
+        .local_addr()
+        .unwrap()
+        .port();
+    engine
+        .save_mcp_config(McpConfig {
+            enabled: true,
+            port,
+            ..Default::default()
+        })
+        .await
+        .unwrap();
+    let url = format!("http://127.0.0.1:{port}/cookiecloud");
+    let saved = engine
+        .save_cookiecloud(
+            CookieCloudConfig {
+                url: url.clone(),
+                enabled: true,
+                ..Default::default()
+            },
+            Some(credentials()),
+        )
+        .unwrap();
+    let http = reqwest::Client::builder().no_proxy().build().unwrap();
+    let read = || {
+        http.get(format!("{url}/get/test-key"))
+            .bearer_auth(&token.token)
+    };
+    assert_eq!(
+        read().send().await.unwrap().status(),
+        reqwest::StatusCode::NOT_FOUND
+    );
+    let snapshot = encrypt(payload(vec![cookie(
+        ".example.com",
+        "session",
+        "private-cookie",
+    )]));
+    let encrypted = snapshot["encrypted"].as_str().unwrap();
+    http.post(format!("{url}/update"))
+        .bearer_auth(&token.token)
+        .json(&json!({"uuid":"test-key","encrypted":encrypted}))
+        .send()
+        .await
+        .unwrap()
+        .error_for_status()
+        .unwrap();
+    assert_eq!(
+        read().send().await.unwrap().json::<Value>().await.unwrap(),
+        snapshot
+    );
+    let rows = engine.db.list::<Value>("cookiecloud").unwrap();
+    assert_eq!(rows.len(), 1);
+    let revision = rows[0]["credential_revision"].as_str().unwrap();
+    let key = format!("cookiecloud_snapshot:{revision}");
+    engine.stop_mcp_server().await.unwrap();
+    drop(engine);
+
+    let vault = ProfileVault::new(root.path());
+    let backup = root.path().join("snapshot-backup");
+    vault.backup(&backup).unwrap();
+    let sealed = std::fs::read_to_string(&backup).unwrap();
+    for secret in [encrypted, "private-cookie", "test-password", "test-key"] {
+        assert!(!rows[0].to_string().contains(secret));
+        assert!(!sealed.contains(secret));
+    }
+    vault.set(&key, "").unwrap();
+    vault.restore(&backup, None, true).unwrap();
+    assert_eq!(vault.get(&key).unwrap(), encrypted);
+
+    let engine = Engine::open_managed(root.path()).unwrap();
+    engine
+        .save_cookiecloud(
+            saved.config,
+            Some(CookieCloudCredentials {
+                key: "replacement".into(),
+                password: "replacement fixture".into(),
+            }),
+        )
+        .unwrap();
+    assert_eq!(vault.get(&key).unwrap_err().code, "credentials");
+}
+
+#[tokio::test]
 async fn public_commands_jobs_database_and_debug_output_exclude_keys_passwords_and_cookies() {
     let (_root, engine, _vault) = setup();
     let server = MockServer::start().await;

@@ -673,6 +673,7 @@ fn validate(key: &str) -> Result<()> {
             .is_some_and(|revision| uuid::Uuid::parse_str(revision).is_ok())
         || key
             .strip_prefix("cookiecloud_credential:")
+            .or_else(|| key.strip_prefix("cookiecloud_snapshot:"))
             .is_some_and(|revision| uuid::Uuid::parse_str(revision).is_ok())
         || key
             .strip_prefix("rss_url:")

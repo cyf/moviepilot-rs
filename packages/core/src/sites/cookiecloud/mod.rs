@@ -33,12 +33,6 @@ struct Saved {
     last_result: Option<CookieCloudResult>,
 }
 
-#[derive(Deserialize, Serialize)]
-struct LocalUpload {
-    credential_revision: String,
-    encrypted: String,
-}
-
 fn local_url(value: &str) -> Option<url::Url> {
     let url = url::Url::parse(value).ok()?;
     let loopback = match url.host()? {
@@ -81,6 +75,9 @@ pub(super) fn failure(code: &str) -> AppError {
 }
 fn secret_key(revision: &str) -> String {
     format!("cookiecloud_credential:{revision}")
+}
+fn snapshot_key(revision: &str) -> String {
+    format!("cookiecloud_snapshot:{revision}")
 }
 fn check_cancel(flag: &AtomicBool) -> Result<()> {
     if flag.load(Ordering::Relaxed) {
@@ -159,14 +156,8 @@ impl Engine {
             &serde_json::to_vec(&envelope)?,
             &credential,
         )?)?;
-        self.db.put(
-            "cookiecloud",
-            "local_upload",
-            &LocalUpload {
-                credential_revision,
-                encrypted,
-            },
-        )
+        self.vault
+            .set(&snapshot_key(&credential_revision), &encrypted)
     }
 
     pub(crate) fn read_local_cookiecloud(
@@ -192,17 +183,14 @@ impl Engine {
     }
 
     fn local_cookiecloud_envelope(&self, revision: &str) -> Result<Value> {
-        let saved = self
-            .db
-            .get::<LocalUpload>("cookiecloud", "local_upload")?
-            .filter(|saved| saved.credential_revision == revision)
-            .ok_or_else(|| {
-                AppError::new(
-                    "not_found",
-                    "Upload an encrypted CookieCloud snapshot first.",
-                )
-            })?;
-        Ok(json!({"encrypted": saved.encrypted}))
+        match self.vault.get(&snapshot_key(revision)) {
+            Ok(encrypted) => Ok(json!({"encrypted": encrypted})),
+            Err(error) if error.code == "credentials" => Err(AppError::new(
+                "not_found",
+                "Upload an encrypted CookieCloud snapshot first.",
+            )),
+            Err(error) => Err(error),
+        }
     }
     pub(in crate::sites) fn check_cookiecloud_revision(&self, revision: &str) -> Result<()> {
         if self.saved_cookiecloud()?.config.revision != revision {
@@ -305,8 +293,8 @@ impl Engine {
         let old_keys = old
             .credential_revision
             .filter(|v| Some(v) != saved.credential_revision.as_ref())
-            .map(|v| secret_key(&v))
             .into_iter()
+            .flat_map(|v| [secret_key(&v), snapshot_key(&v)])
             .collect::<Vec<_>>();
         let cleanup = id();
         let result = self.db.write_once(|tx| {
@@ -314,7 +302,6 @@ impl Engine {
             tx.delete("cookiecloud_cleanup", &operation)?;
             if !old_keys.is_empty() {
                 tx.put("cookiecloud_cleanup", &cleanup, &old_keys)?;
-                tx.delete("cookiecloud", "local_upload")?;
             }
             Ok(())
         });
@@ -345,10 +332,13 @@ impl Engine {
             .collect::<HashSet<_>>();
         if let Some(revision) = self.saved_cookiecloud()?.credential_revision {
             active.insert(secret_key(&revision));
+            active.insert(snapshot_key(&revision));
         }
         let mut remaining = vec![];
         for key in keys {
-            if (!key.starts_with("site_credential:") && !key.starts_with("cookiecloud_credential:"))
+            if (!key.starts_with("site_credential:")
+                && !key.starts_with("cookiecloud_credential:")
+                && !key.starts_with("cookiecloud_snapshot:"))
                 || active.contains(&key)
             {
                 continue;
