@@ -69,19 +69,14 @@ jobs:
             echo "channel=$channel"
             echo "version=$version"
           } >> "$GITHUB_OUTPUT"
-      - name: Verify Checks and CodeQL for the tested source revision
+      - name: Require successful Checks and CodeQL for this commit
         if: steps.target.outputs.channel != ''
         timeout-minutes: 90
         env:
           GH_TOKEN: ${{ github.token }}
           REVISION: ${{ steps.target.outputs.revision }}
         run: |
-          checked_revision="$REVISION"
-          if [[ "$GITHUB_REF" == refs/tags/v0.0.1-beta.4 ]]; then
-            checked_revision=a116ca784757d5ac5349d43cd37be03dbfb190e1
-            echo "Using checks from $checked_revision before the beta.4 version bump. Building $REVISION."
-          fi
-          runs_url="repos/$GITHUB_REPOSITORY/actions/runs?branch=main&head_sha=$checked_revision&per_page=100"
+          runs_url="repos/$GITHUB_REPOSITORY/actions/runs?branch=main&head_sha=$REVISION&per_page=100"
           while true; do
             runs=$(gh api "$runs_url")
             ready=true
@@ -92,10 +87,10 @@ jobs:
                 | max_by(.id) // empty
               ' <<< "$runs")
               if [[ -z "$run" || "$(jq -r '.status' <<< "$run")" != completed ]]; then
-                echo "Waiting for $path on $checked_revision"
+                echo "Waiting for $path on $REVISION"
                 ready=false
               elif [[ "$(jq -r '.conclusion' <<< "$run")" != success ]]; then
-                echo "::error::$checked_revision failed the publishing requirement for $path. See $(jq -r '.html_url' <<< "$run")."
+                echo "::error::$REVISION failed the publishing requirement for $path. See $(jq -r '.html_url' <<< "$run")."
                 exit 1
               fi
             done
