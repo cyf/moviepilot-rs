@@ -225,6 +225,40 @@ paths:
           content:
             application/json: { schema: { $ref: "#/components/schemas/Envelope" } }
         "401": { description: Missing or invalid bearer token }
+  /api/v1/desktop/notifications:
+    post:
+      operationId: desktopNotifications
+      description: |
+        Requires an administrator desktop session. Poll for up to 25 seconds.
+        The result contains a notification with id and body, or null when idle.
+        Only the claiming session can confirm OS acceptance within five seconds of dispatch.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              oneOf:
+                - type: object
+                  additionalProperties: false
+                  required: [action]
+                  properties:
+                    action: { const: poll }
+                - type: object
+                  additionalProperties: false
+                  required: [action, id, shown]
+                  properties:
+                    action: { const: confirm }
+                    id: { type: string, format: uuid }
+                    shown: { type: boolean }
+      responses:
+        "200":
+          description: Notification poll result or successful confirmation
+          content:
+            application/json: { schema: { $ref: "#/components/schemas/Envelope" } }
+        "400": { description: Invalid request or expired confirmation }
+        "401": { description: Missing or invalid bearer token }
+        "403": { description: Administrator desktop session required }
+        "429": { description: Too many concurrent desktop polls }
   /api/v1/download/{hash}/files:
     parameters:
       - name: hash

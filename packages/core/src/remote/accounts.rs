@@ -207,6 +207,53 @@ pub(super) async fn session(State(state): State<Transport>, headers: HeaderMap) 
     }
 }
 
+#[derive(Deserialize)]
+#[serde(tag = "action", rename_all = "snake_case", deny_unknown_fields)]
+enum NotificationRequest {
+    Poll {},
+    Confirm { id: Uuid, shown: bool },
+}
+
+pub(super) async fn notifications(State(state): State<Transport>, request: Request) -> Response {
+    let headers = request.headers().clone();
+    let (engine, principal) = match desktop(&state, &headers).await {
+        Ok(context) => context,
+        Err(error) => return *error,
+    };
+    if !matches!(principal.account.role, Role::SuperAdmin | Role::Admin) {
+        return forbidden();
+    }
+    let session = Some(principal.token.id);
+    match json(request).await {
+        Err(error) => *error,
+        Ok(NotificationRequest::Confirm { id, shown }) => response(
+            engine
+                .desktop_notifications
+                .confirm(&id.to_string(), shown, session),
+        ),
+        Ok(NotificationRequest::Poll {}) => {
+            let Ok(_permit) = state.notification_requests.try_acquire() else {
+                return api_error(
+                    StatusCode::TOO_MANY_REQUESTS,
+                    "remote_busy",
+                    "Too many desktop polls are running.",
+                );
+            };
+            let result = engine.desktop_notifications.next(session).await;
+            // A session can expire or lose privileges while the long poll is waiting.
+            if matches!(result, Ok(Some(_))) {
+                match desktop(&state, &headers).await {
+                    Ok((_, current))
+                        if matches!(current.account.role, Role::SuperAdmin | Role::Admin) => {}
+                    Ok(_) => return forbidden(),
+                    Err(error) => return *error,
+                }
+            }
+            response(result.map(|notification| serde_json::json!({"notification":notification})))
+        }
+    }
+}
+
 pub(super) async fn logout(State(state): State<Transport>, headers: HeaderMap) -> Response {
     let (engine, principal) = match desktop(&state, &headers).await {
         Ok(context) => context,

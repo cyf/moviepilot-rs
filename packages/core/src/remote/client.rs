@@ -1,7 +1,7 @@
 //! Authenticated HTTP client for a MoviePilot Desktop daemon in server mode.
 use crate::{
     accounts::{Account, AccountRequest},
-    control::{EventPage, MAX_REQUEST_BYTES, MAX_RESPONSE_BYTES},
+    control::{DesktopNotification, EventPage, MAX_REQUEST_BYTES, MAX_RESPONSE_BYTES},
     operations::Operation,
     AppError, Result,
 };
@@ -24,10 +24,19 @@ pub struct RemoteOperationCatalog {
 }
 
 #[derive(Deserialize)]
+#[serde(bound(deserialize = "T: Deserialize<'de>"))]
 struct Envelope<T> {
     ok: bool,
+    #[serde(default, deserialize_with = "present_data")]
     data: Option<T>,
     error: Option<AppError>,
+}
+
+// Missing data is malformed on success, but an explicit JSON null is a valid command result.
+fn present_data<'de, T: Deserialize<'de>, D: serde::Deserializer<'de>>(
+    deserializer: D,
+) -> std::result::Result<Option<T>, D::Error> {
+    T::deserialize(deserializer).map(Some)
 }
 
 #[derive(Clone)]
@@ -105,37 +114,47 @@ fn connection_error(error: reqwest::Error) -> AppError {
     }
 }
 
-async fn bounded_json<T: DeserializeOwned>(
-    response: reqwest::Response,
-    timeout: AppError,
-) -> Result<T> {
+async fn bounded_json<T: DeserializeOwned>(mut response: reqwest::Response) -> Result<T> {
+    let too_large = || {
+        AppError::new(
+            "remote_output_limit",
+            "The remote response exceeds the 16 MiB limit.",
+        )
+    };
     if response
         .content_length()
         .is_some_and(|length| length > MAX_RESPONSE_BYTES as u64)
     {
-        return Err(timeout);
+        return Err(too_large());
     }
     let status = response.status();
+    let invalid = || {
+        AppError::new(
+            "remote_response",
+            format!("The remote server returned HTTP {status} without a valid response."),
+        )
+    };
     let mut bytes = Vec::new();
-    let mut response = response;
-    while let Some(chunk) = response.chunk().await.map_err(|_| timeout.clone())? {
+    while let Some(chunk) = response.chunk().await.map_err(|error| {
+        if error.is_timeout() {
+            connection_error(error)
+        } else {
+            interrupted()
+        }
+    })? {
         if bytes.len().saturating_add(chunk.len()) > MAX_RESPONSE_BYTES {
-            return Err(timeout.clone());
+            return Err(too_large());
         }
         bytes.extend_from_slice(&chunk);
     }
-    let envelope: Envelope<T> = serde_json::from_slice(&bytes).map_err(|_| timeout.clone())?;
+    let envelope: Envelope<T> = serde_json::from_slice(&bytes).map_err(|error| {
+        tracing::warn!(%status, bytes = bytes.len(), reason = ?error.classify(), "Invalid MoviePilot response");
+        if status.is_success() && error.is_eof() { interrupted() } else { invalid() }
+    })?;
     match (envelope.ok, envelope.data, envelope.error) {
-        (true, Some(data), None) => Ok(data),
+        (true, Some(data), None) if status.is_success() => Ok(data),
         (false, None, Some(error)) => Err(error),
-        _ => Err(if status.is_success() {
-            timeout
-        } else {
-            AppError::new(
-                "remote_response",
-                format!("The remote server returned HTTP {status} without a valid response."),
-            )
-        }),
+        _ => Err(invalid()),
     }
 }
 
@@ -177,7 +196,7 @@ impl RemoteClient {
             .send()
             .await
             .map_err(connection_error)?;
-        let session: Session = bounded_json(response, interrupted()).await?;
+        let session: Session = bounded_json(response).await?;
         let token = zeroize::Zeroizing::new(session.token);
         Self::connect(&endpoint, &token).await
     }
@@ -258,7 +277,7 @@ impl RemoteClient {
             request
         };
         let response = request.send().await.map_err(connection_error)?;
-        bounded_json(response, interrupted()).await
+        bounded_json(response).await
     }
 
     pub async fn connect(endpoint: &str, token: &str) -> Result<Self> {
@@ -295,7 +314,7 @@ impl RemoteClient {
                 .send()
                 .await;
             match probe {
-                Ok(response) => bounded_json(response, interrupted()).await?,
+                Ok(response) => bounded_json(response).await?,
                 Err(_) => {
                     client.http = build_http(false)?;
                     client.status().await?
@@ -329,7 +348,7 @@ impl RemoteClient {
             .send()
             .await
             .map_err(connection_error)?;
-        bounded_json(response, interrupted()).await
+        bounded_json(response).await
     }
 
     pub async fn operations(&self) -> Result<RemoteOperationCatalog> {
@@ -340,7 +359,7 @@ impl RemoteClient {
             .send()
             .await
             .map_err(connection_error)?;
-        let catalog: RemoteOperationCatalog = bounded_json(response, interrupted()).await?;
+        let catalog: RemoteOperationCatalog = bounded_json(response).await?;
         if catalog.total != catalog.operations.len() {
             return Err(AppError::new(
                 "remote_response",
@@ -367,7 +386,37 @@ impl RemoteClient {
             .send()
             .await
             .map_err(connection_error)?;
-        bounded_json(response, interrupted()).await
+        bounded_json(response).await
+    }
+
+    pub async fn next_desktop_notification(&self) -> Result<Option<DesktopNotification>> {
+        #[derive(Deserialize)]
+        struct Poll {
+            notification: Option<DesktopNotification>,
+        }
+        let response = self
+            .http
+            .post(format!("{}/api/v1/desktop/notifications", self.endpoint))
+            .bearer_auth(self.token.as_str())
+            .timeout(Duration::from_secs(
+                u64::from(crate::notifications::desktop::POLL_SECONDS) + 5,
+            ))
+            .json(&serde_json::json!({"action":"poll"}))
+            .send()
+            .await
+            .map_err(connection_error)?;
+        Ok(bounded_json::<Poll>(response).await?.notification)
+    }
+
+    pub async fn confirm_desktop_notification(&self, id: String, shown: bool) -> Result<()> {
+        let body = serde_json::json!({"action":"confirm","id":id,"shown":shown});
+        self.account_request::<Value>(
+            reqwest::Method::POST,
+            "/api/v1/desktop/notifications",
+            Some(&body),
+        )
+        .await?;
+        Ok(())
     }
 
     pub async fn events(&self, cursor: Option<&str>, wait_seconds: u32) -> Result<EventPage> {
@@ -383,7 +432,7 @@ impl RemoteClient {
             .send()
             .await
             .map_err(connection_error)?;
-        bounded_json(response, interrupted()).await
+        bounded_json(response).await
     }
 }
 

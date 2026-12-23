@@ -1,4 +1,4 @@
-use crate::backend::{Active, Backend, Connection};
+use crate::backend::{Active, Backend};
 use std::{sync::Arc, time::Duration};
 
 pub(crate) async fn forward(backend: Arc<Backend>) {
@@ -7,7 +7,7 @@ pub(crate) async fn forward(backend: Arc<Backend>) {
         let active = sessions.borrow_and_update().clone();
         let Some(Active {
             session,
-            connection: Connection::Local(client),
+            connection: client,
         }) = active
         else {
             if sessions.changed().await.is_err() {
@@ -25,10 +25,14 @@ pub(crate) async fn forward(backend: Arc<Backend>) {
             Ok(None) => continue,
             Err(error) => {
                 tracing::debug!(code = %error.code, "Desktop notification polling paused");
+                let delay = match error.code.as_str() {
+                    "forbidden" | "remote_authentication" | "remote_response" => 60,
+                    _ => 2,
+                };
                 tokio::select! {
                     biased;
                     _ = sessions.changed() => {}
-                    () = tokio::time::sleep(Duration::from_secs(1)) => {}
+                    () = tokio::time::sleep(Duration::from_secs(delay)) => {}
                 }
                 continue;
             }
@@ -58,6 +62,11 @@ pub(crate) async fn show(body: String) -> bool {
 }
 
 fn show_native(body: &str) -> bool {
+    #[cfg(windows)]
+    if let Err(error) = windows_notifications() {
+        tracing::warn!(%error, "Windows notifications unavailable");
+        return false;
+    }
     #[cfg(target_os = "macos")]
     {
         static APPLICATION: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
@@ -74,5 +83,41 @@ fn show_native(body: &str) -> bool {
         .body(body);
     #[cfg(windows)]
     notification.app_id(moviepilot_runtime::APPLICATION_ID);
-    notification.show().is_ok()
+    match notification.show() {
+        Ok(_) => true,
+        Err(error) => {
+            tracing::warn!(%error, "Desktop notification rejected");
+            false
+        }
+    }
+}
+
+#[cfg(windows)]
+fn windows_notifications() -> Result<(), Box<dyn std::error::Error>> {
+    use moviepilot_runtime::APPLICATION_ID;
+    use windows::{
+        core::HSTRING,
+        Win32::Foundation::ERROR_NOT_FOUND,
+        UI::Notifications::{NotificationSetting, ToastNotificationManager},
+    };
+    use winreg::{enums::HKEY_CURRENT_USER, RegKey};
+
+    // Portable builds have no installer-created Start menu registration.
+    let key = format!(r"Software\Classes\AppUserModelId\{APPLICATION_ID}");
+    let (identity, _) = RegKey::predef(HKEY_CURRENT_USER).create_subkey(key)?;
+    if identity.get_value::<String, _>("DisplayName").is_err() {
+        identity.set_value("DisplayName", &"MoviePilot")?;
+    }
+    let notifier =
+        ToastNotificationManager::CreateToastNotifierWithId(&HSTRING::from(APPLICATION_ID))?;
+    // Windows may not have a per-app setting until the first toast is submitted.
+    let setting = match notifier.Setting() {
+        Ok(setting) => setting,
+        Err(error) if error.code() == ERROR_NOT_FOUND.to_hresult() => return Ok(()),
+        Err(error) => return Err(error.into()),
+    };
+    if setting != NotificationSetting::Enabled {
+        return Err(format!("Windows notification setting: {setting:?}").into());
+    }
+    Ok(())
 }

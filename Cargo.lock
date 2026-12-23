@@ -3730,6 +3730,8 @@ dependencies = [
  "tracing",
  "tracing-appender",
  "tracing-subscriber",
+ "windows",
+ "winreg",
  "zeroize",
 ]
 

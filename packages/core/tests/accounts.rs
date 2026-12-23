@@ -153,6 +153,29 @@ async fn remote_authenticates_accounts_and_enforces_transport_role_and_scope() {
         api(&mcp.token, "dashboard").send().await.unwrap().status(),
         StatusCode::FORBIDDEN
     );
+    let poll = || {
+        http.post(format!("{base}/api/v1/desktop/notifications"))
+            .timeout(std::time::Duration::from_secs(3))
+            .json(&json!({"action":"poll"}))
+    };
+    assert_eq!(
+        poll().send().await.unwrap().status(),
+        StatusCode::UNAUTHORIZED
+    );
+    for token in [session, rest_token, &mcp.token] {
+        assert_eq!(
+            poll().bearer_auth(token).send().await.unwrap().status(),
+            StatusCode::FORBIDDEN
+        );
+    }
+    let second = accounts
+        .issue_token(owner.id, Access::Desktop, TimeDelta::hours(1))
+        .unwrap();
+    let other = moviepilot_core::remote::RemoteClient::connect(&base, &second.token)
+        .await
+        .unwrap();
+    verify_desktop_delivery(&engine, &owner_client, &other).await;
+
     let list_tools = |token: &str| {
         http.post(format!("{base}/mcp"))
             .bearer_auth(token)
@@ -193,6 +216,74 @@ async fn remote_authenticates_accounts_and_enforces_transport_role_and_scope() {
         StatusCode::UNAUTHORIZED
     );
     engine.stop_mcp_server().await.unwrap();
+}
+
+async fn verify_desktop_delivery(
+    engine: &std::sync::Arc<moviepilot_core::Engine>,
+    client: &moviepilot_core::remote::RemoteClient,
+    other: &moviepilot_core::remote::RemoteClient,
+) {
+    use moviepilot_core::models::{
+        NotificationChannelConfig, NotificationChannelKind, NotificationDelivery,
+        NotificationDeliveryState,
+    };
+    let channel = engine
+        .save_notification_channel(
+            NotificationChannelConfig {
+                id: String::new(),
+                name: "Desktop".into(),
+                kind: NotificationChannelKind::Desktop,
+                endpoint: String::new(),
+                target: String::new(),
+                enabled: true,
+                levels: vec!["info".into()],
+                timeout_seconds: 5,
+                feishu_recipient_type: Default::default(),
+            },
+            None,
+        )
+        .unwrap();
+    for (accepted, expected) in [
+        (true, NotificationDeliveryState::Sent),
+        (false, NotificationDeliveryState::Failed),
+    ] {
+        let delivery = engine
+            .test_notification_channel(&channel.config.id)
+            .unwrap();
+        let present = async {
+            let notification = client.next_desktop_notification().await.unwrap().unwrap();
+            assert!(!notification.body.is_empty());
+            assert_eq!(
+                other
+                    .confirm_desktop_notification(notification.id.clone(), true)
+                    .await
+                    .unwrap_err()
+                    .code,
+                "notification_desktop_expired"
+            );
+            client
+                .confirm_desktop_notification(notification.id, accepted)
+                .await
+                .unwrap();
+        };
+        let (processed, ()) = tokio::join!(engine.process_notification_queue(), present);
+        assert_eq!(processed.unwrap(), 1);
+        let stored = engine
+            .db
+            .get::<NotificationDelivery>("notification_deliveries", &delivery.id)
+            .unwrap()
+            .unwrap();
+        assert_eq!(stored.state, expected);
+    }
+    let result = client
+        .execute(&serde_json::json!({
+            "type": "delete_notification_channel",
+            "args": {"id": channel.config.id}
+        }))
+        .await
+        .unwrap();
+    assert!(result.is_null());
+    assert!(engine.notification_channels().unwrap().is_empty());
 }
 
 #[test]

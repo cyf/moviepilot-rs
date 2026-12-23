@@ -200,7 +200,7 @@ fn run() -> tauri::Result<()> {
                 .with_ansi(false)
                 .with_env_filter(
                     tracing_subscriber::EnvFilter::try_from_default_env()
-                        .unwrap_or_else(|_| "moviepilot_core=info,moviepilot_desktop=info".into()),
+                        .unwrap_or_else(|_| "moviepilot_core=info,mpg=info".into()),
                 )
                 .init();
             let backend = Arc::new(Backend::new(root));

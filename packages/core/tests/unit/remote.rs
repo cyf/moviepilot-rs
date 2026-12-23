@@ -44,6 +44,34 @@ fn remote_endpoints_accept_typed_paths_and_reject_embedded_secrets() {
     }
 }
 
+#[tokio::test]
+async fn remote_responses_distinguish_null_from_missing_data_and_interruption() {
+    let decode = |status: u16, body: &'static str| {
+        let response = axum::http::Response::builder()
+            .status(status)
+            .body(reqwest::Body::from(body))
+            .unwrap();
+        super::bounded_json::<Value>(response.into())
+    };
+    assert_eq!(
+        decode(200, r#"{"ok":true,"data":null}"#).await.unwrap(),
+        Value::Null
+    );
+    for (status, body, code) in [
+        (200, r#"{"ok":true}"#, "remote_response"),
+        (502, r#"{"ok":true,"data":null}"#, "remote_response"),
+        (502, "<html>Bad Gateway</html>", "remote_response"),
+        (200, r#"{"ok":true,"data":"#, "remote_interrupted"),
+        (
+            403,
+            r#"{"ok":false,"error":{"code":"forbidden","message":"Denied","retryable":false}}"#,
+            "forbidden",
+        ),
+    ] {
+        assert_eq!(decode(status, body).await.unwrap_err().code, code);
+    }
+}
+
 #[test]
 fn default_http_port_is_independent_of_port_forwarding() {
     assert_eq!(McpConfig::default().port, 3032);

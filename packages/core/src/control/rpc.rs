@@ -472,12 +472,12 @@ impl LocalControl for State {
             .event_requests
             .try_acquire()
             .map_err(|_| rejected("control_busy", "Too many event polls are running."))?;
-        self.engine.desktop_notifications.next().await
+        self.engine.desktop_notifications.next(None).await
     }
 
     async fn confirm_desktop_notification(self, _: Context, id: String, shown: bool) -> Result<()> {
         self.require_ready()?;
-        self.engine.desktop_notifications.confirm(&id, shown)
+        self.engine.desktop_notifications.confirm(&id, shown, None)
     }
 }
 

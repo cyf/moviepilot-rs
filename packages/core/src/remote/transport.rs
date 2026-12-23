@@ -20,6 +20,7 @@ pub(crate) struct Transport {
     pub(crate) events: Arc<EventHub>,
     pub(crate) api_requests: Arc<Semaphore>,
     pub(crate) event_requests: Arc<Semaphore>,
+    pub(crate) notification_requests: Arc<Semaphore>,
     callback_requests: Arc<Semaphore>,
     pub(crate) login_requests: Arc<Semaphore>,
     pub(crate) login_names: moka::sync::Cache<String, Arc<Semaphore>>,
@@ -48,6 +49,10 @@ pub(crate) fn router(engine: Weak<Engine>, address: SocketAddr, events: Arc<Even
         .route("/api/v1/operations", get(super::api::handle_api_operations))
         .route("/api/events", post(super::api::handle_api_events))
         .route("/api/v1/events", post(super::api::handle_api_events))
+        .route(
+            "/api/v1/desktop/notifications",
+            post(super::accounts::notifications),
+        )
         .route("/api/v1/auth/login", post(super::accounts::login))
         .route(
             "/api/v1/auth/session",
@@ -76,6 +81,7 @@ pub(crate) fn router(engine: Weak<Engine>, address: SocketAddr, events: Arc<Even
             events,
             api_requests: Arc::new(Semaphore::new(16)),
             event_requests: Arc::new(Semaphore::new(8)),
+            notification_requests: Arc::new(Semaphore::new(8)),
             callback_requests: Arc::new(Semaphore::new(16)),
             login_requests: Arc::new(Semaphore::new(4)),
             login_names: moka::sync::Cache::builder()

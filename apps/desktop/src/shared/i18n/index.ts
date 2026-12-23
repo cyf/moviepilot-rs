@@ -577,6 +577,12 @@ export const errorKeys: Record<string, TranslationKey> = {
   configuration: 'errorConfiguration',
   not_found: 'errorNotFound',
   service_unavailable: 'errorService',
+  remote_interrupted: 'errorRemoteInterrupted',
+  remote_response: 'errorRemoteResponse',
+  remote_output_limit: 'errorRemoteOutputLimit',
+  remote_timeout: 'errorRemoteTimeout',
+  remote_unavailable: 'errorRemoteUnavailable',
+  remote_authentication: 'errorRemoteAuthentication',
   remote_version: 'errorRemoteVersion',
   cancelled: 'errorCancelled',
 }

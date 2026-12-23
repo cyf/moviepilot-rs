@@ -1,7 +1,7 @@
 //! Desktop client of the persistent Rust daemon.
 use moviepilot_core::{
     commands::CommandRequest,
-    control::{Client, EventPage},
+    control::{Client, DesktopNotification, EventPage},
     models::Settings,
     remote::RemoteClient,
     AppError, Result,
@@ -52,6 +52,20 @@ pub enum Connection {
 }
 
 impl Connection {
+    pub async fn next_desktop_notification(&self) -> Result<Option<DesktopNotification>> {
+        match self {
+            Self::Local(client) => client.next_desktop_notification().await,
+            Self::Remote(client) => client.next_desktop_notification().await,
+        }
+    }
+
+    pub async fn confirm_desktop_notification(&self, id: String, shown: bool) -> Result<()> {
+        match self {
+            Self::Local(client) => client.confirm_desktop_notification(id, shown).await,
+            Self::Remote(client) => client.confirm_desktop_notification(id, shown).await,
+        }
+    }
+
     pub async fn execute(&self, command: CommandRequest) -> Result<serde_json::Value> {
         let request = serde_json::to_value(command)?;
         match self {

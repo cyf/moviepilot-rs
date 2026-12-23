@@ -15,6 +15,7 @@ pub struct DesktopNotification {
 struct Pending {
     id: String,
     body: Option<String>,
+    claimed_by: Option<uuid::Uuid>,
     confirmation: Option<oneshot::Sender<bool>>,
 }
 
@@ -32,6 +33,7 @@ impl DesktopNotifications {
         *lock(&self.pending)? = Some(Pending {
             id: uuid::Uuid::new_v4().to_string(),
             body: Some(body),
+            claimed_by: None,
             confirmation: Some(confirmation),
         });
         self.available.notify_one();
@@ -52,12 +54,15 @@ impl DesktopNotifications {
             )),
             _ => Err(AppError::new(
                 "notification_desktop",
-                "Open MoviePilot Desktop and connect to the local daemon to receive system notifications.",
+                "Connect MoviePilot Desktop locally or sign in as an administrator to receive desktop notifications.",
             )),
         }
     }
 
-    pub(crate) async fn next(&self) -> Result<Option<DesktopNotification>> {
+    pub(crate) async fn next(
+        &self,
+        session: Option<uuid::Uuid>,
+    ) -> Result<Option<DesktopNotification>> {
         let wait = async {
             loop {
                 let available = self.available.notified();
@@ -70,6 +75,7 @@ impl DesktopNotifications {
                             .is_some_and(|confirmation| !confirmation.is_closed())
                     }) {
                         if let Some(body) = pending.body.take() {
+                            pending.claimed_by = session;
                             return Ok(Some(DesktopNotification {
                                 id: pending.id.clone(),
                                 body,
@@ -85,7 +91,7 @@ impl DesktopNotifications {
             .unwrap_or(Ok(None))
     }
 
-    pub(crate) fn confirm(&self, id: &str, shown: bool) -> Result<()> {
+    pub(crate) fn confirm(&self, id: &str, shown: bool, session: Option<uuid::Uuid>) -> Result<()> {
         let expired = || {
             AppError::new(
                 "notification_desktop_expired",
@@ -95,7 +101,9 @@ impl DesktopNotifications {
         let mut slot = lock(&self.pending)?;
         let confirmation = slot
             .as_mut()
-            .filter(|pending| pending.id == id && pending.body.is_none())
+            .filter(|pending| {
+                pending.id == id && pending.body.is_none() && pending.claimed_by == session
+            })
             .and_then(|pending| pending.confirmation.take())
             .ok_or_else(expired)?;
         confirmation.send(shown).map_err(|_| expired())
