@@ -6,7 +6,7 @@ services:
     ports:
       - "127.0.0.1:${PORT:-3032}:3032"
     environment:
-      MOVIEPILOT_HTTP_PUBLISHED_PORT: "${PORT:-3032}"
+      trusted_proxies:
     volumes:
       - moviepilot:/data
 

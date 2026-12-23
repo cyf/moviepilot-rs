@@ -905,16 +905,26 @@ async fn outbound_client_interoperates_with_the_actual_authenticated_rust_mcp_se
         options,
         serde_json::to_value(host.storage_options().unwrap()).unwrap()
     );
-    assert_eq!(
-        http.get(&storage_options)
-            .header("x-api-key", &rest.token)
-            .header("Host", format!("invalid.example:{port}"))
-            .send()
-            .await
-            .unwrap()
-            .status(),
-        reqwest::StatusCode::FORBIDDEN
-    );
+    for host in [
+        "media.example.com",
+        "media.example.com:443",
+        "localhost:8090",
+    ] {
+        let request = || http.get(&storage_options).header("Host", host);
+        assert_eq!(
+            request().send().await.unwrap().status(),
+            reqwest::StatusCode::UNAUTHORIZED
+        );
+        assert_eq!(
+            request()
+                .header("x-api-key", &rest.token)
+                .send()
+                .await
+                .unwrap()
+                .status(),
+            reqwest::StatusCode::OK
+        );
+    }
     let f = Fixture::new().await;
     let client = f
         .engine

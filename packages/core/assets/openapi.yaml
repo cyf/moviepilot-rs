@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: MoviePilot Server API
-  version: 0.0.1-beta.2
+  version: 0.0.1-beta.3
   description: >-
     Authenticated interface for the MoviePilot Rust server over HTTP/1.1 and
     multiplexed HTTP/2. The server accepts cleartext HTTP/2 with prior knowledge.
@@ -240,7 +240,7 @@ paths:
       responses:
         "200": { $ref: "#/components/responses/TorrentFiles" }
         "401": { description: Missing or invalid bearer token }
-        "403": { description: Invalid Host or Origin header }
+        "403": { description: Browser Origin header is not allowed }
         "422": { description: Invalid torrent hash }
         "429": { description: Server request concurrency limit reached }
         "502": { description: The downloader could not return the file list }
@@ -270,7 +270,7 @@ paths:
       responses:
         "200": { $ref: "#/components/responses/TorrentFiles" }
         "401": { description: Missing or invalid bearer token }
-        "403": { description: Invalid Host or Origin header }
+        "403": { description: Browser Origin header is not allowed }
         "408": { description: Request body read timed out }
         "409": { description: "File selection changed, is unconfirmed, or another operation is running" }
         "413": { description: Request body exceeds 128 KiB }

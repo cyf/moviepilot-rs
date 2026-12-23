@@ -494,6 +494,7 @@ async fn header_credentials_override_query_and_duplicate_or_unauthenticated_requ
         .http
         .get(&endpoint)
         .header("X-API-KEY", TOKEN)
+        .header("Host", "callbacks.example.com")
         .query(&[("token", "wrong"), ("Event", "library.changed")])
         .send()
         .await

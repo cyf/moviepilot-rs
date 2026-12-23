@@ -16,6 +16,7 @@ tokio-tungstenite = { version = "0.30", features = ["rustls-tls-webpki-roots"] }
 thiserror.workspace = true
 futures-util = { version = "0.3", features = ["sink"] }
 tarpc = { version = "0.38", features = ["serde-transport-json"] }
+ipnet = "2"
 interprocess = { version = "2.4.10", features = ["tokio"] }
 tracing.workspace = true
 uuid = { workspace = true, features = ["serde"] }

@@ -45,19 +45,8 @@ fn remote_endpoints_accept_typed_paths_and_reject_embedded_secrets() {
 }
 
 #[test]
-fn remote_listener_accepts_its_configured_docker_port_mapping() {
-    use crate::remote::auth::allowed_host;
-    use axum::http::{header::HOST, HeaderMap, HeaderValue};
-
-    let port = McpConfig::default().port;
-    assert_eq!(port, 3032);
-    let mut headers = HeaderMap::new();
-    headers.insert(HOST, HeaderValue::from_static("127.0.0.1:3032"));
-    assert!(allowed_host(&headers, "0.0.0.0", port, Some(8080)));
-    headers.insert(HOST, HeaderValue::from_static("127.0.0.1:8080"));
-    assert!(!allowed_host(&headers, "0.0.0.0", port, None));
-    assert!(allowed_host(&headers, "0.0.0.0", port, Some(8080)));
-    assert!(!allowed_host(&headers, "192.0.2.10", port, Some(8080)));
+fn default_http_port_is_independent_of_port_forwarding() {
+    assert_eq!(McpConfig::default().port, 3032);
 }
 
 struct TokenVault(String);

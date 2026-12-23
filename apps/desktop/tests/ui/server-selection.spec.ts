@@ -12,6 +12,7 @@ type Call = {
   generation?: number
   command?: { type: string }
   handler?: number
+  event?: string
   request?: { type: string; username?: string; role?: string; enabled?: boolean; access?: unknown }
 }
 const endpoint = 'http://192.0.2.10:3032'
@@ -20,6 +21,7 @@ declare global {
   interface Window {
     serverFixture: {
       localAvailable: boolean
+      windowCalls: string[]
       attempts: Target[]
       rejectRemote: boolean
       recoveryPending: boolean
@@ -68,6 +70,7 @@ function install({
   let tokens: Array<{ id: string; expires_at: string; access: unknown }> = []
   window.serverFixture = {
     localAvailable,
+    windowCalls: [],
     attempts: [],
     rejectRemote: !session,
     recoveryPending: false,
@@ -84,13 +87,24 @@ function install({
       }
     },
   }
+  let maximized = false
+  Object.defineProperty(window, '__TAURI_EVENT_PLUGIN_INTERNALS__', {
+    value: { unregisterListener: (_event: string, id: number) => listeners.delete(id) },
+  })
   Object.defineProperty(window, '__TAURI_INTERNALS__', {
     value: {
+      metadata: { currentWindow: { label: 'main' }, currentWebview: { label: 'main' } },
       transformCallback: (fn: (event: unknown) => void) => {
         callbacks.set(++callbackId, fn)
         return callbackId
       },
       invoke: async (name: string, payload: Call & { username?: string } = {}) => {
+        if (name.startsWith('plugin:window|')) {
+          window.serverFixture.windowCalls.push(name)
+          if (name === 'plugin:window|is_maximized') return maximized
+          if (name === 'plugin:window|toggle_maximize') maximized = !maximized
+          return
+        }
         switch (name) {
           case 'server_selection':
             return {
@@ -153,7 +167,7 @@ function install({
             return session
           }
           case 'plugin:event|listen':
-            listeners.add(payload.handler ?? 0)
+            if (payload.event === 'engine-event') listeners.add(payload.handler ?? 0)
             return payload.handler
           case 'execute':
             if (!session || payload.generation !== session.generation) throw Error('Invalid session')
@@ -192,6 +206,40 @@ for (const [language, theme] of [
   ['en', 'light'],
   ['zh-Hans', 'dark'],
 ] as const) {
+  test(`login titlebar stays usable while scrolling in ${language}`, async ({ page }) => {
+    const t = language === 'en' ? en : zhHans
+    await page.setViewportSize({ width: 360, height: 420 })
+    await page.addInitScript(install, { language, theme, endpoint })
+    await page.goto('/')
+    const bar = page.locator('.startup-titlebar')
+    const controls = bar.getByRole('group', { name: t.windowControls })
+    await expect(controls).toBeVisible()
+    await page.getByRole('button', { name: t.remoteConnectionConnect }).scrollIntoViewIfNeeded()
+    await expect(controls).toBeInViewport({ ratio: 1 })
+    const bounds = await controls.boundingBox()
+    expect(bounds?.y).toBe(0)
+    expect((bounds?.x ?? 0) + (bounds?.width ?? 0)).toBeCloseTo(360, 0)
+    await bar.dispatchEvent('mousedown', { button: 0, detail: 1 })
+    await bar.dispatchEvent('mousedown', { button: 0, detail: 2 })
+    await controls.getByRole('button', { name: t.restoreWindow }).click()
+    await controls.getByRole('button', { name: t.maximizeWindow }).click()
+    await controls.getByRole('button', { name: t.minimizeWindow }).click()
+    const close = controls.getByRole('button', { name: t.closeWindow })
+    await expect(close).toHaveAttribute('title', t.startupQuit)
+    await close.click()
+    expect(
+      await page.evaluate(() => window.serverFixture.windowCalls.filter((call) => !call.endsWith('is_maximized'))),
+    ).toEqual([
+      'plugin:window|start_dragging',
+      'plugin:window|toggle_maximize',
+      'plugin:window|toggle_maximize',
+      'plugin:window|toggle_maximize',
+      'plugin:window|minimize',
+      'plugin:window|close',
+    ])
+    expect(await page.evaluate(() => window.serverFixture.attempts)).toEqual([])
+  })
+
   test(`client without a daemon goes straight to remote sign-in in ${language}`, async ({ page }) => {
     const t = language === 'en' ? en : zhHans
     await page.addInitScript(install, { language, theme, endpoint, localAvailable: false })
@@ -217,6 +265,8 @@ for (const [language, theme] of [
     await card.getByRole('button', { name: t.remoteConnectionConnect }).click()
     const switcher = page.getByRole('button', { name: new RegExp(t.switchServer) })
     await expect(switcher).toContainText(t.serverRemote)
+    await expect(page.locator('.window-controls')).toHaveCount(1)
+    await expect(page.locator('.startup-titlebar')).toHaveCount(0)
     expect(await page.evaluate(() => window.serverFixture.attempts)).toEqual(['remote'])
     await switcher.click()
     const dialog = page.getByRole('dialog', { name: t.switchServer })

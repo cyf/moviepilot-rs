@@ -10,10 +10,21 @@ type Props = {
   minimize: () => void
   maximize: () => void
   close: () => void
+  closeToTray?: boolean
   dismiss: () => void
 }
 
-export function WindowActions({ maximized, busy, failed, t, minimize, maximize, close, dismiss }: Props) {
+export function WindowActions({
+  maximized,
+  busy,
+  failed,
+  t,
+  minimize,
+  maximize,
+  close,
+  closeToTray = true,
+  dismiss,
+}: Props) {
   const maximizeLabel = t(maximized ? 'restoreWindow' : 'maximizeWindow')
   return (
     <>
@@ -44,7 +55,7 @@ export function WindowActions({ maximized, busy, failed, t, minimize, maximize, 
           className="window-control window-close"
           disabled={busy}
           aria-label={t('closeWindow')}
-          title={t('closeWindowToTray')}
+          title={t(closeToTray ? 'closeWindowToTray' : 'startupQuit')}
           icon={<DismissRegular />}
           onClick={close}
         />

@@ -2,9 +2,7 @@ use super::transport::Transport;
 use crate::accounts::{Access, Accounts, Principal, Role};
 use crate::{control::Response as ControlResponse, AppError, Engine};
 use axum::{
-    extract::Request,
-    http::{header, HeaderMap, HeaderValue, StatusCode, Version},
-    middleware::Next,
+    http::{header, HeaderMap, StatusCode},
     response::{IntoResponse, Response},
     Json,
 };
@@ -69,67 +67,6 @@ pub(super) fn api_error(status: StatusCode, code: &str, message: &str) -> Respon
         .into_response()
 }
 
-pub(super) fn host_address(value: &str) -> Option<(&str, u16)> {
-    if value.len() > 255 || value.contains('/') || value.contains('\\') {
-        return None;
-    }
-    let (host, port) = value.rsplit_once(':')?;
-    Some((host, port.parse().ok()?))
-}
-
-pub(super) async fn http_authority(mut request: Request, next: Next) -> Response {
-    if request.version() == Version::HTTP_2 {
-        // HTTP/2 carries the target host in :authority, which Hyper puts in the URI.
-        let authority = request.uri().authority().and_then(|authority| {
-            let value = authority.as_str();
-            let mut hosts = request.headers().get_all(header::HOST).iter();
-            let host_matches = hosts.next().is_none_or(|host| {
-                host.to_str()
-                    .is_ok_and(|host| host.eq_ignore_ascii_case(value))
-            });
-            if value.contains('@') || !host_matches || hosts.next().is_some() {
-                return None;
-            }
-            HeaderValue::from_str(value).ok()
-        });
-        // Missing or conflicting authority must fail the existing route-specific Host check.
-        request.headers_mut().remove(header::HOST);
-        if let Some(authority) = authority {
-            request.headers_mut().insert(header::HOST, authority);
-        }
-    }
-    next.run(request).await
-}
-
-pub(super) fn allowed_host(
-    headers: &HeaderMap,
-    bind_address: &str,
-    port: u16,
-    published_port: Option<u16>,
-) -> bool {
-    if headers.get_all("host").iter().count() != 1 {
-        return false;
-    }
-    let Some(value) = headers.get("host").and_then(|value| value.to_str().ok()) else {
-        return false;
-    };
-    let Some((host, requested_port)) = host_address(value) else {
-        return false;
-    };
-    if requested_port != port && published_port != Some(requested_port) {
-        return false;
-    }
-    if matches!(bind_address, "0.0.0.0" | "::") {
-        return true;
-    }
-    let normalized = host.trim_matches(['[', ']']);
-    if normalized == bind_address {
-        return true;
-    }
-    matches!(bind_address, "127.0.0.1" | "::1")
-        && matches!(normalized, "127.0.0.1" | "localhost" | "::1")
-}
-
 pub(super) fn server_context(
     state: &Transport,
     headers: &HeaderMap,
@@ -162,18 +99,6 @@ pub(super) fn server_context(
             StatusCode::SERVICE_UNAVAILABLE,
             "remote_stopped",
             "Remote API and MCP access is disabled.",
-        )));
-    }
-    if !allowed_host(
-        headers,
-        &stored.config.bind_address,
-        state.address.port(),
-        state.published_port,
-    ) {
-        return Err(Box::new(api_error(
-            StatusCode::FORBIDDEN,
-            "remote_host",
-            "The request Host header does not match the configured server address.",
         )));
     }
     if headers.contains_key("origin") {

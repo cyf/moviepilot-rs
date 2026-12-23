@@ -1,8 +1,26 @@
 .desktop-content { display: contents; }
 
+.startup-window {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+}
+
+.startup-titlebar {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  justify-content: flex-end;
+  flex: 0 0 44px;
+  background: var(--colorNeutralBackground2);
+  user-select: none;
+}
+
 .startup {
   display: grid;
-  min-height: 100dvh;
+  grid-template-rows: minmax(max-content, 1fr);
+  min-height: 0;
+  overflow-y: auto;
   max-width: none;
   place-items: center;
   padding: clamp(12px, 3vw, 40px);

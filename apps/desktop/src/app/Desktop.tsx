@@ -26,10 +26,13 @@ import {
   readAppearance,
   rememberAppearance,
 } from '@/shared/appearance'
+import { component } from '@/shared/controller'
 import { setLanguage, translate } from '@/shared/i18n'
 import appIcon from '../../assets/icon.svg'
 import { moviePilotTheme, useDarkMode } from './theme'
+import { WindowControls } from './WindowControls'
 import { WorkspaceHost } from './WorkspaceHost'
+import { useWindowChrome } from './window-chrome'
 import './desktop.css'
 
 export type ServerTarget = 'local' | 'remote'
@@ -121,7 +124,8 @@ export function Desktop({ initialAppearance }: { initialAppearance: Appearance }
     )
   }
   return (
-    <FluentProvider theme={theme}>
+    <FluentProvider theme={theme} className="startup-window">
+      {!loading && <StartupTitlebar />}
       <main className="startup">
         <section className={selection ? 'startup-card' : 'startup-card startup-status'} aria-labelledby="startup-title">
           {selection ? (
@@ -153,6 +157,32 @@ export function Desktop({ initialAppearance }: { initialAppearance: Appearance }
     </FluentProvider>
   )
 }
+
+const StartupTitlebar = component((scope) => {
+  const chrome = useWindowChrome(scope)
+  const bindTitlebar = (element: HTMLElement | null) => {
+    if (!element) return
+    element.addEventListener('mousedown', chrome.drag)
+    return () => element.removeEventListener('mousedown', chrome.drag)
+  }
+  return () =>
+    chrome.available && (
+      <header className="startup-titlebar native-titlebar" ref={bindTitlebar}>
+        <WindowControls
+          maximized={chrome.maximized.value}
+          busy={chrome.busy.value}
+          failed={chrome.failed.value}
+          minimize={chrome.minimize}
+          maximize={chrome.toggleMaximize}
+          close={chrome.close}
+          closeToTray={false}
+          dismiss={() => {
+            chrome.failed.value = false
+          }}
+        />
+      </header>
+    )
+})
 
 function StartupBrand() {
   return (

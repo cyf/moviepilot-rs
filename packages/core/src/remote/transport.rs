@@ -3,7 +3,6 @@ mod routes;
 
 use crate::{control::events::EventHub, Engine};
 use axum::{
-    middleware::from_fn,
     routing::{any, get, post},
     Router,
 };
@@ -18,7 +17,6 @@ use tokio::sync::Semaphore;
 pub(crate) struct Transport {
     pub(crate) engine: Weak<Engine>,
     pub(crate) address: SocketAddr,
-    pub(crate) published_port: Option<u16>,
     pub(crate) events: Arc<EventHub>,
     pub(crate) api_requests: Arc<Semaphore>,
     pub(crate) event_requests: Arc<Semaphore>,
@@ -72,14 +70,9 @@ pub(crate) fn router(engine: Weak<Engine>, address: SocketAddr, events: Arc<Even
             axum::routing::delete(super::accounts::revoke_token),
         )
         .merge(routes::routes())
-        .layer(from_fn(super::auth::http_authority))
         .with_state(Transport {
             engine,
             address,
-            published_port: std::env::var("MOVIEPILOT_HTTP_PUBLISHED_PORT")
-                .ok()
-                .and_then(|value| value.parse().ok())
-                .filter(|port| *port != 0),
             events,
             api_requests: Arc::new(Semaphore::new(16)),
             event_requests: Arc::new(Semaphore::new(8)),

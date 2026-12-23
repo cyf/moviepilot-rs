@@ -49,6 +49,7 @@ pub(crate) async fn refresh_listener(engine: &Arc<Engine>, stored: &Stored) -> R
             return Ok(());
         }
     };
+    let proxies = super::proxy::trusted_proxies().await;
     // A daemon stop can occur while an earlier configuration refresh was
     // draining a listener or binding this socket. Fence publication under
     // the same lock as shutdown so that refresh cannot reopen admission.
@@ -62,6 +63,12 @@ pub(crate) async fn refresh_listener(engine: &Arc<Engine>, stored: &Stored) -> R
         crate::control::events::EventHub::new(uuid::Uuid::new_v4().to_string(), accepting.clone());
     let event_worker = tokio::spawn(event_hub.clone().capture(engine.events()));
     let router = super::transport::router(Arc::downgrade(engine), address, event_hub);
+    let router = router
+        .layer(axum::middleware::from_fn_with_state(
+            proxies,
+            super::proxy::identify,
+        ))
+        .into_make_service_with_connect_info::<super::proxy::Peer>();
     let task = tokio::spawn(async move {
         if axum::serve(super::listener::BoundedListener::new(listener), router)
             .with_graceful_shutdown(async {

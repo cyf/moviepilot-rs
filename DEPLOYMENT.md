@@ -43,7 +43,11 @@ The container uses `/usr/bin/python3` for Python plugins. Set the Python interpr
 
 In Docker, the daemon listens on `0.0.0.0:3032` after you create the first administrator. Saved settings take precedence. Outside Docker, enable the listener in **Remote API and MCP**. REST, HTTP MCP and media server callbacks share one port. To accept callbacks, enable them separately, set a callback token and use `/callback/` with the `X-API-Key` header.
 
-Compose publishes the port on the Docker host at `127.0.0.1:3032`. Set `PORT` in `.env` to change the host port. For remote desktop sign-in, use an HTTPS reverse proxy on the host. Forward requests to the published HTTP address with the upstream host and port in the `Host` header. Alternatively, use an SSH tunnel and sign in at `http://127.0.0.1:3032`.
+Compose publishes HTTP on the Docker host at `127.0.0.1:3032`. Set `PORT` in `.env` to change the host port. For Cloudflare Tunnel running on the host, set the service URL to `http://127.0.0.1:3032` and sign in through the tunnel's public HTTPS URL. The proxy can preserve the public `Host` header. If `cloudflared` shares the Compose network, use `http://moviepilot:3032` as the service URL.
+
+The daemon uses the socket peer as the client IP unless that peer is trusted to supply `X-Forwarded-For`. In Docker, the defaults are the detected default gateways, `127.0.0.0/8` and `::1/128`. Other deployments trust no proxies by default. To replace the defaults, set `trusted_proxies` to a comma-separated list of proxy IP addresses or CIDRs, for example `trusted_proxies=172.18.0.5,127.0.0.0/8,::1/128`. Use the address of your own proxy. Set `trusted_proxies=` to ignore forwarded addresses. Recreate the container after changing `.env`.
+
+The daemon reads the chain from right to left and stops at the first untrusted address. Only trust proxies that append or replace the client address. The resolved IP is available in HTTP debug logs.
 
 Check the listener on the Docker host with the following commands. Replace `3032` in the URL if you changed `PORT`. An unauthenticated request returns HTTP 401 when the server is reachable.
 
