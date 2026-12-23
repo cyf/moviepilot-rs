@@ -25,7 +25,6 @@ use tauri::{
     tray::TrayIconBuilder,
     AppHandle, Emitter, Manager, WebviewWindow,
 };
-use tauri_plugin_notification::NotificationExt;
 
 #[tauri::command]
 async fn execute(
@@ -174,7 +173,6 @@ fn cef_runtime() -> tauri_runtime_cef::Cef {
 fn run() -> tauri::Result<()> {
     tauri::Builder::default()
         .runtime(cef_runtime())
-        .plugin(tauri_plugin_notification::init())
         .invoke_handler(tauri::generate_handler![
             execute,
             server_selection,
@@ -323,12 +321,9 @@ fn setup_tray(app: &AppHandle, backend: Arc<Backend>) -> tauri::Result<()> {
                         Ok(()) => {}
                         Err(error) => {
                             tracing::warn!(code=%error.code, "Daemon control failed");
-                            let _ = handle
-                                .notification()
-                                .builder()
-                                .title("MoviePilot")
-                                .body(error.message)
-                                .show();
+                            if !desktop_notification::show(error.message).await {
+                                tracing::warn!("Could not display daemon control error");
+                            }
                         }
                     }
                 });

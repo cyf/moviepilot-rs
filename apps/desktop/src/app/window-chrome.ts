@@ -22,6 +22,7 @@ export function useWindowChrome(scope: ComponentScope) {
   let disposed = false
   let stateVersion = 0
   let unlistenResize: UnlistenFn | undefined
+  let resizeTimer: ReturnType<typeof setTimeout> | undefined
 
   async function refresh() {
     if (!window) return
@@ -73,8 +74,26 @@ export function useWindowChrome(scope: ComponentScope) {
 
   scope.mount(() => {
     if (!window) return
+    const mac = navigator.userAgent.includes('Macintosh')
+    let width = globalThis.innerWidth
+    let height = globalThis.innerHeight
     void window
-      .onResized(() => void refresh().catch(reportFailure))
+      .onResized(() => {
+        if (disposed) return
+        if (!mac) {
+          void refresh().catch(reportFailure)
+          return
+        }
+        // AppKit temporarily changes a borderless window's style during isMaximized().
+        // Its resize events must not trigger another query for the same viewport.
+        globalThis.clearTimeout(resizeTimer)
+        resizeTimer = globalThis.setTimeout(() => {
+          if (width === globalThis.innerWidth && height === globalThis.innerHeight) return
+          width = globalThis.innerWidth
+          height = globalThis.innerHeight
+          void refresh().catch(reportFailure)
+        }, 100)
+      })
       .then((unlisten) => {
         if (disposed) unlisten()
         else unlistenResize = unlisten
@@ -85,6 +104,7 @@ export function useWindowChrome(scope: ComponentScope) {
   scope.dispose(() => {
     disposed = true
     stateVersion++
+    globalThis.clearTimeout(resizeTimer)
     unlistenResize?.()
   })
 

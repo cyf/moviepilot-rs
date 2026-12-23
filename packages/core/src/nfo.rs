@@ -8,7 +8,7 @@ use quick_xml::{
 struct Xml(Writer<Vec<u8>>);
 impl Xml {
     fn new() -> Result<Self> {
-        let mut xml = Self(Writer::new_with_indent(Vec::new(), b' ', 2));
+        let mut xml = Self(Writer::new_with_indent(Vec::new(), ' ', 2));
         xml.0.write_event(Event::Decl(BytesDecl::new(
             "1.0",
             Some("UTF-8"),

@@ -506,6 +506,24 @@ test('interactive titlebar children and palette controls never initiate dragging
   expect(await calls(page, 'toggle_maximize')).toHaveLength(0)
 })
 
+test('macOS borderless resize echoes do not loop through maximized state queries', async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'userAgent', { value: 'Mozilla/5.0 (Macintosh; Intel Mac OS X)' })
+  })
+  await boot(page)
+  await expect.poll(async () => (await calls(page, 'is_maximized')).length).toBe(1)
+  await page.evaluate(() => {
+    window.windowFixture.emitResize(true)
+    window.windowFixture.emitResize(false)
+  })
+  await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 200)))
+  expect(await calls(page, 'is_maximized')).toHaveLength(1)
+  await page.setViewportSize({ width: 1920, height: 1080 })
+  await page.evaluate(() => window.windowFixture.emitResize(true))
+  await expect(page.getByRole('button', { name: en.restoreWindow, exact: true })).toBeVisible()
+  expect(await calls(page, 'is_maximized')).toHaveLength(2)
+})
+
 test('a late initial maximized read cannot replace a newer resize result', async ({ page }) => {
   await boot(page, 'en', 'light', { holdReads: true })
   await expect.poll(() => page.evaluate(() => window.windowFixture.reads.length)).toBe(1)

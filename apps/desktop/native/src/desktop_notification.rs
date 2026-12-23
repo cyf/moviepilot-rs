@@ -34,13 +34,7 @@ pub(crate) async fn forward(backend: Arc<Backend>) {
             }
         };
         let shown = if backend.current(session.generation).is_ok() {
-            match tokio::task::spawn_blocking(move || show(&notification.body)).await {
-                Ok(shown) => shown,
-                Err(error) => {
-                    tracing::warn!(%error, "Desktop notification task failed");
-                    false
-                }
-            }
+            show(notification.body).await
         } else {
             false
         };
@@ -53,7 +47,17 @@ pub(crate) async fn forward(backend: Arc<Backend>) {
     }
 }
 
-fn show(body: &str) -> bool {
+pub(crate) async fn show(body: String) -> bool {
+    match tokio::task::spawn_blocking(move || show_native(&body)).await {
+        Ok(shown) => shown,
+        Err(error) => {
+            tracing::warn!(%error, "Desktop notification task failed");
+            false
+        }
+    }
+}
+
+fn show_native(body: &str) -> bool {
     #[cfg(target_os = "macos")]
     {
         static APPLICATION: std::sync::OnceLock<bool> = std::sync::OnceLock::new();

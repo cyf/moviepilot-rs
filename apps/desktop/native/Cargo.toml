@@ -19,7 +19,6 @@ notify-rust = "4"
 moviepilot-core = { path = "../../../packages/core" }
 moviepilot-runtime = { path = "../../../packages/runtime" }
 tauri = { version = "3.0.0-alpha.6", features = ["tray-icon"] }
-tauri-plugin-notification = "3.0.0-alpha.3"
 tauri-runtime-cef = "3.0.0-alpha.7"
 serde.workspace = true
 serde_json.workspace = true
