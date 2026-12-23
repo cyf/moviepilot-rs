@@ -1,6 +1,7 @@
 import { Button, Checkbox, MessageBar, MessageBarBody, Spinner } from '@fluentui/react-components'
 import { ArrowClockwiseRegular, StopRegular } from '@fluentui/react-icons'
 import type { MusicProcessingPolicy, MusicProcessingSettings, MusicProcessingTask } from '@/shared/api/generated'
+import { displayPath } from '@/shared/path'
 import type { TranslateMusic } from './DetailControls'
 import { MusicDialog } from './MusicDialog'
 
@@ -125,8 +126,8 @@ export function ProcessingAttempt({
               <>
                 <AttemptFacts
                   facts={[
-                    [t('musicProcessingSourcePath'), task.source.path],
-                    [t('musicProcessingScanRoot'), task.source.scan_root],
+                    [t('musicProcessingSourcePath'), displayPath(task.source.path)],
+                    [t('musicProcessingScanRoot'), displayPath(task.source.scan_root)],
                   ]}
                 />
                 <p className="recognition-muted">

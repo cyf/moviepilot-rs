@@ -10,7 +10,7 @@ The `full` and `headless` installers install system-wide, register and enable th
 
 On Linux, glibc installers use DEB or RPM. Musl `headless` installers use APK for Alpine and IPK for OpenWrt with opkg (`x86_64` or `aarch64_generic`).
 
-The service profile is `%ProgramData%\MoviePilot` on Windows, `/Library/Application Support/MoviePilot` on macOS, and `/var/lib/moviepilot` on Linux. Use the local `MoviePilot` group on Windows, `_moviepilot` on macOS, or `moviepilot` on Linux to grant local super-admin access. Sign in again after adding a user to the group, then run `mpc init` to create the first account for remote login.
+The service profile is `%ProgramData%/MoviePilot` on Windows, `/Library/Application Support/MoviePilot` on macOS, and `/var/lib/moviepilot` on Linux. Use the local `MoviePilot` group on Windows, `_moviepilot` on macOS, or `moviepilot` on Linux to grant local super-admin access. Sign in again after adding a user to the group, then run `mpc init` to create the first account for remote login.
 
 For a standalone ZIP deployment, start `mpd --profile /path/to/profile` and pass the same profile to `mpc`. The default is the current user's profile.
 
@@ -66,7 +66,7 @@ The Vault uses an independent random 32-byte master key. Installed system servic
 
 | Platform | Default managed key path                            |
 | -------- | --------------------------------------------------- |
-| Windows  | `%ProgramData%\MoviePilot\vault-key`                |
+| Windows  | `%ProgramData%/MoviePilot/vault-key`                |
 | macOS    | `/Library/Application Support/MoviePilot/vault-key` |
 | Linux    | `/var/lib/moviepilot/vault-key`                     |
 | Docker   | `/data/vault-key`                                   |

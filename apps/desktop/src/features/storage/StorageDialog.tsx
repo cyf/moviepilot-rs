@@ -2,6 +2,7 @@ import { createElement } from 'react'
 import { api, errorMessage } from '@/shared/api/client'
 import type { Job, StorageDeleteReview, StorageEntry, StorageRoot } from '@/shared/api/generated'
 import { component, derived, desktopStrings, state as observableState } from '@/shared/controller'
+import { displayPath } from '@/shared/path'
 import { storageSize } from './format'
 import { FileOperation } from './StorageOperation'
 
@@ -116,9 +117,10 @@ const StorageDialog = component<
   })
   const renderContent = () => {
     const current = review.value
+    const root = displayPath(props.root.path)
     return createElement(FileOperation, {
       title: title.value,
-      path: props.path ? `${props.root.path} / ${props.path}` : props.root.path,
+      path: props.path ? `${root} / ${props.path}` : root,
       name: {
         label: t(props.kind === 'create' ? 'storageNewFolderPrompt' : 'storageRenamePrompt'),
         value: name.value,

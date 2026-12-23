@@ -20,6 +20,7 @@ import {
 import type { TranslateEpisodes } from '@/features/discovery/EpisodeOrder'
 import { errorMessage } from '@/shared/api/client'
 import type { Job, Subscription, SubscriptionProgress } from '@/shared/api/generated'
+import { displayPath } from '@/shared/path'
 import './subscription-rows.css'
 
 export type SubscriptionRow = {
@@ -204,7 +205,7 @@ export function SubscriptionRows({
                   <p>
                     {t('downloadRequestedDirectory')}
                     {': '}
-                    {sub.download_directory}
+                    {displayPath(sub.download_directory)}
                   </p>
                 )}
                 <p>

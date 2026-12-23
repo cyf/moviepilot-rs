@@ -3,6 +3,7 @@ import { ArrowClockwiseRegular, SearchRegular } from '@fluentui/react-icons'
 import { ClassificationDetails } from '@/features/classification/ClassificationDetails'
 import type { LibraryFile, Media, NfoImportPlan, NfoImportResult } from '@/shared/api/generated'
 import type { TranslationKey } from '@/shared/i18n'
+import { displayPath } from '@/shared/path'
 import { LibraryReview } from './LibraryReview'
 
 type Translate = (key: TranslationKey, params?: Record<string, string | number>) => string
@@ -263,7 +264,7 @@ export function NfoReviewView({
         </>
       }
     >
-      <p className="library-review-muted">{plan.root}</p>
+      <p className="library-review-muted">{displayPath(plan.root)}</p>
       {error && (
         <MessageBar intent="error" role="alert">
           <MessageBarBody>{error}</MessageBarBody>

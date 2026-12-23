@@ -14,7 +14,6 @@ const MusicLibraryGroupCandidates = component<
   const loading = observableState(false)
   const failure = observableState<unknown>(null)
   const attemptedPage = observableState(1)
-  const displayPath = (value: string) => value.replace(/^\\\\\?\\/, '')
   const stale = derived(() => !!page.value?.revision && !!props.revision && page.value.revision !== props.revision)
   let generation = 0
   let disposed = false
@@ -68,7 +67,6 @@ const MusicLibraryGroupCandidates = component<
       retry: () => void load(attempted),
       select: (group) => select(group),
       identify: (group) => select(group, true),
-      displayPath,
       t: (key, params = {}) => t(key, params, { locale: language }),
     })
   }

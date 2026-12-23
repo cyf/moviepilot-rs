@@ -3,6 +3,7 @@ import { ArrowClockwiseRegular, DocumentRegular, FolderOpenRegular, SearchRegula
 import { ClassificationDetails } from '@/features/classification/ClassificationDetails'
 import type { LibraryAvailability, LibraryFile, LibraryInventory, LibraryItem } from '@/shared/api/generated'
 import type { TranslationKey } from '@/shared/i18n'
+import { displayPath } from '@/shared/path'
 import type { Translate } from './LibraryBatch'
 import './library-review.css'
 
@@ -80,7 +81,7 @@ export function LibraryInventoryView({
   return (
     <div className="library-inventory">
       <div className="library-review-actions library-inventory-heading">
-        {libraryPath && <p className="library-review-muted">{libraryPath}</p>}
+        {libraryPath && <p className="library-review-muted">{displayPath(libraryPath)}</p>}
         <div className="library-review-actions">
           {serverConfigured && (
             <Button icon={<ArrowClockwiseRegular />} disabled={busy || !available} onClick={commands.refresh}>
@@ -113,7 +114,7 @@ export function LibraryInventoryView({
           <p className="library-review-muted">{t('lastLibraryScan', { date: date(scanReport.scanned_at) })}</p>
           {scanReport.root !== libraryPath && (
             <p className="library-review-muted">
-              {t('libraryScanRoot')} · {scanReport.root}
+              {t('libraryScanRoot')} · {displayPath(scanReport.root)}
             </p>
           )}
           {!!scanReport.skipped_links && (
@@ -170,10 +171,10 @@ export function LibraryInventoryView({
                 )}
                 <div className="library-inventory-copy">
                   <h3>
-                    {title || path}
+                    {title || displayPath(path)}
                     {item?.media.year && <small> {item.media.year}</small>}
                   </h3>
-                  {!!title && <p className="library-review-muted">{path}</p>}
+                  {!!title && <p className="library-review-muted">{displayPath(path)}</p>}
                   <ClassificationDetails snapshot={item?.classification} t={t} />
                   {item?.recognition?.season != null && (
                     <p className="library-review-muted">

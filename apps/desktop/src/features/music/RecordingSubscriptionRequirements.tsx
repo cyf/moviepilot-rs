@@ -1,4 +1,5 @@
 import type { MusicRecordingSubscriptionConfig } from '@/shared/api/generated'
+import { displayPath } from '@/shared/path'
 import MusicResourcePolicy from './MusicResourcePolicy'
 import './RecordingSubscriptionRequirements.css'
 import { component, desktopStrings } from '@/shared/controller'
@@ -97,7 +98,9 @@ const RecordingSubscriptionRequirements = component<{ config: MusicRecordingSubs
         <p data-screen-recording-subscription-requirements={''}>
           {t('downloadDirectory')}
           {': '}
-          {renderedConfig.download_directory ?? t('downloadDirectoryRoutedDefault')}
+          {renderedConfig.download_directory
+            ? displayPath(renderedConfig.download_directory)
+            : t('downloadDirectoryRoutedDefault')}
         </p>
       </div>
     )

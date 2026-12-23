@@ -179,7 +179,7 @@ export async function smokeStorage(page, waitForNative) {
       const target = dialog.getByRole('combobox', { name: labels.target, exact: true })
       assert.equal(
         (await target.locator('option[value="library"]').textContent()).trim(),
-        `${labels.library} · ${root.path}`,
+        `${labels.library} · ${root.path.replaceAll('\\', '/')}`,
       )
       await target.selectOption('download:legacy:0')
       await dialog.getByLabel(labels.fileName, { exact: true }).fill(copyName)

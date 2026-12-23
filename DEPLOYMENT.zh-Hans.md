@@ -10,7 +10,7 @@
 
 Linux glibc 版提供 DEB 和 RPM。Musl `headless` 版提供 Alpine 的 APK，以及使用 opkg 的 OpenWrt IPK（`x86_64` 或 `aarch64_generic`）。
 
-机器级数据目录在 Windows 为 `%ProgramData%\MoviePilot`，macOS 为 `/Library/Application Support/MoviePilot`，Linux 为 `/var/lib/moviepilot`。Windows 的 `MoviePilot` 本地组、Linux 的 `moviepilot` 组和 macOS 的 `_moviepilot` 组授予本机超级管理员访问。将需要管理服务的账号加入对应组，重新登录后运行 `mpc init` 创建远程访问使用的第一个账号。
+机器级数据目录在 Windows 为 `%ProgramData%/MoviePilot`，macOS 为 `/Library/Application Support/MoviePilot`，Linux 为 `/var/lib/moviepilot`。Windows 的 `MoviePilot` 本地组、Linux 的 `moviepilot` 组和 macOS 的 `_moviepilot` 组授予本机超级管理员访问。将需要管理服务的账号加入对应组，重新登录后运行 `mpc init` 创建远程访问使用的第一个账号。
 
 使用 ZIP 独立运行时，可执行 `mpd --profile /path/to/profile`，并用相同的 `--profile` 参数运行 `mpc`。省略参数时使用当前账号的默认数据目录。
 
@@ -62,7 +62,7 @@ Vault 使用独立的 32 字节随机主密钥。系统级服务和 Docker 在�
 
 | 平台    | 默认密钥路径                                        |
 | ------- | --------------------------------------------------- |
-| Windows | `%ProgramData%\MoviePilot\vault-key`                |
+| Windows | `%ProgramData%/MoviePilot/vault-key`                |
 | macOS   | `/Library/Application Support/MoviePilot/vault-key` |
 | Linux   | `/var/lib/moviepilot/vault-key`                     |
 | Docker  | `/data/vault-key`                                   |

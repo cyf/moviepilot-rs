@@ -20,6 +20,7 @@ import {
 import { AddRegular, ArrowSyncRegular, DeleteRegular } from '@fluentui/react-icons'
 import { useState } from 'react'
 import type { McpClient, McpClientConfig } from '@/shared/api/generated'
+import { displayPath } from '@/shared/path'
 import { ConnectionError, ConnectionSection, type Translate } from './Connections'
 
 export type ClientSecret = { name: string; value: string }
@@ -129,7 +130,7 @@ function ClientEditor({
             </Field>
             <Field label={t('mcpClientDirectory')}>
               <Input
-                value={draft.working_directory}
+                value={displayPath(draft.working_directory)}
                 maxLength={4096}
                 onChange={(_, { value }) => change({ working_directory: value })}
               />

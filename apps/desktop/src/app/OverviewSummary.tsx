@@ -1,5 +1,12 @@
 import { Badge, Button, Text } from '@fluentui/react-components'
-import { ArrowDownloadRegular, ArrowRightRegular, FolderOpenRegular, VideoClipRegular } from '@fluentui/react-icons'
+import {
+  ArrowDownloadRegular,
+  ArrowRightRegular,
+  ChevronRightRegular,
+  FolderOpenRegular,
+  HistoryRegular,
+  VideoClipRegular,
+} from '@fluentui/react-icons'
 import type { Dashboard, Job } from '@/shared/api/generated'
 import { jobTitle, type TranslationKey } from '@/shared/i18n'
 import type { Page } from './navigation'
@@ -48,7 +55,10 @@ export function OverviewDetails({
             ))}
           </ul>
         ) : (
-          <Text className="overview-empty">{t('noActivity')}</Text>
+          <div className="overview-empty">
+            <HistoryRegular aria-hidden />
+            <Text>{t('noActivity')}</Text>
+          </div>
         )}
       </section>
       <section className="overview-detail">
@@ -57,9 +67,9 @@ export function OverviewDetails({
           {services.map(({ name, ready }) => (
             <li key={name}>
               <Text>{name}</Text>
-              <Badge appearance="tint" color={ready ? 'success' : 'subtle'}>
+              <span className={ready ? 'service-state ready' : 'service-state'}>
                 {ready ? t('connectionConfigured') : t('credentialMissing')}
-              </Badge>
+              </span>
             </li>
           ))}
         </ul>
@@ -81,17 +91,51 @@ export function OverviewSummary({
 }) {
   return (
     <section className="overview-summary" aria-label={t('overview')}>
+      {!configured && (
+        <div className="overview-connect">
+          <div>
+            <h2>{t('connectionSetup')}</h2>
+            <p>{t('connectionSetupHint')}</p>
+            <Button
+              appearance="primary"
+              iconPosition="after"
+              icon={<ArrowRightRegular />}
+              onClick={() => navigate('settingsConnections')}
+            >
+              {t('openSettings')}
+            </Button>
+          </div>
+          <svg className="overview-landscape" aria-hidden viewBox="0 0 430 180" fill="currentColor">
+            <circle cx="300" cy="100" r="90" opacity=".09" />
+            <circle cx="300" cy="77" r="39" opacity=".28" />
+            <path d="M0 180 124 97l39 22 62-53 78 60 85-75 42 31v98Z" opacity=".16" />
+            <path d="M56 180 183 99l57 40 87-51 26 16 77-57v133Z" opacity=".3" />
+            <path d="m154 180 92-46 41 14 101-63 42 25v70Z" opacity=".58" />
+            <path d="m258 180 100-43 20 3 52-24v64Z" />
+            <g
+              transform="translate(130 34) rotate(-9 60 42)"
+              stroke="currentColor"
+              strokeWidth="3"
+              strokeLinejoin="round"
+            >
+              <rect width="120" height="84" rx="10" fill="var(--surface)" />
+              <path d="M0 17h120M0 67h120M53 29v26l21-13Z" />
+              <path d="M8 9h104M8 75h104" strokeWidth="6" strokeDasharray="9 10" />
+            </g>
+          </svg>
+        </div>
+      )}
       <div className="overview-metrics">
         {highlights.map(({ field, label, page, icon: Icon }) => (
-          <div key={field} className="overview-metric">
-            <Button appearance="subtle" icon={<Icon />} onClick={() => navigate(page)}>
-              {t(label)}
-            </Button>
+          <Button key={field} className="overview-metric" appearance="subtle" onClick={() => navigate(page)}>
+            <Icon aria-hidden className="metric-icon" />
+            <span>{t(label)}</span>
             <strong>{dashboard[field] ?? 0}</strong>
-          </div>
+            <ChevronRightRegular aria-hidden />
+          </Button>
         ))}
       </div>
-      {configured ? (
+      {configured && (
         <Button
           className="overview-browse"
           appearance="primary"
@@ -101,18 +145,6 @@ export function OverviewSummary({
         >
           {t('browse')}
         </Button>
-      ) : (
-        <div className="overview-connect">
-          <h2>{t('connectionSetup')}</h2>
-          <Button
-            appearance="primary"
-            iconPosition="after"
-            icon={<ArrowRightRegular />}
-            onClick={() => navigate('settingsConnections')}
-          >
-            {t('openSettings')}
-          </Button>
-        </div>
       )}
     </section>
   )

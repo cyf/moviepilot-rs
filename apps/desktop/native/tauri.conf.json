@@ -20,8 +20,8 @@
         "shadow": true,
         "width": 1440,
         "height": 940,
-        "minWidth": 900,
-        "minHeight": 650
+        "minWidth": 360,
+        "minHeight": 360
       }
     ],
     "security": {

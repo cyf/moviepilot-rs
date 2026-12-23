@@ -20,6 +20,12 @@ export async function smokeWindowChrome(page, pid, waitForNative) {
   console.log('Native titlebar geometry:', { bounds, viewport })
   await page.screenshot({ path: 'test-results/native/window-titlebar-initial.png' })
   assert(Math.abs(bounds.x + bounds.width - viewport.width) <= 1, 'Window controls must occupy the right edge')
+  await page.keyboard.press('F11')
+  await waitForNative(() => query('is_fullscreen'), 'F11 did not enter fullscreen')
+  await page.locator('.window-edges').waitFor({ state: 'detached' })
+  await page.keyboard.press('F11')
+  await waitForNative(async () => !(await query('is_fullscreen')), 'F11 did not leave fullscreen')
+  await page.locator('.window-edges').waitFor({ state: 'attached' })
   const maximize = controls.getByRole('button', { name: 'Maximize window', exact: true })
   await maximize.click()
   await waitForNative(() => query('is_maximized'), 'Native maximize button did not maximize the window')
@@ -134,6 +140,6 @@ if ($taskWindow -eq [IntPtr]::Zero) { throw 'Minimized native smoke window is mi
   await maximize.waitFor()
   await page.screenshot({ path: 'test-results/native/window-titlebar.png' })
   console.log(
-    'PASS: native undecorated resizable window, right-aligned controls, minimize, maximize/restore, topbar double press and usable controls through single and nested modals in reverse DOM order.',
+    'PASS: native resizable window, F11 fullscreen, right-aligned controls, minimize, maximize/restore, topbar double press and controls through single and nested modals.',
   )
 }

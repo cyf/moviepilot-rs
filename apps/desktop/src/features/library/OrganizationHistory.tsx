@@ -21,6 +21,7 @@ import TransferDialog from '@/features/storage/TransferDialog'
 import { api, desktop, errorMessage } from '@/shared/api/client'
 import type { OrganizationHistory as History, OrganizationHistorySources, StorageRoot } from '@/shared/api/generated'
 import type { TranslationKey } from '@/shared/i18n'
+import { displayPath } from '@/shared/path'
 import './organization-history.css'
 
 type Props = {
@@ -218,8 +219,8 @@ export function OrganizationHistory({ day, revision, clearDay, t, locale }: Prop
                     />
                   </TableCell>
                   <TableCell>{item.title}</TableCell>
-                  <TableCell>{item.source ?? '—'}</TableCell>
-                  <TableCell>{item.destination}</TableCell>
+                  <TableCell>{item.source ? displayPath(item.source) : '—'}</TableCell>
+                  <TableCell>{displayPath(item.destination)}</TableCell>
                   <TableCell>
                     <time dateTime={item.organized_at}>{date.format(new Date(item.organized_at))}</time>
                   </TableCell>

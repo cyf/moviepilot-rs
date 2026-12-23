@@ -1,6 +1,7 @@
 import { Badge, Button, MessageBar, MessageBarBody } from '@fluentui/react-components'
 import { ArrowClockwiseRegular } from '@fluentui/react-icons'
 import type { MusicLibraryGroup, MusicLibraryGroupPage } from '@/shared/api/generated'
+import { displayPath } from '@/shared/path'
 import { MusicFeedback, MusicPagination, type TranslateMusic } from './DetailControls'
 import './music-status.css'
 
@@ -14,7 +15,6 @@ export function LibraryGroupView({
   retry,
   select,
   identify,
-  displayPath,
   t,
 }: {
   page: MusicLibraryGroupPage | null
@@ -26,7 +26,6 @@ export function LibraryGroupView({
   retry: () => void
   select: (group: MusicLibraryGroup) => void
   identify: (group: MusicLibraryGroup) => void
-  displayPath: (value: string) => string
   t: TranslateMusic
 }) {
   if (!page?.total && !error) return null

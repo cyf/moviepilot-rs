@@ -19,6 +19,7 @@ export function useWindowChrome(scope: ComponentScope) {
   const maximized = state(false)
   const busy = state(false)
   const failed = state(false)
+  let fullscreen = false
   let disposed = false
   let stateVersion = 0
   let unlistenResize: UnlistenFn | undefined
@@ -28,8 +29,11 @@ export function useWindowChrome(scope: ComponentScope) {
     if (!window) return
     const version = ++stateVersion
     try {
-      const value = await window.isMaximized()
-      if (!disposed && version === stateVersion) maximized.value = value
+      const [expanded, full] = await Promise.all([window.isMaximized(), window.isFullscreen()])
+      if (!disposed && version === stateVersion) {
+        fullscreen = full
+        maximized.value = expanded || full
+      }
     } catch (error) {
       if (!disposed && version === stateVersion) throw error
     }
@@ -53,9 +57,32 @@ export function useWindowChrome(scope: ComponentScope) {
   const close = () => run((target) => target.close())
   const toggleMaximize = () =>
     run(async (target) => {
-      await target.toggleMaximize()
+      if (fullscreen) await target.setFullscreen(false)
+      else await target.toggleMaximize()
       await refresh()
     })
+
+  function onKey(event: KeyboardEvent) {
+    if (
+      event.key !== 'F11' ||
+      event.altKey ||
+      event.ctrlKey ||
+      event.metaKey ||
+      event.shiftKey ||
+      event.defaultPrevented
+    )
+      return
+    event.preventDefault()
+    if (event.repeat) return
+    void run(async (target) => {
+      await target.setFullscreen(!(await target.isFullscreen()))
+      await refresh()
+    })
+  }
+
+  function resize(direction: Parameters<TauriWindow['startResizeDragging']>[0]) {
+    if (!maximized.value) void run((target) => target.startResizeDragging(direction))
+  }
 
   function drag(event: MouseEvent) {
     if (!window || disposed || busy.value || event.defaultPrevented || event.button !== 0 || event.detail > 2) return
@@ -69,11 +96,12 @@ export function useWindowChrome(scope: ComponentScope) {
     // would toggle twice. Starting from mousedown also preserves Wayland's
     // input serial for the compositor's interactive move operation.
     if (event.detail === 2) void toggleMaximize()
-    else void window.startDragging().catch(reportFailure)
+    else if (!fullscreen) void window.startDragging().catch(reportFailure)
   }
 
   scope.mount(() => {
     if (!window) return
+    globalThis.addEventListener('keydown', onKey, true)
     const mac = navigator.userAgent.includes('Macintosh')
     let width = globalThis.innerWidth
     let height = globalThis.innerHeight
@@ -104,9 +132,10 @@ export function useWindowChrome(scope: ComponentScope) {
   scope.dispose(() => {
     disposed = true
     stateVersion++
+    globalThis.removeEventListener('keydown', onKey, true)
     globalThis.clearTimeout(resizeTimer)
     unlistenResize?.()
   })
 
-  return { available, maximized, busy, failed, minimize, close, toggleMaximize, drag }
+  return { available, maximized, busy, failed, minimize, close, toggleMaximize, drag, resize }
 }

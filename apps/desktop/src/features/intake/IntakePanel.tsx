@@ -3,6 +3,7 @@ import { api, desktop } from '@/shared/api/client'
 import type { IntakeEntry, IntakePage, IntakeSource, IntakeState, Job } from '@/shared/api/generated'
 import { fieldValue, forwardEvent, joinClasses, optionValue } from '@/shared/form-controls'
 import { messageText, stateKeys } from '@/shared/i18n'
+import { displayPath } from '@/shared/path'
 import EntryReview from './EntryReview'
 import { intakeError } from './errors'
 import SourceEditor from './SourceEditor'
@@ -326,13 +327,13 @@ const IntakePanel = component<{ active: boolean; revision: number }>((scope, pro
                   {source.name}
                 </h4>
                 <p className={'intake-path'} data-screen-intake-panel={''}>
-                  {source.source_path}
+                  {displayPath(source.source_path)}
                 </p>
                 <p className={'helper'} data-screen-intake-panel={''}>
                   {t('intakeDestination')}
                 </p>
                 <p className={'intake-path'} data-screen-intake-panel={''}>
-                  {source.destination_path}
+                  {displayPath(source.destination_path)}
                 </p>
                 <div className={'intake-badges'} data-screen-intake-panel={''}>
                   <span className={'badge'} data-screen-intake-panel={''}>
@@ -528,9 +529,11 @@ const IntakePanel = component<{ active: boolean; revision: number }>((scope, pro
                 data-screen-intake-panel={''}
               >
                 <div className={'intake-entry-info'} data-screen-intake-panel={''}>
-                  <h4 data-screen-intake-panel={''}>{entry.media?.title || entry.recognition.title || entry.path}</h4>
+                  <h4 data-screen-intake-panel={''}>
+                    {entry.media?.title || entry.recognition.title || displayPath(entry.path)}
+                  </h4>
                   <p className={'intake-path'} data-screen-intake-panel={''}>
-                    {entry.path}
+                    {displayPath(entry.path)}
                   </p>
                   <p className={'helper'} data-screen-intake-panel={''}>
                     {sourceName(entry.source_id)}

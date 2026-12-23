@@ -1,5 +1,6 @@
 import type { StorageRoot } from '@/shared/api/generated'
 import type { TranslationKey } from '@/shared/i18n'
+import { displayPath } from '@/shared/path'
 
 export function storageRootLabel(root: StorageRoot, t: (key: TranslationKey) => string): string {
   const labels = {
@@ -8,7 +9,7 @@ export function storageRootLabel(root: StorageRoot, t: (key: TranslationKey) => 
     intake: 'storageIntake',
     downloads: 'storageDownloads',
   } as const
-  return [t(labels[root.kind]), root.name, root.path].filter(Boolean).join(' · ')
+  return [t(labels[root.kind]), root.name, displayPath(root.path)].filter(Boolean).join(' · ')
 }
 
 export function storageTransferDestinations(roots: StorageRoot[]): StorageRoot[] {

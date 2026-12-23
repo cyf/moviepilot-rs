@@ -133,8 +133,14 @@ export async function smokeMusicProcessing(page, waitForNative, { root, sourceRo
       })
       const sourceFacts = dialog.locator('.music-processing-facts').first().locator('dd')
       await sourceFacts.first().waitFor()
-      assert.equal(await sourceFacts.nth(0).textContent(), processed.source.path)
-      assert.equal(await sourceFacts.nth(1).textContent(), processed.source.scan_root)
+      assert.equal(
+        await sourceFacts.nth(0).textContent(),
+        processed.source.path.replace('\\\\?\\', '').replaceAll('\\', '/'),
+      )
+      assert.equal(
+        await sourceFacts.nth(1).textContent(),
+        processed.source.scan_root.replace('\\\\?\\', '').replaceAll('\\', '/'),
+      )
       await dialog.getByText(processed.organization_plan_id, { exact: true }).waitFor()
       await dialog.screenshot({ path: `test-results/native/music-processing-${language}.png`, animations: 'disabled' })
       await page.keyboard.press('Escape')

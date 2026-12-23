@@ -7,6 +7,7 @@ import {
   TagRegular,
 } from '@fluentui/react-icons'
 import type { TranslationKey } from '@/shared/i18n'
+import { displayPath } from '@/shared/path'
 import './music-controls.css'
 
 export function LibraryControls({
@@ -77,7 +78,7 @@ export function LibraryControls({
         <div className="music-library-directory-row">
           <Field label={t('musicLibraryRoot')} className="music-library-path">
             <Input
-              value={directory}
+              value={displayPath(directory)}
               maxLength={4096}
               autoComplete="off"
               spellCheck={false}

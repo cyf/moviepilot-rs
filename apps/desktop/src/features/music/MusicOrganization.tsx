@@ -4,6 +4,7 @@ import { api, errorMessage } from '@/shared/api/client'
 import type { MusicOrganizationPage, MusicOrganizationPlan } from '@/shared/api/generated'
 import { forwardEvent } from '@/shared/form-controls'
 import { messageText } from '@/shared/i18n'
+import { displayPath } from '@/shared/path'
 import MusicIdentity from './MusicIdentity'
 import { OrganizationHistory } from './OrganizationControls'
 import OrganizationForm from './OrganizationForm'
@@ -560,7 +561,7 @@ const MusicOrganization = component<
               </div>
               <div data-screen-music-organization={''}>
                 <dt data-screen-music-organization={''}>{t('musicOrganizationDestination')}</dt>
-                <dd data-screen-music-organization={''}>{renderedPlan.destination_root}</dd>
+                <dd data-screen-music-organization={''}>{displayPath(renderedPlan.destination_root)}</dd>
               </div>
               <div data-screen-music-organization={''}>
                 <dt data-screen-music-organization={''}>{t('musicOrganizationTemplate')}</dt>
@@ -590,7 +591,9 @@ const MusicOrganization = component<
                 {renderedPlan.warnings.map((warning, index) => (
                   <li key={index} data-screen-music-organization={''}>
                     {warningKeys[warning.code] ? t(warningKeys[warning.code]) : warning.message}
-                    {warning.path ? <small data-screen-music-organization={''}>{warning.path}</small> : null}
+                    {warning.path ? (
+                      <small data-screen-music-organization={''}>{displayPath(warning.path)}</small>
+                    ) : null}
                   </li>
                 ))}
               </ul>
@@ -637,11 +640,11 @@ const MusicOrganization = component<
                   <dl className={'organization-paths'} data-screen-music-organization={''}>
                     <div data-screen-music-organization={''}>
                       <dt data-screen-music-organization={''}>{t('musicOrganizationSource')}</dt>
-                      <dd data-screen-music-organization={''}>{entry.source}</dd>
+                      <dd data-screen-music-organization={''}>{displayPath(entry.source)}</dd>
                     </div>
                     <div data-screen-music-organization={''}>
                       <dt data-screen-music-organization={''}>{t('musicOrganizationTarget')}</dt>
-                      <dd data-screen-music-organization={''}>{entry.destination}</dd>
+                      <dd data-screen-music-organization={''}>{displayPath(entry.destination)}</dd>
                     </div>
                     <div data-screen-music-organization={''}>
                       <dt data-screen-music-organization={''}>{t('musicOrganizationMethod')}</dt>

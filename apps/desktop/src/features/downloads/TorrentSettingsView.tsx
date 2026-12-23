@@ -29,6 +29,7 @@ import type {
   TorrentSettingsReview,
 } from '@/shared/api/generated'
 import { localizedError, type TranslationKey } from '@/shared/i18n'
+import { displayPath } from '@/shared/path'
 import { SourceOrganization } from './SourceOrganization'
 import './torrent-settings.css'
 
@@ -127,7 +128,10 @@ function SourceSummary({
     ['sourceSelectedDirectory', summary.directory],
     ['sourceCurrent', currentPath],
     ['sourceTarget', targetPath],
-    ['sourceRoot', summary.old_root && summary.new_root && `${summary.old_root} → ${summary.new_root}`],
+    [
+      'sourceRoot',
+      summary.old_root && summary.new_root && `${displayPath(summary.old_root)} → ${displayPath(summary.new_root)}`,
+    ],
   ]
   return (
     <dl className="torrent-review-values">
@@ -391,7 +395,7 @@ export function TorrentSettingsView(props: ViewProps) {
                   )}
                   {current.directory_location && !review && !sourceMode && (
                     <p className="torrent-secondary">
-                      {t('torrentSettingsCurrentRoot')} <code>{current.directory_location.directory}</code>
+                      {t('torrentSettingsCurrentRoot')} <code>{displayPath(current.directory_location.directory)}</code>
                     </p>
                   )}
                   {sourceMode && (

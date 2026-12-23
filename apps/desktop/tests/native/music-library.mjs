@@ -68,7 +68,7 @@ export async function smokeMusicLibrary(page, waitForNative) {
       const previous = (await execute({ type: 'music_library', args: { page: 1 } })).last_scan
       if (en) await directory.fill(root)
       else {
-        const savedDirectory = previous.root.replace('\\\\?\\', '')
+        const savedDirectory = previous.root.replace('\\\\?\\', '').replaceAll('\\', '/')
         await waitForNative(
           () => directory.inputValue().then((value) => value === savedDirectory),
           'Saved audio directory did not load for the second scan',
@@ -197,7 +197,8 @@ export async function smokeMusicLibrary(page, waitForNative) {
       await navigate(page, en ? 'Music' : '音乐')
       await page.getByRole('tab', { name: en ? 'Local library' : '本地音乐库', exact: true }).click()
       await waitForNative(
-        () => directory.inputValue().then((value) => value === snapshot.root.replace('\\\\?\\', '')),
+        () =>
+          directory.inputValue().then((value) => value === snapshot.root.replace('\\\\?\\', '').replaceAll('\\', '/')),
         'Saved audio directory did not reload',
       )
       const persisted = await execute({ type: 'music_library', args: { page: 1 } })

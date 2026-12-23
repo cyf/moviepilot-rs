@@ -4,6 +4,7 @@ import { fieldKey } from '@/features/classification/facts'
 import { errorMessage } from '@/shared/api/client'
 import type { LibraryClassificationPlan } from '@/shared/api/generated'
 import { en, type TranslationKey } from '@/shared/i18n'
+import { displayPath } from '@/shared/path'
 import { BatchFeedback, SelectionLabel, type Translate } from './LibraryBatch'
 import { LibraryReview } from './LibraryReview'
 
@@ -47,7 +48,7 @@ export function ClassificationReview({
         </>
       }
     >
-      <p className="library-review-muted">{plan.root}</p>
+      <p className="library-review-muted">{displayPath(plan.root)}</p>
       <BatchFeedback error={error} success={done ? t('reclassDone', { count: doneCount }) : undefined} />
       <div>
         {plan.entries.map((entry) => (

@@ -15,6 +15,7 @@ async function setup(page: Page, language: 'en' | 'zh-Hans') {
 for (const language of ['en', 'zh-Hans'] as const) {
   test(`backup policy defaults, independent save, conflicts and reload in ${language}`, async ({ page }) => {
     const { c, panel, open } = await setup(page, language)
+    await expect(panel.getByText('C:/Profile/backups', { exact: true })).toBeVisible()
     const recovery = panel.getByRole('region', { name: c.backupRecoveryTitle, exact: true })
     const toggle = recovery.getByRole('button', { name: c.backupRecoveryTitle, exact: true })
     await toggle.click()

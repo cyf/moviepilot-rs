@@ -1,3 +1,23 @@
+.window-edges {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  pointer-events: none;
+}
+.window-edges > div { position: absolute; pointer-events: auto; touch-action: none; }
+.window-edges [data-edge='North'] { inset: 0 0 auto; height: 4px; cursor: n-resize; }
+.window-edges [data-edge='South'] { inset: auto 0 0; height: 4px; cursor: s-resize; }
+.window-edges [data-edge='West'] { inset: 0 auto 0 0; width: 4px; cursor: w-resize; }
+.window-edges [data-edge='East'] { inset: 0 0 0 auto; width: 4px; cursor: e-resize; }
+.window-edges [data-edge='NorthWest'] { top: 0; left: 0; cursor: nw-resize; }
+.window-edges [data-edge='NorthEast'] { top: 0; right: 0; cursor: ne-resize; }
+.window-edges [data-edge='SouthWest'] { bottom: 0; left: 0; cursor: sw-resize; }
+.window-edges [data-edge='SouthEast'] { bottom: 0; right: 0; cursor: se-resize; }
+.window-edges :is([data-edge='NorthWest'], [data-edge='NorthEast'], [data-edge='SouthWest'], [data-edge='SouthEast']) {
+  width: 10px;
+  height: 10px;
+}
+
 .window-chrome {
   position: relative;
   align-self: stretch;
@@ -84,6 +104,12 @@
     height: 58px;
   }
 }
+@media (max-width: 720px) {
+  .window-control-overlay {
+    inset-block-start: 8px;
+    height: 44px;
+  }
+}
 @media (max-width: 480px) {
   .window-chrome {
     width: 96px;
@@ -91,10 +117,6 @@
   }
   .window-control.fui-Button {
     width: 32px;
-  }
-  .window-control-overlay {
-    inset-block-start: 8px;
-    height: 44px;
   }
 }
 @media (forced-colors: active) {

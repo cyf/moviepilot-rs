@@ -169,6 +169,7 @@ const StartupTitlebar = component((scope) => {
     chrome.available && (
       <header className="startup-titlebar native-titlebar" ref={bindTitlebar}>
         <WindowControls
+          resize={chrome.resize}
           maximized={chrome.maximized.value}
           busy={chrome.busy.value}
           failed={chrome.failed.value}

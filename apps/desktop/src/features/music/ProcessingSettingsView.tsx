@@ -11,6 +11,7 @@ import {
 } from '@fluentui/react-components'
 import { ArrowClockwiseRegular, SaveRegular } from '@fluentui/react-icons'
 import type { MusicProcessingPolicy, MusicTagPolicy } from '@/shared/api/generated'
+import { displayPath } from '@/shared/path'
 import type { TranslateMusic } from './DetailControls'
 import './processing-settings.css'
 
@@ -89,7 +90,7 @@ export function ProcessingSettingsView({
             </Field>
             <Field label={t('musicProcessingDestination')} hint={t('musicProcessingDestinationHint')}>
               <Input
-                value={policy.destination_root}
+                value={displayPath(policy.destination_root)}
                 maxLength={4096}
                 spellCheck={false}
                 onChange={(_, data) => update({ destination_root: data.value })}

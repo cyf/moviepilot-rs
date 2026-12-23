@@ -1,6 +1,7 @@
 import { Button, Checkbox, Field, Input, Select } from '@fluentui/react-components'
 import { errorMessage } from '@/shared/api/client'
 import type { LibraryMatchPlan } from '@/shared/api/generated'
+import { displayPath } from '@/shared/path'
 import { BatchFeedback, SelectionLabel, type Translate } from './LibraryBatch'
 import { LibraryReview } from './LibraryReview'
 
@@ -60,7 +61,7 @@ export function MatchReview({
       }
     >
       <div className="library-review-muted">
-        <p>{plan.root}</p>
+        <p>{displayPath(plan.root)}</p>
         <p>
           {t('metadataLanguage')} · {plan.language === 'zh-Hans' ? '简体中文' : 'English'}
         </p>

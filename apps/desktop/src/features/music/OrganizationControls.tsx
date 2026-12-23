@@ -1,6 +1,7 @@
 import { Button, Checkbox, Field, Input, ProgressBar } from '@fluentui/react-components'
 import { ArrowClockwiseRegular, ChevronRightRegular, FolderOpenRegular, StopRegular } from '@fluentui/react-icons'
 import type { MusicOrganizationPage } from '@/shared/api/generated'
+import { displayPath } from '@/shared/path'
 import { MusicFeedback, MusicPagination, type TranslateMusic } from './DetailControls'
 import './music-organization.css'
 
@@ -122,7 +123,7 @@ export function OrganizationHistory({
                 <span>
                   <strong>{t(`musicOrganizationState_${item.state}`)}</strong>
                   <time dateTime={item.created_at}>{new Date(item.created_at).toLocaleString(locale)}</time>
-                  <small>{item.destination_root}</small>
+                  <small>{displayPath(item.destination_root)}</small>
                 </span>
                 <ChevronRightRegular aria-hidden />
               </Button>

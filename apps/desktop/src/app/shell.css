@@ -4,26 +4,41 @@
 .topbar.fluent-topbar {
   padding-inline-start: 16px;
   gap: 12px;
-  background: var(--chrome-surface);
+  background: var(--surface);
 }
 
 .fluent-topbar .brand.fui-Button {
   min-width: 0;
   justify-content: flex-start;
-  gap: 8px;
-  font-size: 16px;
+  gap: 10px;
+  font-size: 17px;
+  color: var(--text);
   font-weight: 700;
   letter-spacing: normal;
 }
 
-.fluent-topbar .brand img { width: 24px; height: 24px; }
+.fluent-topbar .brand img { width: 28px; height: 28px; }
+@media (min-width: 1151px) {
+  .fluent-topbar .brand.fui-Button { width: 204px; }
+}
 .fluent-topbar .mobile-menu-button.fui-Button { display: none; }
 .fluent-topbar .section-nav { gap: 4px; }
-.fluent-topbar .section-tab.fui-Button { min-width: 0; padding: 7px 12px; font-size: 14px; }
+.fluent-topbar .section-tab.fui-Button {
+  min-width: 0;
+  padding: 8px 14px;
+  font-size: 14px;
+  font-weight: 500;
+  border-radius: var(--radius-medium);
+}
 .fluent-topbar .section-tab::before, .fluent-sidebar .nav-item::before { display: none; }
-.fluent-topbar .section-tab.active, .fluent-sidebar .nav-item.active {
-  background: var(--colorBrandBackground2);
-  color: var(--colorBrandForeground2);
+.fluent-topbar .section-tab.active {
+  background: var(--accent-fill);
+  color: var(--primary-foreground);
+  font-weight: 650;
+}
+.fluent-sidebar .nav-item.active {
+  background: var(--green-soft);
+  color: var(--green);
   font-weight: 650;
 }
 .fluent-topbar .section-tab:focus-visible, .fluent-sidebar .nav-item:focus-visible {
@@ -32,6 +47,7 @@
 }
 
 .fluent-topbar .topbar-tools { background: transparent; }
+.fluent-topbar .topbar-tools .fui-Button { border-radius: var(--radius-medium); color: var(--muted); }
 .fluent-topbar .topbar-tools [aria-expanded='true'] { background: var(--colorBrandBackground2); color: var(--colorBrandForeground2); }
 .fluent-topbar .palette-panel, .fluent-topbar .app-center-panel {
   inset-block-start: calc(100% + 4px);
@@ -46,20 +62,22 @@
 .app-center .app-center-copy strong { font-size: 13px; }
 .app-center .app-center-copy small { font-size: 12px; }
 
-.sidebar.fluent-sidebar { padding-inline: 12px; background: var(--chrome-surface); }
+.sidebar.fluent-sidebar { padding-inline: 12px; background: var(--surface); }
+.fluent-sidebar nav { padding-block-end: 6px; }
 .fluent-sidebar .nav-item.fui-Button {
+  scroll-margin-block: 6px;
   justify-content: flex-start;
   min-height: 42px;
-  gap: 9px;
-  padding: 7px 8px 7px 11px;
-  border-inline-start: 3px solid transparent;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: var(--radius-medium);
   font-size: 14px;
-  font-weight: 500;
   text-align: start;
 }
 
-.fluent-sidebar .nav-item .fui-Button__icon { margin: 0; }
-.fluent-sidebar .nav-item.active { border-inline-start-color: var(--colorBrandStroke1); }
+.fluent-sidebar .nav-item:not(.active) { color: var(--muted); font-weight: 500; }
+.fluent-sidebar .nav-item .fui-Button__icon { margin: 0; font-size: 20px; }
+.fluent-sidebar .sidebar-bottom { border-block-start: 1px solid var(--border); }
 .fluent-sidebar .profile {
   justify-content: flex-start;
   gap: 9px;
@@ -68,7 +86,7 @@
   font-size: 13px;
 }
 .fluent-sidebar .profile > svg { margin-inline-start: 0; }
-.fluent-sidebar .server-switch { text-align: start; }
+.fluent-sidebar .server-switch { text-align: start; border-radius: var(--radius-medium); }
 .fluent-sidebar .server-switch-label { min-width: 0; }
 .fluent-sidebar .server-switch small {
   display: block;
@@ -79,8 +97,16 @@
   font-size: 12px;
 }
 
+.app-shell .main-shell { background: var(--bg); color: var(--text); }
+.main-shell .page-heading { margin-block-end: 22px; flex-wrap: wrap; gap: 12px; }
+.main-shell .page-heading > div { min-width: 0; overflow-wrap: anywhere; }
 .page-heading h1, .section-heading h2 { text-wrap: balance; }
-.page-heading h1 { font-size: clamp(24px, 2.4vw, 32px); line-height: 1.2; letter-spacing: normal; }
+.page-heading h1 { font-size: clamp(24px, 2.2vw, 30px); line-height: 1.2; letter-spacing: normal; }
+.main-shell :is(.page-heading, .overview-summary, .settings-save) .fui-Button:not(.overview-metric) {
+  min-height: 36px;
+  border-radius: var(--radius-medium);
+}
+.main-shell .section-heading h2 { font-size: 16px; }
 .page-heading p {
   max-width: 65ch;
   font-size: 13px;
@@ -101,6 +127,15 @@
 .settings-submit.fui-Button { min-block-size: 36px; }
 .settings-section-heading:has(h2:only-child) { margin-block-end: 18px; }
 .settings-content { max-width: 840px; min-width: 0; padding-block-end: 24px; }
+@media (min-width: 801px) {
+  .main-shell .settings-save { background: var(--surface); box-shadow: none; }
+  .main-shell .settings-content {
+    padding: 24px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-large);
+  }
+}
 .settings-content.settings-appearance { max-width: 720px; }
 .settings-content .downloader-save { position: static; box-shadow: none; }
 .settings-content .panel.settings-section {

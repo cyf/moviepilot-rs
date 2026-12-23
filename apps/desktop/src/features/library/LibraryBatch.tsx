@@ -2,6 +2,7 @@ import { Badge, Button, Checkbox, Input, MessageBar, MessageBarBody } from '@flu
 import { ArrowClockwiseRegular, SearchRegular } from '@fluentui/react-icons'
 import type { ReactNode } from 'react'
 import type { TranslationKey } from '@/shared/i18n'
+import { displayPath } from '@/shared/path'
 import './library-review.css'
 
 export type Translate = (key: TranslationKey, params?: Record<string, string | number>) => string
@@ -9,8 +10,8 @@ export type Translate = (key: TranslationKey, params?: Record<string, string | n
 export function SelectionLabel({ title, path }: { title: string; path: string }) {
   return (
     <span className="library-selection-label">
-      <strong>{title || path}</strong>
-      {title && title !== path && <small className="library-review-muted">{path}</small>}
+      <strong>{title || displayPath(path)}</strong>
+      {title && title !== path && <small className="library-review-muted">{displayPath(path)}</small>}
     </span>
   )
 }

@@ -1,6 +1,7 @@
 import { Badge, MessageBar, MessageBarBody } from '@fluentui/react-components'
 import type { OrganizationPlan } from '@/shared/api/generated'
 import { messageText, type TranslationKey } from '@/shared/i18n'
+import { displayPath } from '@/shared/path'
 import './plan-review.css'
 
 const fileLabels = {
@@ -46,15 +47,15 @@ export function PlanReview({
             </header>
             <dl>
               <dt>{t('source')}</dt>
-              <dd>{entry.source}</dd>
+              <dd>{displayPath(entry.source)}</dd>
               {(entry.kind === 'subtitle' || entry.kind === 'audio_track') && entry.video_source && (
                 <>
                   <dt>{t('subtitleVideo')}</dt>
-                  <dd>{entry.video_source}</dd>
+                  <dd>{displayPath(entry.video_source)}</dd>
                 </>
               )}
               <dt>{t('destination')}</dt>
-              <dd>{entry.destination}</dd>
+              <dd>{displayPath(entry.destination)}</dd>
             </dl>
           </li>
         ))}

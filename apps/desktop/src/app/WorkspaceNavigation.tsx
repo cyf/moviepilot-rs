@@ -6,7 +6,7 @@ import { HuePicker } from '@/features/settings/HuePicker'
 import type { Appearance } from '@/shared/appearance'
 import { useTranslation } from '@/shared/i18n/useTranslation'
 import type { ServerSession } from './Desktop'
-import { type Page, sectionFor } from './navigation'
+import type { Page } from './navigation'
 import { navigationLabels, Sidebar, Toolbar } from './Shell'
 import { WindowControls } from './WindowControls'
 
@@ -128,18 +128,8 @@ export function WorkspaceSidebar({
         className={open ? 'sidebar fluent-sidebar open' : 'sidebar fluent-sidebar'}
       >
         <Sidebar page={page} labels={navigationLabels(t)} subscriptions={subscriptions} navigate={navigate} />
-        <div className="sidebar-bottom">
-          {sectionFor(page) !== 'manage' && (
-            <Button
-              className="profile"
-              appearance="subtle"
-              icon={<SettingsRegular />}
-              onClick={() => navigate('settingsAppearance')}
-            >
-              {t('settingsAppearance')}
-            </Button>
-          )}
-          {server && switchServer && (
+        {server && switchServer && (
+          <div className="sidebar-bottom">
             <Button
               className="profile server-switch"
               appearance="subtle"
@@ -154,8 +144,8 @@ export function WorkspaceSidebar({
                 </small>
               </span>
             </Button>
-          )}
-        </div>
+          </div>
+        )}
       </aside>
       {open && <button className="sidebar-scrim" type="button" tabIndex={-1} aria-hidden onClick={close} />}
     </>

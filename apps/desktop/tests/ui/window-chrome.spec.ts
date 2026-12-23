@@ -12,6 +12,7 @@ type Listener = { event: string; target: { kind: string; label?: string }; handl
 type WindowFixture = {
   calls: NativeCall[]
   maximized: boolean
+  fullscreen: boolean
   failure: string | null
   holdReads: boolean
   reads: Array<{ value: boolean; resolve: (value: boolean) => void; reject: (reason: Error) => void }>
@@ -39,6 +40,7 @@ async function boot(
       const fixture: WindowFixture = {
         calls: [] as FixtureCommand[],
         maximized: options.maximized ?? false,
+        fullscreen: false,
         failure: null,
         holdReads: options.holdReads ?? false,
         reads: [],
@@ -91,6 +93,8 @@ async function boot(
             if (command === 'plugin:event|unlisten') return
             if (command.startsWith('plugin:window|')) {
               if (fixture.failure === command) throw new Error('native control failure')
+              if (command === 'plugin:window|is_fullscreen') return fixture.fullscreen
+              if (command === 'plugin:window|set_fullscreen') fixture.fullscreen = payload.value === true
               if (command === 'plugin:window|is_maximized') {
                 const value = fixture.maximized
                 if (fixture.holdReads)
@@ -143,6 +147,51 @@ const calls = (page: Page, command: string) =>
     (name) => window.windowFixture.calls.filter((call) => call.command === `plugin:window|${name}`),
     command,
   )
+
+test('F11 toggles native fullscreen once per press and restore exits fullscreen', async ({ page }) => {
+  await boot(page)
+  await page.keyboard.press('Shift+F11')
+  await page.keyboard.down('F11')
+  await page.keyboard.down('F11')
+  await page.keyboard.up('F11')
+  await expect(page.locator('.window-edges')).toHaveCount(0)
+  expect((await calls(page, 'set_fullscreen')).map(({ payload }) => payload.value)).toEqual([true])
+  await page.keyboard.press('F11')
+  await expect(page.locator('.window-edges')).toHaveCount(1)
+  await page.keyboard.press('F11')
+  await page.getByRole('button', { name: en.restoreWindow, exact: true }).click()
+  await expect(page.locator('.window-edges')).toHaveCount(1)
+  expect((await calls(page, 'set_fullscreen')).map(({ payload }) => payload.value)).toEqual([true, false, true, false])
+  expect(await calls(page, 'toggle_maximize')).toHaveLength(0)
+})
+
+test('window edges request native resizing and the app center fits after a resize', async ({ page }) => {
+  await boot(page)
+  await page.setViewportSize({ width: 360, height: 360 })
+  const directions = ['NorthWest', 'North', 'NorthEast', 'East', 'SouthEast', 'South', 'SouthWest', 'West']
+  for (const [x, y] of [
+    [1, 1],
+    [180, 1],
+    [359, 1],
+    [359, 180],
+    [359, 359],
+    [180, 359],
+    [1, 359],
+    [1, 180],
+  ]) {
+    await page.mouse.click(x, y)
+  }
+  expect((await calls(page, 'start_resize_dragging')).map(({ payload }) => payload.value)).toEqual(directions)
+  expect(await calls(page, 'start_dragging')).toHaveLength(0)
+  await page.locator('[data-control="apps"]').click()
+  for (const width of [360, 481, 640, 720, 721, 800, 801, 900, 1024, 1920]) {
+    await page.setViewportSize({ width, height: 360 })
+    await expect(page.locator('.app-center-panel')).toBeInViewport({ ratio: 1 })
+    await expect(page.locator('.section-nav')).toBeInViewport({ ratio: 1 })
+    await expect(page.locator('.window-close')).toBeInViewport({ ratio: 1 })
+    expect(await page.locator('.section-nav').evaluate((el) => el.scrollWidth - el.clientWidth), String(width)).toBe(0)
+  }
+})
 
 for (const language of ['en', 'zh-Hans'] as const) {
   const c = language === 'en' ? en : zhHans
@@ -643,7 +692,13 @@ test('desktop configuration uses one undecorated window with scoped control perm
   const config = JSON.parse(await readFile(join(native, 'tauri.conf.json'), 'utf8'))
   const capability = JSON.parse(await readFile(join(native, 'capabilities/main.json'), 'utf8'))
   expect(config.app.windows).toHaveLength(1)
-  expect(config.app.windows[0]).toMatchObject({ label: 'main', decorations: false })
+  expect(config.app.windows[0]).toMatchObject({
+    label: 'main',
+    decorations: false,
+    resizable: true,
+    minWidth: 360,
+    minHeight: 360,
+  })
   expect(capability.windows).toEqual(['main'])
   expect(capability.permissions).toEqual(
     expect.arrayContaining([
@@ -652,6 +707,8 @@ test('desktop configuration uses one undecorated window with scoped control perm
       'core:window:allow-toggle-maximize',
       'core:window:allow-close',
       'core:window:allow-start-dragging',
+      'core:window:allow-start-resize-dragging',
+      'core:window:allow-set-fullscreen',
     ]),
   )
 })

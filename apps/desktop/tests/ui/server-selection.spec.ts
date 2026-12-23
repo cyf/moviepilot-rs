@@ -6,6 +6,7 @@ import { navigate } from './navigate'
 type Target = 'local' | 'remote'
 type Session = { target: Target; generation: number; endpoint: string | null; settings: FixtureSettings }
 type Call = {
+  value?: boolean
   target?: Target
   endpoint?: string
   token?: string
@@ -88,6 +89,7 @@ function install({
     },
   }
   let maximized = false
+  let fullscreen = false
   Object.defineProperty(window, '__TAURI_EVENT_PLUGIN_INTERNALS__', {
     value: { unregisterListener: (_event: string, id: number) => listeners.delete(id) },
   })
@@ -102,6 +104,8 @@ function install({
         if (name.startsWith('plugin:window|')) {
           window.serverFixture.windowCalls.push(name)
           if (name === 'plugin:window|is_maximized') return maximized
+          if (name === 'plugin:window|is_fullscreen') return fullscreen
+          if (name === 'plugin:window|set_fullscreen') fullscreen = payload.value === true
           if (name === 'plugin:window|toggle_maximize') maximized = !maximized
           return
         }
@@ -219,6 +223,10 @@ for (const [language, theme] of [
     const bounds = await controls.boundingBox()
     expect(bounds?.y).toBe(0)
     expect((bounds?.x ?? 0) + (bounds?.width ?? 0)).toBeCloseTo(360, 0)
+    await page.keyboard.press('F11')
+    await expect(page.locator('.window-edges')).toHaveCount(0)
+    await page.keyboard.press('F11')
+    await expect(page.locator('.window-edges')).toHaveCount(1)
     await bar.dispatchEvent('mousedown', { button: 0, detail: 1 })
     await bar.dispatchEvent('mousedown', { button: 0, detail: 2 })
     await controls.getByRole('button', { name: t.restoreWindow }).click()
@@ -228,8 +236,10 @@ for (const [language, theme] of [
     await expect(close).toHaveAttribute('title', t.startupQuit)
     await close.click()
     expect(
-      await page.evaluate(() => window.serverFixture.windowCalls.filter((call) => !call.endsWith('is_maximized'))),
+      await page.evaluate(() => window.serverFixture.windowCalls.filter((call) => !call.includes('|is_'))),
     ).toEqual([
+      'plugin:window|set_fullscreen',
+      'plugin:window|set_fullscreen',
       'plugin:window|start_dragging',
       'plugin:window|toggle_maximize',
       'plugin:window|toggle_maximize',

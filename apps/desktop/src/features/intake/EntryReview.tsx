@@ -3,6 +3,7 @@ import OrganizationPreview from '@/features/organization/OrganizationPreview'
 import { api } from '@/shared/api/client'
 import type { IntakeEntry, IntakeMatchReview, IntakeSource, Media } from '@/shared/api/generated'
 import { fieldValue, forwardEvent, joinClasses } from '@/shared/form-controls'
+import { displayPath } from '@/shared/path'
 import { intakeError } from './errors'
 import './EntryReview.css'
 import {
@@ -479,7 +480,7 @@ const EntryReview = component<
             <dl className={'intake-facts'} data-screen-entry-review={''}>
               <div data-screen-entry-review={''}>
                 <dt data-screen-entry-review={''}>{t('intakeSource')}</dt>
-                <dd data-screen-entry-review={''}>{renderedEntry.path}</dd>
+                <dd data-screen-entry-review={''}>{displayPath(renderedEntry.path)}</dd>
               </div>
               <div data-screen-entry-review={''}>
                 <dt data-screen-entry-review={''}>{t('intakeSourceFolder')}</dt>

@@ -2,6 +2,7 @@ import { Button, Field, Input, MessageBar, MessageBarActions, MessageBarBody, Se
 import { errorMessage } from '@/shared/api/client'
 import type { DownloaderConnections } from '@/shared/api/generated'
 import type { TranslationKey } from '@/shared/i18n'
+import { displayPath } from '@/shared/path'
 import './destination-fields.css'
 
 type Translate = (key: TranslationKey, params?: Record<string, string>) => string
@@ -83,7 +84,7 @@ export function DestinationDirectory({
     : systemDefault || inherited === null
       ? t('downloadDirectoryProviderDefault')
       : inherited
-        ? t('downloadDirectoryInherited', { directory: inherited })
+        ? t('downloadDirectoryInherited', { directory: displayPath(inherited) })
         : t('downloadDirectorySettingsDefault')
   return (
     <Field
@@ -97,7 +98,7 @@ export function DestinationDirectory({
       }
     >
       <Input
-        value={directory ?? ''}
+        value={displayPath(directory ?? '')}
         placeholder={t('downloadDirectoryExample')}
         maxLength={4096}
         spellCheck={false}

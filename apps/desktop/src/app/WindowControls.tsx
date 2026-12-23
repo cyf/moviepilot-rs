@@ -2,9 +2,14 @@ import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useTranslation } from '@/shared/i18n/useTranslation'
 import { WindowActions } from './WindowActions'
+import type { useWindowChrome } from './window-chrome'
 import './window-controls.css'
 
-export function WindowControls(props: Omit<Parameters<typeof WindowActions>[0], 't'>) {
+const edges = ['North', 'East', 'South', 'West', 'NorthWest', 'NorthEast', 'SouthEast', 'SouthWest'] as const
+
+type Props = Omit<Parameters<typeof WindowActions>[0], 't'> & Pick<ReturnType<typeof useWindowChrome>, 'resize'>
+
+export function WindowControls({ resize, ...props }: Props) {
   const { t } = useTranslation()
   const [modal, setModal] = useState<HTMLDialogElement | null>(null)
   useEffect(() => {
@@ -46,6 +51,23 @@ export function WindowControls(props: Omit<Parameters<typeof WindowActions>[0], 
   return (
     <div className="window-chrome" data-no-drag>
       {modal ? createPortal(surface, modal) : surface}
+      {!props.maximized &&
+        createPortal(
+          <div className="window-edges" aria-hidden data-no-drag>
+            {edges.map((edge) => (
+              <div
+                key={edge}
+                data-edge={edge}
+                onPointerDown={(event) => {
+                  if (!event.isPrimary || event.button !== 0) return
+                  event.preventDefault()
+                  resize(edge)
+                }}
+              />
+            ))}
+          </div>,
+          modal ?? document.body,
+        )}
     </div>
   )
 }

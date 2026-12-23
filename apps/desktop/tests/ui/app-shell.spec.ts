@@ -81,6 +81,21 @@ test('browser preview is honest, navigable, and supports localization', async ({
   expect(errors).toEqual([])
 })
 
+test('overview links remain reachable in a small window', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 780 })
+  await page.goto('/')
+  const summary = page.locator('.overview-summary')
+  await expect(summary.getByRole('button')).toHaveCount(4)
+  await expect(page.locator('.sidebar-bottom')).toHaveCount(0)
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360)
+  await page.screenshot({ path: 'test-results/ui/overview-compact.png', fullPage: true, animations: 'disabled' })
+  await summary.getByRole('button', { name: 'Open settings' }).click()
+  await expect(page.getByRole('heading', { name: 'Services & connections', exact: true })).toBeVisible()
+  await page.locator('.brand').click()
+  await summary.getByRole('button', { name: /Library files/ }).click()
+  await expect(page.getByRole('heading', { name: 'Library', exact: true })).toBeVisible()
+})
+
 test('narrow windows keep level-one tabs visible and expose level-two pages in a drawer', async ({ page }) => {
   await page.setViewportSize({ width: 720, height: 900 })
   await page.goto('/')
@@ -105,7 +120,8 @@ test('narrow windows keep level-one tabs visible and expose level-two pages in a
   await expect(page.locator('.sidebar-scrim')).toBeVisible()
   // Tabbing out dismisses the drawer so page controls are never obscured while
   // focused. The pointer-only scrim is excluded from keyboard navigation.
-  await page.locator('.sidebar .profile').focus()
+  await expect(page.locator('.sidebar').getByRole('button', { name: 'Appearance & language' })).toHaveCount(0)
+  await page.locator('.sidebar .nav-item:visible').last().focus()
   await page.keyboard.press('Tab')
   await expect(page.locator('.sidebar')).not.toHaveClass(/open/)
   await expect(page.locator('.sidebar-scrim')).toHaveCount(0)
@@ -348,6 +364,10 @@ test('saved appearance localizes populated screens, errors, and organization war
               return { tmdb_token: true, qbittorrent_password: true }
             case 'dashboard':
               return { subscriptions: 0, library_items: 0, active_jobs: 0, recent_jobs: [] }
+            case 'server_media_counts': {
+              const counts = { movies: 0, shows: 0, episodes: null, music: 0 }
+              return { totals: counts, monthly: counts, week: [] }
+            }
             case 'library_inventory':
               return { files: [], last_scan: null }
             case 'browse':
@@ -470,6 +490,7 @@ test('saved appearance localizes populated screens, errors, and organization war
   await expect(page.getByRole('heading', { name: '总览' })).toBeVisible({ timeout: 15000 })
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
   await expect.poll(() => page.locator('html').evaluate((el) => getComputedStyle(el).colorScheme)).toBe('dark')
+  await page.screenshot({ path: 'test-results/ui/overview-zh-Hans-dark.png', animations: 'disabled' })
   await navigate(page, '发现')
   await expect(page.locator('.segmented')).toHaveCSS('background-color', await resolvedToken(page, '--segmented-bg'))
   await page.getByRole('button', { name: /Sample Show/ }).click()
@@ -495,7 +516,7 @@ test('saved appearance localizes populated screens, errors, and organization war
   ).toBeVisible()
   await expect(page.getByText('Legacy provider notice', { exact: true })).toBeVisible()
   await navigate(page, '存储与整理')
-  await expect(page.getByPlaceholder('C:\\Media 或 /Volumes/Media')).toBeVisible()
+  await expect(page.getByPlaceholder('C:/Media 或 /Volumes/Media')).toHaveValue('C:/Media')
   await navigate(page, '服务与连接')
   await page.getByRole('button', { name: '测试连接', exact: true }).first().click()
   await expect(page.getByRole('alert')).toContainText('服务拒绝了凭据，请检查设置。')

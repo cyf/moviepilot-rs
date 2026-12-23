@@ -1,8 +1,23 @@
 import { expect, test } from '@playwright/test'
 import { en, zhHans } from '@/shared/i18n'
+import { displayPath } from '@/shared/path'
 import type { DownloadTask } from '../../src/shared/api/generated'
 import type { CommandArgs, CommandPayload, FixtureSettings } from './fixtures'
 import { navigate } from './navigate'
+
+test('ordinary Windows drive paths use forward slashes without rewriting other path types', () => {
+  expect(displayPath('D:\\电影/TV\\Season 01')).toBe('D:/电影/TV/Season 01')
+  expect(displayPath('\\\\?\\D:\\Media')).toBe('D:/Media')
+  for (const path of [
+    '\\\\server\\share',
+    '\\\\?\\UNC\\server\\share',
+    '\\\\.\\pipe\\mpd',
+    '/data/a\\b',
+    'C:folder\\file',
+  ]) {
+    expect(displayPath(path)).toBe(path)
+  }
+})
 
 for (const language of ['en', 'zh-Hans'] as const) {
   test(`download defaults, subscription overrides and submission destinations in ${language}`, async ({ page }) => {
@@ -47,9 +62,9 @@ for (const language of ['en', 'zh-Hans'] as const) {
     await override.fill('D:\\订阅')
     await dialog.getByRole('button', { name: c.addSubscription, exact: true }).click()
     await expect(dialog).not.toBeVisible()
-    await expect(card).toContainText('D:\\订阅')
+    await expect(card).toContainText('D:/订阅')
     await card.getByRole('button', { name: c.settings, exact: true }).click()
-    await expect(override).toHaveValue('D:\\订阅')
+    await expect(override).toHaveValue('D:/订阅')
     await expect(page.getByRole('status').filter({ hasText: c.settingsSaved })).toHaveCount(0)
     await dialog
       .locator('.download-directory')

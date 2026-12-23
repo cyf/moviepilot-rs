@@ -20,6 +20,7 @@ import {
 import { ArrowSyncRegular, DeleteRegular, SaveRegular, ShieldCheckmarkRegular } from '@fluentui/react-icons'
 import { useState } from 'react'
 import type { BackupPolicy, BackupState, BackupVerification, DatabaseBackup } from '@/shared/api/generated'
+import { displayPath } from '@/shared/path'
 import './backups.css'
 
 export type BackupTranslate = (key: string, options?: Record<string, string | number>) => string
@@ -112,7 +113,7 @@ function PolicyForm({
       </Field>
       <Field label={t('backupDirectoryCustom')} hint={t('backupDirectoryHint')}>
         <Input
-          value={draft.directory ?? ''}
+          value={displayPath(draft.directory ?? '')}
           disabled={disabled}
           maxLength={4096}
           onChange={(_, { value }) => change({ directory: value })}
@@ -244,7 +245,7 @@ export function BackupView({
             <dl className="backup-location">
               <dt>{t('backupDirectory')}</dt>
               <dd>
-                <code>{state.directory}</code>
+                <code>{displayPath(state.directory)}</code>
               </dd>
             </dl>
           )}

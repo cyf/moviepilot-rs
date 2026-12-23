@@ -39,8 +39,26 @@
   :root:has(.app-shell.native-window) { --titlebar-height: 58px; }
   .topbar.native-titlebar { gap: 8px; }
 }
-@media (max-width: 480px) {
+@media (max-width: 720px) {
   :root:has(.app-shell.native-window) { --titlebar-height: 104px; }
-  .topbar.native-titlebar { gap: 6px; }
+  .native-window .topbar.native-titlebar {
+    height: var(--titlebar-height);
+    flex-wrap: wrap;
+    align-content: center;
+    gap: 6px;
+    padding: 0;
+  }
+  .native-window .mobile-menu-button { margin-inline-start: 8px; }
+  .native-window .section-nav { order: 1; flex: 1 0 100%; padding-inline: 8px; }
+  .native-window .window-chrome { height: 44px; }
+  .native-window :is(.sidebar, .sidebar-scrim) { top: var(--titlebar-height); }
+  .native-window .topbar.native-titlebar :is(.palette-panel, .app-center-panel) {
+    inset-inline-end: 12px;
+    max-height: calc(100dvh - var(--titlebar-height) - 16px);
+  }
+}
+@media (min-width: 801px) and (max-width: 950px) {
+  .native-window .fluent-topbar .brand > span:not(.fui-Button__icon) { display: none; }
+  .native-window .fluent-topbar .section-tab.fui-Button { padding-inline: 9px; }
 }
 

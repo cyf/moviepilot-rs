@@ -104,6 +104,7 @@ import {
 } from '@/shared/appearance'
 import { fieldValue, forwardEvent, joinClasses, optionValue } from '@/shared/form-controls'
 import { jobTitle, messageText, setLanguage, stateKeys, type TranslationKey } from '@/shared/i18n'
+import { displayPath } from '@/shared/path'
 import { ShellTheme } from './Shell'
 import './App.css'
 import {
@@ -133,6 +134,7 @@ const App = component<{
     close: closeWindow,
     toggleMaximize,
     drag: dragWindow,
+    resize: resizeWindow,
   } = useWindowChrome(scope)
   const removalPanel = elementRef<
     import('@/features/downloads/DownloadRemovalPanel').DownloadRemovalPanelHandle | null
@@ -1752,6 +1754,7 @@ const App = component<{
                       windowFailed.value = false
                     },
                     drag: dragWindow,
+                    resize: resizeWindow,
                   }
                 : undefined,
               toolbar: setToolbarRef,
@@ -3159,7 +3162,7 @@ const App = component<{
                             <input
                               placeholder={t('libraryPathExample')}
                               data-screen-app={''}
-                              value={renderedSettings.library_path ?? ''}
+                              value={displayPath(renderedSettings.library_path ?? '')}
                               onChange={($event) => {
                                 renderedSettings.library_path = $event.currentTarget.value
                               }}
@@ -3239,7 +3242,7 @@ const App = component<{
                                   placeholder={'/downloads'}
                                   required={true}
                                   data-screen-app={''}
-                                  value={mapping.remote ?? ''}
+                                  value={displayPath(mapping.remote ?? '')}
                                   onChange={($event) => {
                                     mapping.remote = $event.currentTarget.value
                                   }}
@@ -3249,10 +3252,10 @@ const App = component<{
                               <label data-screen-app={''}>
                                 {t('localPath')}
                                 <input
-                                  placeholder={'Z:\\Downloads'}
+                                  placeholder={'Z:/Downloads'}
                                   required={true}
                                   data-screen-app={''}
-                                  value={mapping.local ?? ''}
+                                  value={displayPath(mapping.local ?? '')}
                                   onChange={($event) => {
                                     mapping.local = $event.currentTarget.value
                                   }}
@@ -3330,10 +3333,10 @@ const App = component<{
                             {t('pythonInterpreter')}
                             <input
                               placeholder={
-                                renderedLocale === 'zh-Hans' ? 'C:\\Python314\\python.exe' : '/usr/bin/python3'
+                                renderedLocale === 'zh-Hans' ? 'C:/Python314/python.exe' : '/usr/bin/python3'
                               }
                               data-screen-app={''}
-                              value={renderedSettings.plugin_python_path ?? ''}
+                              value={displayPath(renderedSettings.plugin_python_path ?? '')}
                               onChange={($event) => {
                                 renderedSettings.plugin_python_path = $event.currentTarget.value
                               }}

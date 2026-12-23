@@ -22,6 +22,7 @@ import type {
   Media,
 } from '@/shared/api/generated'
 import { localizedError, type TranslationKey } from '@/shared/i18n'
+import { displayPath } from '@/shared/path'
 import './download-history.css'
 
 type Props = {
@@ -195,7 +196,7 @@ export function DownloadHistory({ history, downloads, connections, locale, t, re
                 <ClassificationDetails snapshot={item.classification} t={t} />
                 {item.requested_directory && (
                   <Text size={200}>
-                    {t('downloadRequestedDirectory')} · <code>{item.requested_directory}</code>
+                    {t('downloadRequestedDirectory')} · <code>{displayPath(item.requested_directory)}</code>
                   </Text>
                 )}
                 {item.torrent_hash && (

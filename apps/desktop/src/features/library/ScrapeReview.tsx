@@ -3,6 +3,7 @@ import { useId } from 'react'
 import { errorMessage } from '@/shared/api/client'
 import type { ScrapeBatch, ScrapeEntry, ScrapePlan, ScrapeResult } from '@/shared/api/generated'
 import { en, type TranslationKey } from '@/shared/i18n'
+import { displayPath } from '@/shared/path'
 import { BatchFeedback, SelectionLabel, type Translate } from './LibraryBatch'
 import { LibraryReview } from './LibraryReview'
 
@@ -312,7 +313,7 @@ export function ScrapeBatchReview({
       }
     >
       <div className="library-review-muted">
-        <p>{batch.root}</p>
+        <p>{displayPath(batch.root)}</p>
         <p>
           {t('metadataLanguage')}: {batch.language === 'zh-Hans' ? '简体中文' : 'English'}
         </p>

@@ -4,6 +4,7 @@ import { api, desktop, errorMessage } from '@/shared/api/client'
 import type { AudioTagKey, Job, MusicDownloadSource, MusicLibraryFile, MusicLibraryPage } from '@/shared/api/generated'
 import { forwardEvent, joinClasses } from '@/shared/form-controls'
 import { stateKeys } from '@/shared/i18n'
+import { displayPath } from '@/shared/path'
 import { LibraryControls } from './LibraryControls'
 import MusicBatchRecognition from './MusicBatchRecognition'
 import MusicCueEvidence from './MusicCueEvidence'
@@ -71,7 +72,6 @@ const MusicLibrary = component<{ active: boolean; downloadSource?: MusicDownload
   const number = (value: number, digits = 1) =>
     new Intl.NumberFormat(locale.value, { maximumFractionDigits: digits }).format(value)
   const date = (value: string) => new Date(value).toLocaleString(locale.value)
-  const displayPath = (value: string) => value.replace(/^\\\\\?\\/, '')
   const unknown = () => t('musicUnknown')
   const values = (file: MusicLibraryFile, key: AudioTagKey) =>
     file.evidence.tags.filter((tag) => tag.key === key).flatMap((tag) => tag.values)
@@ -133,7 +133,7 @@ const MusicLibrary = component<{ active: boolean; downloadSource?: MusicDownload
       const response = await api({ type: 'music_library', args: { page } })
       if (disposed || current !== requestVersion) return
       // A refresh must not replace an edited directory with the old saved root.
-      if (root.value === displayPath(snapshot.value?.root ?? '')) root.value = displayPath(response.root ?? '')
+      if (displayPath(root.value) === displayPath(snapshot.value?.root ?? '')) root.value = response.root ?? ''
       if (snapshot.value?.root && snapshot.value.root !== response.root) organizationSelection.value = {}
       snapshot.value = response
       scanJob.value = response.scan
@@ -394,11 +394,11 @@ const MusicLibrary = component<{ active: boolean; downloadSource?: MusicDownload
           >
             <h3 data-screen-music-library={''}>{t('musicAcquisitionDownloadedFiles')}</h3>
             <p className={'helper saved-root'} data-screen-music-library={''}>
-              {renderedDownloadSource.path}
+              {displayPath(renderedDownloadSource.path)}
             </p>
             <p className={'helper'} data-screen-music-library={''}>
               {t(renderedDownloadSource.is_directory ? 'musicAcquisitionScanDirectory' : 'musicAcquisitionScanParent', {
-                path: renderedDownloadSource.scan_root,
+                path: displayPath(renderedDownloadSource.scan_root),
               })}
             </p>
             <div className={'library-actions'} data-screen-music-library={''}>
@@ -1049,7 +1049,7 @@ const MusicLibrary = component<{ active: boolean; downloadSource?: MusicDownload
                   </div>
                   <div data-screen-music-library={''}>
                     <dt data-screen-music-library={''}>{t('musicLibraryDirectory')}</dt>
-                    <dd data-screen-music-library={''}>{renderedSelected.evidence.filename.directory}</dd>
+                    <dd data-screen-music-library={''}>{displayPath(renderedSelected.evidence.filename.directory)}</dd>
                   </div>
                 </dl>
               </section>
