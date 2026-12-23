@@ -7,6 +7,7 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { promisify } from 'node:util'
+import type { Page } from '@playwright/test'
 import { workspaceRoot } from '../../../../tools/workspace/paths.mjs'
 import { connectToCef, selectLocalServer } from './cef.mjs'
 
@@ -144,6 +145,17 @@ async function startDesktop() {
   })
 }
 
+async function waitForChooser(page: Page) {
+  page.on('pageerror', (error) => console.error('Startup renderer error:', error.message))
+  // CEF exposes its debugging target before the native window can receive input.
+  await page.bringToFront()
+  await page.waitForFunction(() => document.visibilityState === 'visible')
+  const controls = page.locator('.startup-titlebar .window-controls')
+  await controls.waitFor()
+  assert.equal(await controls.getByRole('button').count(), 3)
+  return page.locator('.startup')
+}
+
 async function waitForDaemon(): Promise<DaemonStatus> {
   const deadline = Date.now() + 90000
   while (Date.now() < deadline) {
@@ -181,7 +193,7 @@ try {
   const first = await startDesktop()
   if (first)
     try {
-      const chooser = first.page.locator('.startup')
+      const chooser = await waitForChooser(first.page)
       await chooser.getByRole('radio', { name: /^(Local|本地)$/ }).waitFor()
       assert.equal((await command<DaemonStatus>('daemon', 'status')).state, 'stopped')
       const remote = chooser.getByRole('radio', { name: /^(Remote|远程)$/ })
@@ -214,7 +226,8 @@ try {
   const second = await startDesktop()
   if (second)
     try {
-      const local = second.page.locator('.startup').getByRole('radio', { name: /^(Local|本地)$/ })
+      const chooser = await waitForChooser(second.page)
+      const local = chooser.getByRole('radio', { name: /^(Local|本地)$/ })
       await local.waitFor()
       assert(await local.isChecked())
       assert.equal((await command<DaemonStatus>('daemon', 'status')).state, 'stopped')
