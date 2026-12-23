@@ -5803,9 +5803,9 @@ checksum = "a45c9b37f353e2af7d6d19bee9af91fb0c46dec0cdf92fa014e882ee916cb56b"
 
 [[package]]
 name = "smb2"
-version = "0.43.4"
+version = "0.44.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "8698cd17a76a836959b9f64aa3f5ae3b33433416e39c7c806741674644f81bf6"
+checksum = "9cacd8c9ac6d0cbf088d607160ffca72733f11c158579f13a5075dad3e1d3fe0"
 dependencies = [
  "aes",
  "aes-gcm",
