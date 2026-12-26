@@ -99,7 +99,7 @@ fn episode_name(
     (!parts.is_empty()).then(|| parts.join(" "))
 }
 
-/// Upstream MediaServerIdentityHelper priority and aliases. Episode/season
+/// Provider identity priority and aliases. Episode/season
 /// identities are deliberately resolved from the parent series by the engine.
 pub(crate) fn provider_identity(value: &Value) -> Result<(Option<String>, Option<String>)> {
     const SOURCES: &[(&str, &[&str])] = &[

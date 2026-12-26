@@ -36,7 +36,7 @@ const PluginElement = component<
   const visible = derived(() => pluginElementVisible(attributes.value.show ?? attributes.value['v-show'], props.model))
   const label = derived(() => String(attributes.value.label ?? attributes.value.title ?? field.value))
   const children = derived(() => node.value.content ?? node.value.element ?? node.value.children)
-  /** Upstream FormRender named slots; rendered as static trees (no scoped slot props). */
+  /** FormRender named slots; rendered as static trees (no scoped slot props). */
   const slots = derived(() => record(node.value.slots))
   const slotNames = ['title', 'subtitle', 'text', 'actions', 'append', 'prepend', 'default'] as const
   function slotChildren(name: (typeof slotNames)[number]): unknown {

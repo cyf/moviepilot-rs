@@ -1,6 +1,6 @@
 //! Permissioned system-configuration storage for compatibility plugins.
 //!
-//! Upstream Python plugins expect a process-wide `SystemConfigOper`.  The
+//! Legacy Python plugins expect a process-wide `SystemConfigOper`.  The
 //! standalone engine does not expose its internal settings documents directly
 //! to plugin processes, so compatibility values live in a dedicated bounded
 //! collection scoped to the calling installation. Access is granted only when

@@ -1,7 +1,7 @@
 """
 ``PluginChain`` facade over reverse calls.
 
-Upstream plugins reach application services through ``self.chain.<method>``
+Python plugins reach application services through ``self.chain.<method>``
 (``app.chain.base.ChainBase``). The shim maps the commonly-used subset to
 engine operations from ``packages/core/src/operations/catalog.json`` via
 ``$/call``, and message posting to ``$/notify``. Any other attribute access
@@ -19,7 +19,7 @@ from .schemas import Message, to_json
 
 __all__ = ["ChainBase", "PluginChain", "SUPPORTED_CHAIN_OPERATIONS"]
 
-#: Upstream chain method -> engine operation. ``None`` means "$/notify".
+#: Chain method -> engine operation. ``None`` means "$/notify".
 SUPPORTED_CHAIN_OPERATIONS: Dict[str, Optional[str]] = {
     "recognize": "recognize",
     "search_medias": "search",
@@ -203,5 +203,5 @@ class PluginChain:
         )
 
 
-#: Upstream plugins occasionally type-annotate against ``ChainBase``.
+#: Legacy Python plugins occasionally type-annotate against ``ChainBase``.
 ChainBase = PluginChain

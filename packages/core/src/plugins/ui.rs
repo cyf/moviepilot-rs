@@ -45,7 +45,7 @@ pub struct PluginUiSnapshot {
     pub elements: Value,
     #[ts(type = "unknown")]
     pub model: Value,
-    /// Upstream dashboard `cols` breakpoints (`cols` / `sm` / `md` / `lg` / `xl` / `xxl`), 1–12.
+    /// Dashboard `cols` breakpoints (`cols` / `sm` / `md` / `lg` / `xl` / `xxl`), 1–12.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(optional = nullable)]
     pub cols: Option<BTreeMap<String, u32>>,
@@ -1078,7 +1078,7 @@ fn parse_sidebar_nav(result: &Value) -> Result<Vec<PluginMenuEntry>> {
     Ok(menus)
 }
 
-/// Upstream `get_dashboard` returns `(cols, attrs, elements)` or null.
+/// `get_dashboard` returns `(cols, attrs, elements)` or null.
 type ParsedDashboard = (
     Value,
     BTreeMap<String, Value>,

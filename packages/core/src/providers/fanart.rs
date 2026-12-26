@@ -160,7 +160,7 @@ fn media_extras(payload: &Value, movie: bool, languages: &[String]) -> FanartExt
         None
     };
     let thumb = first_best(payload, thumb_keys, languages);
-    // Upstream scraping aliases thumb ↔ landscape file names when only one exists.
+    // Kodi/Fanart scraping aliases thumb ↔ landscape file names when only one exists.
     let landscape = thumb.clone();
     FanartExtras {
         banner: first_best(payload, banner_keys, languages),

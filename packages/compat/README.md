@@ -88,7 +88,7 @@ clean exit code.
 
 ## Protocol methods implemented (host → plugin)
 
-| Method                  | Upstream call                     | Notes                                                                                                                                                                        |
+| Method                  | Python hook                       | Notes                                                                                                                                                                        |
 | ----------------------- | --------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `$/initialize`          | handshake                         | binds session context, installs legacy import finder, imports the plugin package (`MOVIEPILOT_PYTHON_*` / session params), constructs the class, answers with the descriptor |
 | `plugin.init`           | `init_plugin(config)`             | params accepted as `{"config": {...}}` or a bare config object                                                                                                               |
@@ -127,7 +127,7 @@ Push events are dispatched on the session thread after mapping host
 subscription kinds onto `EventType` values
 (`bridge.schemas.EVENT_SUBSCRIPTION_ALIASES`):
 
-| Host kind                | Upstream EventType                         |
+| Host kind                | EventType                                  |
 | ------------------------ | ------------------------------------------ |
 | `download_completed`     | `DownloadAdded` (`download.added`)         |
 | `files_organized`        | `TransferComplete` (`transfer.complete`)   |
@@ -274,7 +274,7 @@ values): `MediaType`,
 `OtherModulesType`, `NameValueEnum`, `ScrapingPolicy`, `ScrapingTarget`,
 `ScrapingMetadata`, plus `Message` / `IncomingMessage` / `ServiceInfo` from
 `app.schemas.message` / `app.schemas.system` and the compatibility aliases
-`MessageChannel` / `NotificationType` / `CommingMessage`. Upstream symbols
+`MessageChannel` / `NotificationType` / `CommingMessage`. Symbols
 that sit on pydantic models (the TMDB/Douban schemas, `MediaConf`,
 `TmdbPerson`, …) or on engine services are **not** mirrored: accessing any
 name that is not in `__all__` raises `PluginUnsupportedSymbol` through the

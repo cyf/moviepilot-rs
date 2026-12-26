@@ -1519,7 +1519,7 @@ export type CallbackReceiptState = "pending" | "processed" | "rejected";
 
 export type MediaServerCallback = { event: string, channel: string, server_name: string | null, item_type: string | null, item_name: string | null, item_id: string | null, item_path: string | null, season_id: string | null, episode_id: string | null, 
 /**
- * Upstream vocabulary, e.g. `themoviedb`, not the desktop provider key.
+ * Provider vocabulary, e.g. `themoviedb`, not the desktop provider key.
  */
 media_source: string | null, media_id: string | null, overview: string | null, percentage: number | null, ip: string | null, device_name: string | null, client: string | null, user_name: string | null, image_url: string | null, item_favorite: boolean | null, save_reason: string | null, item_isvirtual: boolean | null, media_type: string | null, json_object: unknown, };
 
@@ -1620,7 +1620,7 @@ contributions: PluginContributions,
  */
 menu: Array<PluginMenuEntry>, runtime: PluginRuntime | null, permissions: PluginPermissions | null, limits: PluginLimits | null, 
 /**
- * Upstream plugin display order; lower numbers sort first.
+ * Plugin display order; lower numbers sort first.
  */
 order: number | null, 
 /**
@@ -1696,7 +1696,7 @@ export type PluginSidebarEntry = { plugin_id: string, menu: PluginMenuEntry, };
 
 export type PluginUiSnapshot = { plugin_id: string, installation_revision: string, revision: string, schema_revision: string, view: PluginUiView, render_mode: string, elements: unknown, model: unknown, 
 /**
- * Upstream dashboard `cols` breakpoints (`cols` / `sm` / `md` / `lg` / `xl` / `xxl`), 1–12.
+ * Dashboard `cols` breakpoints (`cols` / `sm` / `md` / `lg` / `xl` / `xxl`), 1–12.
  */
 cols?: { [key in string]: number } | null, secrets: { [key in string]: boolean }, unsupported: Array<string>, };
 

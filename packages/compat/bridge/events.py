@@ -155,7 +155,7 @@ class EventManager:
             raise first_error
         return invoked
 
-    # Upstream alias used by plugins that fire events themselves.
+    # Compatibility alias used by plugins that fire events themselves.
     def send_event(self, etype: Union[Enum, str], data: Optional[Dict[str, Any]] = None) -> None:
         """Dispatch locally; cross-plugin delivery is host-controlled."""
         self.dispatch(Event(event_type=etype, event_data=data or {}))

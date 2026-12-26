@@ -2984,7 +2984,7 @@ pub struct PluginManifest {
     pub permissions: Option<PluginPermissions>,
     #[serde(default)]
     pub limits: Option<PluginLimits>,
-    /// Upstream plugin display order; lower numbers sort first.
+    /// Plugin display order; lower numbers sort first.
     #[serde(default)]
     pub order: Option<i32>,
     /// Optional plugin configuration namespace.

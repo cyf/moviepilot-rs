@@ -30,7 +30,7 @@ pub struct MediaServerCallback {
     pub item_path: Option<String>,
     pub season_id: Option<String>,
     pub episode_id: Option<String>,
-    /// Upstream vocabulary, e.g. `themoviedb`, not the desktop provider key.
+    /// Provider vocabulary, e.g. `themoviedb`, not the desktop provider key.
     pub media_source: Option<String>,
     pub media_id: Option<String>,
     pub overview: Option<String>,

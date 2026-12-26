@@ -101,7 +101,7 @@ impl Engine {
                 tracing::warn!(plugin = %info.id, code = %error.code, "Plugin initialization deferred; services remain paused");
                 continue;
             }
-            // Upstream services are registered only for an active plugin. A
+            // Services are registered only for an active plugin. A
             // compatibility package may still expose a `get_service` hook
             // while disabled, so consult its state before executing any
             // callable handle.
