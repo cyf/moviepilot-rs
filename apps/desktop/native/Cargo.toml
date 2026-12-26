@@ -10,7 +10,7 @@ name = "mpg"
 path = "src/main.rs"
 
 [build-dependencies]
-tauri-build = { version = "3.0.0-alpha.4", features = [] }
+tauri-build = { version = "3.0.0-alpha.5", features = [] }
 
 [dependencies]
 zeroize = "1"
@@ -18,8 +18,8 @@ keyring = { version = "4", features = ["apple-native-keyring-store", "windows-na
 notify-rust = "4"
 moviepilot-core = { path = "../../../packages/core" }
 moviepilot-runtime = { path = "../../../packages/runtime" }
-tauri = { version = "3.0.0-alpha.6", features = ["tray-icon"] }
-tauri-runtime-cef = "3.0.0-alpha.7"
+tauri = { version = "3.0.0-alpha.7", features = ["tray-icon"] }
+tauri-runtime-cef = "3.0.0-alpha.8"
 serde.workspace = true
 serde_json.workspace = true
 tokio.workspace = true

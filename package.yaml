@@ -22,5 +22,5 @@ scripts:
   "plugins:build": node tools/plugins/build.mjs
   "plugin:hello-world": node tools/plugins/build.mjs hello-world
 devDependencies:
-  "@biomejs/biome": ~2.6.11
+  "@biomejs/biome": ~2.6.12
   typescript-api: npm:typescript@~6.0.3

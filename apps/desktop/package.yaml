@@ -16,20 +16,20 @@ dependencies:
   "@fluentui/react-icons": ^2.0.348
   "@fontsource-variable/jetbrains-mono": ^5.3.1
   "@fontsource/roboto": ^5.3.1
-  "@tauri-apps/api": 3.0.0-alpha.3
+  "@tauri-apps/api": 3.0.0-alpha.4
   react: ^19.3.1
   react-dom: ^19.3.1
-  lucide-react: ^1.91.0
+  lucide-react: ^1.96.0
   mobx: ^7.1.8
   mobx-react-lite: ^5.1.4
   i18next: 27.2.12
-  react-i18next: ^18.0.3
+  react-i18next: ^18.0.5
 devDependencies:
-  "@playwright/test": ^1.66.0
+  "@playwright/test": ^1.66.1
   "@tauri-apps/cli": 3.0.0-alpha.7
   "@types/node": ^26.6.12
-  "@types/react": ^19.3.3
+  "@types/react": ^19.3.4
   "@types/react-dom": ^19.3.0
   typescript: ~7.0.2
-  vite: ^8.4.2
-  "@vitejs/plugin-react": ^6.3.1
+  vite: ^8.4.6
+  "@vitejs/plugin-react": ^6.4.0
