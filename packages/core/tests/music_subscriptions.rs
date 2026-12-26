@@ -72,8 +72,9 @@ impl Fixture {
         settings.download_directory = Some("/downloads/music".into());
         engine.save_settings(settings).unwrap();
         engine.set_secret("prowlarr_key", "private-key").unwrap();
+        let password = uuid::Uuid::new_v4().simple().to_string();
         engine
-            .set_secret("qbittorrent_password", "private-password")
+            .set_secret("qbittorrent_password", &password)
             .unwrap();
         let credits = json!([{"name":"Test Artist","artist":{"id":TRACK,"name":"Test Artist"}}]);
         let group = json!({"id":ALBUM,"title":"Album 夜曲","primary-type":"Album","first-release-date":"2024","artist-credit":credits});

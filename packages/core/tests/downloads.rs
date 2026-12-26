@@ -50,8 +50,9 @@ async fn setup(
     engine
         .set_secret("prowlarr_key", "private-indexer-key")
         .unwrap();
+    let password = uuid::Uuid::new_v4().simple().to_string();
     engine
-        .set_secret("qbittorrent_password", "private-password")
+        .set_secret("qbittorrent_password", &password)
         .unwrap();
     Mock::given(method("POST"))
         .and(path("/api/v2/auth/login"))
@@ -223,7 +224,7 @@ async fn url_only_submissions_journal_before_post_track_tags_across_restart_and_
     assert!(task.info_hash.is_none());
     let reference = task.reference.unwrap();
     drop(engine);
-    let engine = Engine::with_vault(dir.path(), vault).unwrap();
+    let engine = Engine::with_vault(dir.path(), vault.clone()).unwrap();
     let data = snapshot(&server).await;
     let source = dir.path().join("A.Film.2026.1080p.WEB-DL.mkv");
     fs::write(&source, b"video-content").unwrap();
@@ -348,10 +349,17 @@ async fn url_only_submissions_journal_before_post_track_tags_across_restart_and_
     assert_eq!(after_stale_plan.media.as_ref().unwrap().id, 42);
     assert_eq!(after_stale_plan.library_item_ids, task.library_item_ids);
     assert_eq!(after_stale_plan.organized_at, task.organized_at);
+    let password = vault
+        .0
+        .lock()
+        .unwrap()
+        .get("qbittorrent_password")
+        .unwrap()
+        .clone();
     let serialized = serde_json::to_string(&engine.download_history().unwrap()).unwrap();
     assert!(!serialized.contains("private-url"));
     assert!(!serialized.contains("private-guid"));
-    assert!(!serialized.contains("private-password"));
+    assert!(!serialized.contains(&password));
     use moviepilot_core::commands::CommandRequest;
     let remove = |confirmed| CommandRequest::RemoveDownloadHistory {
         task_id: task.id.clone(),

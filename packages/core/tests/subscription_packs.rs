@@ -868,9 +868,8 @@ async fn season_pack_after_episode_one_downloads_only_the_selected_files() {
     let engine = &fixture.engine;
     let accounts = moviepilot_core::accounts::Accounts::new(&engine.db);
     use moviepilot_core::accounts::Access;
-    let owner = accounts
-        .initialize("fixture-owner", "fixture-only long passphrase")
-        .unwrap();
+    let password = uuid::Uuid::new_v4().simple().to_string();
+    let owner = accounts.initialize("fixture-owner", &password).unwrap();
     let remote = accounts
         .issue_token(
             owner.id,

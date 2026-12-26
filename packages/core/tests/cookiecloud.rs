@@ -379,9 +379,8 @@ async fn local_snapshots_follow_vault_backups_and_credential_replacement() {
     let root = tempdir().unwrap();
     let engine = Engine::open_managed(root.path()).unwrap();
     let accounts = Accounts::new(&engine.db);
-    let owner = accounts
-        .initialize("owner", "cookiecloud fixture password")
-        .unwrap();
+    let password = uuid::Uuid::new_v4().simple().to_string();
+    let owner = accounts.initialize("owner", &password).unwrap();
     let token = accounts
         .issue_token(
             owner.id,
@@ -467,7 +466,7 @@ async fn local_snapshots_follow_vault_backups_and_credential_replacement() {
             saved.config,
             Some(CookieCloudCredentials {
                 key: "replacement".into(),
-                password: "replacement fixture".into(),
+                password: uuid::Uuid::new_v4().simple().to_string(),
             }),
         )
         .unwrap();
@@ -993,7 +992,7 @@ async fn wrong_password_rejects_a_valid_independent_encrypted_payload() {
             saved.config,
             Some(CookieCloudCredentials {
                 key: credentials().key,
-                password: "different-password".into(),
+                password: uuid::Uuid::new_v4().simple().to_string(),
             }),
         )
         .unwrap();
@@ -1225,7 +1224,7 @@ async fn configuration_transaction_rollback_and_crash_cleanup_preserve_active_cr
                 saved.config.clone(),
                 Some(CookieCloudCredentials {
                     key: "replacement".into(),
-                    password: "replacement".into()
+                    password: uuid::Uuid::new_v4().simple().to_string()
                 })
             )
             .unwrap_err()

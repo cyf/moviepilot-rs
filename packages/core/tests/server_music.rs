@@ -788,8 +788,9 @@ async fn server_configuration_or_snapshot_change_during_downloader_authenticatio
         settings.qbittorrent_url = format!("http://{address}");
         settings.download_directory = Some("/downloads/music".into());
         f.engine.save_settings(settings).unwrap();
+        let password = uuid::Uuid::new_v4().simple().to_string();
         f.engine
-            .set_secret("qbittorrent_password", "private-downloader-password")
+            .set_secret("qbittorrent_password", &password)
             .unwrap();
         let sub = f.subscription("album", false);
         let job = f.engine.start_music_subscription_search(&sub.id).unwrap();

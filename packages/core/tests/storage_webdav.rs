@@ -1,3 +1,4 @@
+use base64::Engine as _;
 use moviepilot_core::{
     models::{SiteConfig, SiteKind},
     storage_browser::{
@@ -3945,6 +3946,7 @@ async fn alist_go_pages_at_the_configured_root_and_downloads_without_forwarding_
     let server = MockServer::start().await;
     let root = tempdir().unwrap();
     let engine = Engine::with_vault(root.path(), Arc::new(MemoryVault::default())).unwrap();
+    let password = uuid::Uuid::new_v4().simple().to_string();
     let saved = engine
         .save_storage_connection(
             StorageConnectionConfig {
@@ -3958,15 +3960,13 @@ async fn alist_go_pages_at_the_configured_root_and_downloads_without_forwarding_
             },
             Some(StorageConnectionCredentials {
                 username: "reader".into(),
-                password: "private-password".into(),
+                password: password.clone(),
             }),
         )
         .unwrap();
     Mock::given(method("POST"))
         .and(path("/media/api/auth/login"))
-        .and(body_json(
-            json!({"username":"reader","password":"private-password"}),
-        ))
+        .and(body_json(json!({"username":"reader","password":password})))
         .respond_with(
             ResponseTemplate::new(200)
                 .set_body_json(json!({"code":200,"data":{"token":"login-token"}})),
@@ -4222,16 +4222,21 @@ async fn alist_requires_the_server_to_proxy_external_downloads() {
 #[tokio::test]
 async fn webdav_roots_list_and_download_with_vault_credentials() {
     let server = MockServer::start().await;
+    let password = uuid::Uuid::new_v4().simple().to_string();
+    let auth = format!(
+        "Basic {}",
+        base64::engine::general_purpose::STANDARD.encode(format!("user:{password}"))
+    );
     Mock::given(method("PROPFIND"))
         .and(path("/dav/"))
         .and(header("depth", "1"))
-        .and(header("authorization", "Basic dXNlcjpwYXNz"))
+        .and(header("authorization", auth.as_str()))
         .respond_with(ResponseTemplate::new(207).set_body_string(XML))
         .mount(&server)
         .await;
     Mock::given(method("GET"))
         .and(path("/dav/movie.txt"))
-        .and(header("authorization", "Basic dXNlcjpwYXNz"))
+        .and(header("authorization", auth.as_str()))
         .and(header("if-match", "\"movie-r1\""))
         .respond_with(
             ResponseTemplate::new(200)
@@ -4256,7 +4261,7 @@ async fn webdav_roots_list_and_download_with_vault_credentials() {
             },
             Some(StorageConnectionCredentials {
                 username: "user".into(),
-                password: "pass".into(),
+                password,
             }),
         )
         .unwrap();
@@ -4660,12 +4665,13 @@ async fn missing_remote_vault_items_do_not_block_local_browsing_or_rename() {
     let vault = Arc::new(MemoryVault::default());
     let engine = Engine::with_vault(profile.path(), vault.clone()).unwrap();
     let saved = connection(&engine, &server);
+    let password = uuid::Uuid::new_v4().simple().to_string();
     engine
         .save_storage_connection(
             saved.config,
             Some(StorageConnectionCredentials {
                 username: "user".into(),
-                password: "pass".into(),
+                password,
             }),
         )
         .unwrap();

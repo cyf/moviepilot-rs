@@ -278,8 +278,9 @@ async fn setup(
     settings.recognition_words = vec!["Alias => Show".into()];
     engine.save_settings(settings).unwrap();
     engine.set_secret("prowlarr_key", "isolated-key").unwrap();
+    let password = uuid::Uuid::new_v4().simple().to_string();
     engine
-        .set_secret("qbittorrent_password", "isolated-password")
+        .set_secret("qbittorrent_password", &password)
         .unwrap();
     Mock::given(path("/api/v1/search")).respond_with(ResponseTemplate::new(200).set_body_json(json!([{"guid":"one","title":"Alias.2026.S01E01.1080p.WEB-DL","indexer":"Fixture","downloadUrl":"magnet:?xt=urn:btih:1111111111111111111111111111111111111111","protocol":"torrent","size":100,"seeders":10}]))).mount(server).await;
     Mock::given(path("/api/v2/auth/login"))

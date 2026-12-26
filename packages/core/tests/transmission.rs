@@ -1,3 +1,4 @@
+use base64::Engine as _;
 use moviepilot_core::{
     models::*,
     providers::transmission::{rpc_endpoint, Transmission},
@@ -356,12 +357,17 @@ async fn rpc_endpoint_authentication_session_and_version_are_explicit() {
     }
     let server = MockServer::start().await;
     let state = rpc(&server, "/proxy/rpc").await;
-    state.lock().unwrap().expected_auth = Some("Basic dXNlcjpzZWNyZXQ=".into());
+    let password = uuid::Uuid::new_v4().simple().to_string();
+    let wrong_password = uuid::Uuid::new_v4().simple().to_string();
+    state.lock().unwrap().expected_auth = Some(format!(
+        "Basic {}",
+        base64::engine::general_purpose::STANDARD.encode(format!("user:{password}"))
+    ));
     let provider = Transmission::connect(
         client().unwrap(),
         &format!("{}/proxy/rpc/", server.uri()),
         "user",
-        Some("secret".into()),
+        Some(password.clone()),
     )
     .await
     .unwrap();
@@ -373,20 +379,20 @@ async fn rpc_endpoint_authentication_session_and_version_are_explicit() {
         client().unwrap(),
         &format!("{}/proxy/rpc", server.uri()),
         "user",
-        Some("wrong".into()),
+        Some(wrong_password.clone()),
     )
     .await
     .err()
     .unwrap();
     assert_eq!(error.code, "authentication");
-    assert!(!error.message.contains("wrong"));
+    assert!(!error.message.contains(&wrong_password));
     state.lock().unwrap().version = 16;
     assert_eq!(
         Transmission::connect(
             client().unwrap(),
             &format!("{}/proxy/rpc", server.uri()),
             "user",
-            Some("secret".into())
+            Some(password)
         )
         .await
         .err()
@@ -930,8 +936,8 @@ async fn provider_switching_at_the_same_address_cannot_adopt_an_old_task_or_rele
     settings.downloader_kind = DownloaderKind::Qbittorrent;
     settings.qbittorrent_url = server.uri();
     app.save_settings(settings).unwrap();
-    app.set_secret("qbittorrent_password", "private-password")
-        .unwrap();
+    let password = uuid::Uuid::new_v4().simple().to_string();
+    app.set_secret("qbittorrent_password", &password).unwrap();
     app.reconcile_downloads().await.unwrap();
     assert_eq!(
         app.download_history().unwrap().tasks[0].state,
@@ -1016,7 +1022,11 @@ async fn legacy_profiles_keep_qbittorrent_and_transmission_credentials_never_ent
     assert!(app.settings().unwrap().transmission_url.is_empty());
     let server = MockServer::start().await;
     let state = rpc(&server, "/transmission/rpc").await;
-    state.lock().unwrap().expected_auth = Some("Basic dXNlcjpzZWNyZXQ=".into());
+    let password = uuid::Uuid::new_v4().simple().to_string();
+    state.lock().unwrap().expected_auth = Some(format!(
+        "Basic {}",
+        base64::engine::general_purpose::STANDARD.encode(format!("user:{password}"))
+    ));
     let mut settings = app.settings().unwrap();
     settings.downloader_kind = DownloaderKind::Transmission;
     settings.transmission_url = server.uri();
@@ -1026,7 +1036,7 @@ async fn legacy_profiles_keep_qbittorrent_and_transmission_credentials_never_ent
         app.test_connection("downloader").await.unwrap_err().code,
         "credentials"
     );
-    app.set_secret("transmission_password", "secret").unwrap();
+    app.set_secret("transmission_password", &password).unwrap();
     app.test_connection("downloader").await.unwrap();
     assert!(app.secret_status()["transmission_password"]);
     drop(app);
@@ -1034,11 +1044,11 @@ async fn legacy_profiles_keep_qbittorrent_and_transmission_credentials_never_ent
     app.test_connection("transmission").await.unwrap();
     assert!(!db_tree_contains(
         dir.path(),
-        "\"transmission_password\":\"secret\""
+        &format!("\"transmission_password\":\"{password}\"")
     ));
     assert!(!serde_json::to_string(&app.settings().unwrap())
         .unwrap()
-        .contains("secret"));
+        .contains(&password));
 }
 
 #[tokio::test]

@@ -206,8 +206,9 @@ impl Fixture {
             settings.prowlarr_url = server.uri();
         }
         engine.save_settings(settings).unwrap();
+        let password = uuid::Uuid::new_v4().simple().to_string();
         engine
-            .set_secret("qbittorrent_password", "isolated-fixture-only")
+            .set_secret("qbittorrent_password", &password)
             .unwrap();
         engine
             .set_secret("prowlarr_key", "isolated-fixture-only")
@@ -840,6 +841,7 @@ async fn review_quota_paging_and_restart_expiration_are_bounded() {
 async fn changing_the_default_does_not_retarget_a_reviewed_named_downloader() {
     use moviepilot_core::downloads::connections::DownloaderConfig;
     let f = Fixture::qb().await;
+    let password = uuid::Uuid::new_v4().simple().to_string();
     let config = f
         .engine
         .save_downloader_connection(
@@ -854,7 +856,7 @@ async fn changing_the_default_does_not_retarget_a_reviewed_named_downloader() {
                 download_directory: None,
                 path_mappings: vec![],
             },
-            Some("isolated-named-secret".into()),
+            Some(password),
         )
         .unwrap()
         .config;

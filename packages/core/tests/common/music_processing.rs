@@ -179,9 +179,14 @@ impl Fixture {
         settings.media_server_url = server.uri();
         settings.media_server_kind = "jellyfin".into();
         engine.save_settings(settings).unwrap();
-        for key in ["prowlarr_key", "qbittorrent_password", "media_server_key"] {
-            engine.set_secret(key, "fixture-secret").unwrap();
-        }
+        engine.set_secret("prowlarr_key", "fixture-secret").unwrap();
+        let password = uuid::Uuid::new_v4().simple().to_string();
+        engine
+            .set_secret("qbittorrent_password", &password)
+            .unwrap();
+        engine
+            .set_secret("media_server_key", "fixture-secret")
+            .unwrap();
         for (route, body) in [
             (format!("/ws/2/release-group/{GROUP}"), group()),
             (

@@ -54,8 +54,9 @@ impl Fixture {
         settings.qbittorrent_url = server.uri();
         settings.prowlarr_url = server.uri();
         engine.save_settings(settings).unwrap();
+        let password = uuid::Uuid::new_v4().simple().to_string();
         engine
-            .set_secret("qbittorrent_password", "isolated-fixture-only")
+            .set_secret("qbittorrent_password", &password)
             .unwrap();
         engine
             .set_secret("prowlarr_key", "isolated-fixture-only")

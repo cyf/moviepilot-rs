@@ -127,8 +127,9 @@ async fn setup(root: &Path, server: &MockServer, vault: Arc<MemoryVault>) -> Arc
     engine
         .set_secret("prowlarr_key", "private-indexer-key")
         .unwrap();
+    let password = uuid::Uuid::new_v4().simple().to_string();
     engine
-        .set_secret("qbittorrent_password", "private-password")
+        .set_secret("qbittorrent_password", &password)
         .unwrap();
     Mock::given(method("GET"))
         .and(path(format!("/ws/2/release-group/{ALBUM}")))
@@ -1278,6 +1279,7 @@ async fn named_downloader_mappings_bridge_only_observed_completed_music_content(
     let server = MockServer::start().await;
     let vault = Arc::new(MemoryVault::default());
     let engine = setup(root.path(), &server, vault.clone()).await;
+    let music_password = uuid::Uuid::new_v4().simple().to_string();
     let downloader = engine
         .save_downloader_connection(
             DownloaderConfig {
@@ -1294,7 +1296,7 @@ async fn named_downloader_mappings_bridge_only_observed_completed_music_content(
                     local: local.to_string_lossy().into_owned(),
                 }],
             },
-            Some("music-password".into()),
+            Some(music_password),
         )
         .unwrap();
     let target = target(&engine).await;
@@ -1366,8 +1368,9 @@ async fn named_downloader_mappings_bridge_only_observed_completed_music_content(
     );
     let mut config = downloader.config;
     config.url = format!("{}/changed", server.uri());
+    let new_password = uuid::Uuid::new_v4().simple().to_string();
     engine
-        .save_downloader_connection(config, Some("new-password".into()))
+        .save_downloader_connection(config, Some(new_password))
         .unwrap();
     assert_eq!(
         engine.music_download_source(&task.id).unwrap_err().code,

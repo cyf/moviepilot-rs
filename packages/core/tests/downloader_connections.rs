@@ -59,6 +59,7 @@ struct Fixture {
     b: MockServer,
     first: DownloaderConfig,
     second: DownloaderConfig,
+    first_password: String,
 }
 impl Fixture {
     async fn new() -> Self {
@@ -76,35 +77,33 @@ impl Fixture {
         engine
             .set_secret("prowlarr_key", "isolated-indexer-secret")
             .unwrap();
+        let legacy_password = uuid::Uuid::new_v4().simple().to_string();
+        let first_password = uuid::Uuid::new_v4().simple().to_string();
+        let second_password = uuid::Uuid::new_v4().simple().to_string();
         engine
-            .set_secret("qbittorrent_password", "isolated-legacy-secret")
+            .set_secret("qbittorrent_password", &legacy_password)
             .unwrap();
         let first = engine
-            .save_downloader_connection(
-                config("First", &a.uri()),
-                Some("isolated-first-secret".into()),
-            )
+            .save_downloader_connection(config("First", &a.uri()), Some(first_password.clone()))
             .unwrap()
             .config;
         let second = engine
-            .save_downloader_connection(
-                config("Second", &b.uri()),
-                Some("isolated-second-secret".into()),
-            )
+            .save_downloader_connection(config("Second", &b.uri()), Some(second_password.clone()))
             .unwrap()
             .config;
         for (server, expected, secret) in [
-            (&a, "First-account", "isolated-first-secret"),
-            (&b, "Second-account", "isolated-second-secret"),
+            (&a, "First-account", first_password.clone()),
+            (&b, "Second-account", second_password.clone()),
         ] {
+            let legacy_password = legacy_password.clone();
             Mock::given(path("/api/v2/auth/login"))
                 .respond_with(move |r: &wiremock::Request| {
                     let fields = fields(r);
                     if fields.get("username").map(String::as_str) == Some("legacy") {
-                        assert_eq!(fields.get("password").unwrap(), "isolated-legacy-secret");
+                        assert_eq!(fields.get("password").unwrap(), &legacy_password);
                     } else {
                         assert_eq!(fields.get("username").unwrap(), expected);
-                        assert_eq!(fields.get("password").unwrap(), secret);
+                        assert_eq!(fields.get("password").unwrap(), &secret);
                     }
                     ResponseTemplate::new(200).set_body_string("Ok.")
                 })
@@ -123,6 +122,7 @@ impl Fixture {
             b,
             first,
             second,
+            first_password,
         }
     }
     async fn release(&self, n: u32) -> String {
@@ -688,7 +688,7 @@ async fn manual_default_explicit_and_legacy_routes_isolate_credentials_and_keep_
     assert_eq!(submissions(&f.a).await.len(), 2);
     let body = serde_json::to_string(&f.engine.downloader_connections().unwrap()).unwrap();
     assert!(!body.contains("isolated-"));
-    assert!(!db_tree_contains(f.root.path(), "isolated-first-secret"));
+    assert!(!db_tree_contains(f.root.path(), &f.first_password));
 }
 
 #[tokio::test]
@@ -826,9 +826,10 @@ async fn editing_credentials_is_revisioned_and_cannot_send_a_saved_password_to_a
             .code,
         "downloader_credential_target"
     );
+    let new_password = uuid::Uuid::new_v4().simple().to_string();
     let saved = f
         .engine
-        .save_downloader_connection(changed, Some("new-private-password".into()))
+        .save_downloader_connection(changed, Some(new_password.clone()))
         .unwrap();
     assert!(saved.credential_saved);
     assert_eq!(
@@ -844,7 +845,7 @@ async fn editing_credentials_is_revisioned_and_cannot_send_a_saved_password_to_a
         .lock()
         .unwrap()
         .values()
-        .any(|v| v == "isolated-first-secret"));
+        .any(|v| v == &f.first_password));
     let mut duplicate = config("sECoNd", &f.a.uri());
     assert_eq!(
         f.engine
@@ -886,7 +887,7 @@ async fn editing_credentials_is_revisioned_and_cannot_send_a_saved_password_to_a
         .lock()
         .unwrap()
         .values()
-        .any(|v| v == "new-private-password"));
+        .any(|v| v == &new_password));
 }
 
 #[tokio::test]
@@ -899,9 +900,10 @@ async fn edited_or_disabled_connections_never_observe_another_account_for_existi
         .unwrap();
     let mut changed = f.first.clone();
     changed.url = f.b.uri();
+    let updated_password = uuid::Uuid::new_v4().simple().to_string();
     let changed = f
         .engine
-        .save_downloader_connection(changed, Some("new-secret".into()))
+        .save_downloader_connection(changed, Some(updated_password))
         .unwrap()
         .config;
     f.engine.reconcile_downloads().await.unwrap();
@@ -1234,6 +1236,7 @@ async fn workflow_created_subscriptions_preserve_the_explicit_instance() {
 #[tokio::test]
 async fn failed_configuration_commits_keep_old_credentials_and_restart_cleans_uncommitted_keys() {
     let f = Fixture::new().await;
+    let uncommitted_password = uuid::Uuid::new_v4().simple().to_string();
     f.engine
         .db
         .inject_failure(Some(moviepilot_core::db::WriteFailure {
@@ -1242,7 +1245,7 @@ async fn failed_configuration_commits_keep_old_credentials_and_restart_cleans_un
         }));
     assert_eq!(
         f.engine
-            .save_downloader_connection(f.first.clone(), Some("uncommitted-private-secret".into()))
+            .save_downloader_connection(f.first.clone(), Some(uncommitted_password.clone()))
             .unwrap_err()
             .code,
         "database"
@@ -1265,14 +1268,14 @@ async fn failed_configuration_commits_keep_old_credentials_and_restart_cleans_un
         .lock()
         .unwrap()
         .values()
-        .any(|v| v == "isolated-first-secret"));
+        .any(|v| v == &f.first_password));
     assert!(f
         .vault
         .0
         .lock()
         .unwrap()
         .values()
-        .any(|v| v == "uncommitted-private-secret"));
+        .any(|v| v == &uncommitted_password));
     let restarted = Engine::with_vault(f.root.path(), f.vault.clone()).unwrap();
     assert!(!f
         .vault
@@ -1280,14 +1283,14 @@ async fn failed_configuration_commits_keep_old_credentials_and_restart_cleans_un
         .lock()
         .unwrap()
         .values()
-        .any(|v| v == "uncommitted-private-secret"));
+        .any(|v| v == &uncommitted_password));
     assert!(f
         .vault
         .0
         .lock()
         .unwrap()
         .values()
-        .any(|v| v == "isolated-first-secret"));
+        .any(|v| v == &f.first_password));
     let instances = restarted.downloader_connections().unwrap().instances;
     assert!(
         instances

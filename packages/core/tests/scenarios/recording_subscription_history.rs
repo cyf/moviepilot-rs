@@ -54,9 +54,10 @@ async fn archive_is_atomic_idempotent_sanitized_and_keeps_download_ledger() {
     assert_eq!(body["subscription"]["kind"], "music_recording");
     assert_eq!(body["completion"]["basis"], "download_accepted");
     assert_eq!(body["completion"]["listing_score"], 96);
+    let password = f.credential("qbittorrent_password");
     for secret in [
         "private-indexer",
-        "private-password",
+        password.as_str(),
         "private-link-key",
         "private-guid",
         "/downloads/",

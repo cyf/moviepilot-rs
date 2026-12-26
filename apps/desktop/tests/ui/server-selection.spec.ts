@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { en, zhHans } from '@/shared/i18n'
 import type { FixtureSettings } from './fixtures'
+import { fixturePassword } from './fixtures'
 import { navigate } from './navigate'
 
 type Target = 'local' | 'remote'
@@ -293,6 +294,7 @@ for (const [language, theme] of [
 
   test(`remote login supports keyboard entry and password visibility in ${language}`, async ({ page }) => {
     const t = language === 'en' ? en : zhHans
+    const passwordValue = fixturePassword()
     await page.addInitScript(install, { language, theme, endpoint, rememberedEndpoint: false })
     await page.goto('/')
     const card = page.locator('.startup-card')
@@ -315,10 +317,10 @@ for (const [language, theme] of [
     await page.setViewportSize({ width: 360, height: 780 })
     await address.fill(endpoint)
     await username.fill('owner')
-    await password.fill('remote fixture passphrase')
+    await password.fill(passwordValue)
     await card.getByRole('button', { name: t.startupShowPassword }).click()
     await expect(password).toHaveAttribute('type', 'text')
-    await expect(password).toHaveValue('remote fixture passphrase')
+    await expect(password).toHaveValue(passwordValue)
     await card.getByRole('button', { name: t.startupHidePassword }).click()
     await expect(password).toHaveAttribute('type', 'password')
     await expect
@@ -348,6 +350,7 @@ for (const [language, theme] of [
 
   test(`local owner manages accounts and revokes a scoped token in ${language}`, async ({ page }) => {
     const t = language === 'en' ? en : zhHans
+    const passwordValue = fixturePassword()
     await page.addInitScript(install, { language, theme, endpoint })
     await page.goto('/')
     await page.getByRole('radio', { name: t.serverLocal, exact: true }).check()
@@ -356,7 +359,7 @@ for (const [language, theme] of [
     const panel = page.getByRole('region', { name: t.accountManagement, exact: true })
     await panel.getByRole('button', { name: t.accountManagement, exact: true }).click()
     await panel.getByRole('textbox', { name: t.remoteAccountUsername, exact: true }).fill('Guest')
-    await panel.getByLabel(new RegExp(`^${t.initialAdminPassword}`)).fill('guest fixture long passphrase')
+    await panel.getByLabel(new RegExp(`^${t.initialAdminPassword}`)).fill(passwordValue)
     await panel.getByRole('button', { name: t.accountCreate, exact: true }).click()
     await expect(panel.getByText('Guest', { exact: true }).first()).toBeVisible()
     await panel.getByRole('combobox', { name: t.tokenAccount }).selectOption('guest')
@@ -375,6 +378,8 @@ for (const [language, theme] of [
 
   test(`local desktop creates the first administrator in ${language}`, async ({ page }) => {
     const t = language === 'en' ? en : zhHans
+    const passwordValue = fixturePassword()
+    const differentPassword = fixturePassword()
     await page.setViewportSize({ width: 360, height: 780 })
     await page.addInitScript(install, { language, theme, endpoint })
     await page.goto('/')
@@ -388,14 +393,14 @@ for (const [language, theme] of [
     await expect(username).toBeVisible()
     await page.screenshot({ path: `test-results/ui/initial-administrator-${language}-${theme}.png` })
     await username.fill('owner')
-    await card.getByLabel(new RegExp(`^${t.initialAdminPassword}`)).fill('fixture-long-password')
+    await card.getByLabel(new RegExp(`^${t.initialAdminPassword}`)).fill(passwordValue)
     const confirmation = card.getByLabel(t.initialAdminConfirmPassword)
-    await confirmation.fill('a different password')
+    await confirmation.fill(differentPassword)
     const create = card.getByRole('button', { name: t.createInitialAdmin, exact: true })
     await create.click()
     await expect(card.getByRole('alert')).toHaveText(t.initialPasswordMismatch)
     expect(await page.evaluate(() => window.serverFixture.initializedUsername)).toBeNull()
-    await confirmation.fill('fixture-long-password')
+    await confirmation.fill(passwordValue)
     await create.click()
     await expect(page.locator('.app-shell')).toBeVisible()
     expect(await page.evaluate(() => window.serverFixture.initializedUsername)).toBe('owner')

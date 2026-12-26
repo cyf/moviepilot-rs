@@ -118,20 +118,24 @@ async fn daemon_setup_allows_only_local_status_and_initialization_until_ready() 
         "setup_required"
     );
     assert_eq!(client.stop(true).await.unwrap_err().code, "setup_required");
+    let password = uuid::Uuid::new_v4().simple().to_string();
+    let short_password = &password[..7];
     assert_eq!(
         client
-            .initialize("owner".into(), "short".into())
+            .initialize("owner".into(), short_password.into())
             .await
             .unwrap_err()
             .code,
         "password_invalid"
     );
-    let password = "fixture-long-password";
-    let (result, ()) = tokio::join!(client.initialize("owner".into(), password.into()), async {
-        server.initialized().await;
-        assert_eq!(client.status().await.unwrap().state, "starting");
-        server.mark_ready();
-    });
+    let (result, ()) = tokio::join!(
+        client.initialize("owner".into(), password.as_str().into()),
+        async {
+            server.initialized().await;
+            assert_eq!(client.status().await.unwrap().state, "starting");
+            server.mark_ready();
+        }
+    );
     let account = result.unwrap();
     assert_eq!(account.role, Role::SuperAdmin);
     let status = client.status().await.unwrap();
@@ -140,7 +144,7 @@ async fn daemon_setup_allows_only_local_status_and_initialization_until_ready() 
     assert!(client.execute(&request).await.is_ok());
     assert_eq!(
         client
-            .initialize("second".into(), password.into())
+            .initialize("second".into(), password.as_str().into())
             .await
             .unwrap_err()
             .code,

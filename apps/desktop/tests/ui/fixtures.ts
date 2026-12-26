@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto'
 import type {
   CommandRequest,
   DownloadTask,
@@ -57,3 +58,7 @@ export type FixtureSubscription = Omit<
   >,
   'media'
 > & { media: FixtureMedia }
+
+export function fixturePassword() {
+  return randomBytes(32).toString('base64url')
+}

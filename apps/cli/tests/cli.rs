@@ -113,8 +113,9 @@ fn prepare_vault(profile: &std::path::Path) {
 
 fn init_accounts(profile: &std::path::Path) {
     let database = moviepilot_core::db::Database::open(&profile.join("moviepilot.db")).unwrap();
+    let password = uuid::Uuid::new_v4().simple().to_string();
     moviepilot_core::accounts::Accounts::new(&database)
-        .initialize("fixture-owner", "cli fixture test passphrase")
+        .initialize("fixture-owner", &password)
         .unwrap();
 }
 
@@ -563,8 +564,9 @@ impl DaemonFixture {
             .unwrap()
             .block_on(async {
                 let client = moviepilot_core::control::Client::connect(self.root.path()).unwrap();
+                let password = uuid::Uuid::new_v4().simple().to_string();
                 let owner = client
-                    .initialize("fixture-owner".into(), "cli fixture test passphrase".into())
+                    .initialize("fixture-owner".into(), password)
                     .await
                     .unwrap();
                 assert_eq!(owner.role, moviepilot_core::accounts::Role::SuperAdmin);

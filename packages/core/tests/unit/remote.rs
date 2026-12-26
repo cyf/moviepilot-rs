@@ -129,9 +129,8 @@ async fn torrent_file_rest_endpoints_check_authentication_and_apply_a_reviewed_s
     let engine = Engine::with_vault(root.path(), Arc::new(TokenVault("fixture".into()))).unwrap();
     let accounts = crate::accounts::Accounts::new(&engine.db);
     use crate::accounts::Access;
-    let owner = accounts
-        .initialize("fixture-owner", "fixture-only long passphrase")
-        .unwrap();
+    let password = uuid::Uuid::new_v4().simple().to_string();
+    let owner = accounts.initialize("fixture-owner", &password).unwrap();
     let token = accounts
         .issue_token(
             owner.id,
@@ -237,9 +236,8 @@ async fn manual_rest_transfer_includes_matching_sidecars_for_a_selected_video() 
         Engine::with_vault(profile.path(), Arc::new(TokenVault("fixture".into()))).unwrap();
     let accounts = crate::accounts::Accounts::new(&engine.db);
     use crate::accounts::Access;
-    let owner = accounts
-        .initialize("fixture-owner", "fixture-only long passphrase")
-        .unwrap();
+    let password = uuid::Uuid::new_v4().simple().to_string();
+    let owner = accounts.initialize("fixture-owner", &password).unwrap();
     let token = accounts
         .issue_token(
             owner.id,
@@ -331,9 +329,8 @@ async fn http2_multiplexes_rest_and_mcp_while_an_event_poll_waits() {
     let engine = Engine::with_vault(root.path(), Arc::new(TokenVault("fixture".into()))).unwrap();
     let accounts = crate::accounts::Accounts::new(&engine.db);
     use crate::accounts::Access;
-    let owner = accounts
-        .initialize("fixture-owner", "fixture-only long passphrase")
-        .unwrap();
+    let password = uuid::Uuid::new_v4().simple().to_string();
+    let owner = accounts.initialize("fixture-owner", &password).unwrap();
     let token = accounts
         .issue_token(owner.id, Access::Desktop, chrono::TimeDelta::hours(1))
         .unwrap();

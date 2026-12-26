@@ -489,8 +489,9 @@ impl Fixture {
         engine
             .set_secret("prowlarr_key", "fixture-indexer")
             .unwrap();
+        let password = uuid::Uuid::new_v4().simple().to_string();
         engine
-            .set_secret("qbittorrent_password", "fixture-downloader")
+            .set_secret("qbittorrent_password", &password)
             .unwrap();
         for (endpoint, body) in [
             ("/api/v2/auth/login", "Ok."),

@@ -57,8 +57,9 @@ impl Fixture {
         engine
             .set_secret("prowlarr_key", "isolated-indexer-secret")
             .unwrap();
+        let password = uuid::Uuid::new_v4().simple().to_string();
         engine
-            .set_secret("qbittorrent_password", "isolated-downloader-secret")
+            .set_secret("qbittorrent_password", &password)
             .unwrap();
         Mock::given(path("/api/v2/auth/login"))
             .respond_with(ResponseTemplate::new(200).set_body_string("Ok."))

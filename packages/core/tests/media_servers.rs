@@ -1,3 +1,4 @@
+use base64::Engine as _;
 use moviepilot_core::commands::CommandRequest;
 use moviepilot_core::media_server::connections::{MediaServerConfig, MediaServerInstance};
 use moviepilot_core::{models::*, vault::Vault, Engine, Result};
@@ -133,12 +134,9 @@ async fn ugreen_media_service_keeps_its_session_token_off_playback_links() {
     let server = MockServer::start().await;
     let root = tempdir().unwrap();
     let engine = engine(root.path(), &server, "ugreen");
-    engine
-        .set_secret(
-            "media_server_key",
-            r#"{"username":"fixture","password":"pass"}"#,
-        )
-        .unwrap();
+    let password = uuid::Uuid::new_v4().simple().to_string();
+    let credentials = json!({"username":"fixture","password":password}).to_string();
+    engine.set_secret("media_server_key", &credentials).unwrap();
     Mock::given(method("POST"))
         .and(path("/emby/Users/AuthenticateByName"))
         .respond_with(
@@ -209,15 +207,12 @@ async fn zspace_uses_account_views_and_inherits_show_identity() {
     let server = MockServer::start().await;
     let root = tempdir().unwrap();
     let engine = engine(root.path(), &server, "zspace");
-    engine
-        .set_secret(
-            "media_server_key",
-            r#"{"username":"fixture","password":"pass"}"#,
-        )
-        .unwrap();
+    let password = uuid::Uuid::new_v4().simple().to_string();
+    let credentials = json!({"username":"fixture","password":password.clone()}).to_string();
+    engine.set_secret("media_server_key", &credentials).unwrap();
     Mock::given(method("POST"))
         .and(path("/emby/Users/AuthenticateByName"))
-        .and(body_json(json!({"Username":"fixture","Pw":"pass"})))
+        .and(body_json(json!({"Username":"fixture","Pw":password})))
         .respond_with(
             ResponseTemplate::new(200)
                 .set_body_json(json!({"AccessToken":"private-session","User":{"Id":42}})),
@@ -424,12 +419,11 @@ async fn trimemedia_sync_signs_login_and_expands_nested_video_inventory() {
     let server = MockServer::start().await;
     let root = tempdir().unwrap();
     let engine = engine(root.path(), &server, "trimemedia");
-    engine
-        .set_secret(
-            "media_server_key",
-            r#"{"username":"fixture","password":"pass","access_code":"fixture-code"}"#,
-        )
-        .unwrap();
+    let password = uuid::Uuid::new_v4().simple().to_string();
+    let credentials =
+        json!({"username":"fixture","password":password.clone(),"access_code":"fixture-code"})
+            .to_string();
+    engine.set_secret("media_server_key", &credentials).unwrap();
     Mock::given(method("GET"))
         .and(path("/c/fixture-code"))
         .respond_with(
@@ -522,10 +516,9 @@ async fn trimemedia_sync_signs_login_and_expands_nested_video_inventory() {
         .unwrap();
     let body: Value = serde_json::from_slice(&login.body).unwrap();
     assert_eq!(body["username"], "fixture");
-    assert_eq!(
-        body["password"],
-        "d74ff0ee8da3b9806b18c877dbf29bbde50b5bd8e4dad7a3a725000feb82e8f1"
-    );
+    let expected_password =
+        hex::encode(<sha2::Sha256 as sha2::Digest>::digest(password.as_bytes()));
+    assert_eq!(body["password"], expected_password);
     let signature = login.headers["authx"].to_str().unwrap();
     let fields: HashMap<_, _> = signature
         .split('&')
@@ -741,9 +734,8 @@ async fn media_availability_uses_revision_matched_snapshots_and_episode_scope() 
     let state = engine.mcp_state().unwrap();
     let accounts = moviepilot_core::accounts::Accounts::new(&engine.db);
     use moviepilot_core::accounts::Access;
-    let owner = accounts
-        .initialize("fixture-owner", "fixture-only long passphrase")
-        .unwrap();
+    let password = uuid::Uuid::new_v4().simple().to_string();
+    let owner = accounts.initialize("fixture-owner", &password).unwrap();
     let remote = accounts
         .issue_token(
             owner.id,
@@ -1253,6 +1245,8 @@ async fn kodi_json_rpc_sync_maps_movies_shows_and_episodes() {
     let root = tempdir().unwrap();
     let server = MockServer::start().await;
     let engine = Engine::with_vault(root.path(), Arc::new(TestVault::default())).unwrap();
+    let password = uuid::Uuid::new_v4().simple().to_string();
+    let credentials = format!("kodi-user:{password}");
     let connection = engine
         .save_media_server_connection(
             MediaServerConfig {
@@ -1267,13 +1261,16 @@ async fn kodi_json_rpc_sync_maps_movies_shows_and_episodes() {
                 sync_libraries: vec![],
                 scan_paths: None,
             },
-            Some("kodi-user:kodi-password".into()),
+            Some(credentials.clone()),
         )
         .unwrap();
-    let auth = "Basic a29kaS11c2VyOmtvZGktcGFzc3dvcmQ=";
+    let auth = format!(
+        "Basic {}",
+        base64::engine::general_purpose::STANDARD.encode(credentials)
+    );
     Mock::given(method("POST"))
         .and(path("/jsonrpc"))
-        .and(header("Authorization", auth))
+        .and(header("Authorization", auth.as_str()))
         .and(body_json(
             json!({"jsonrpc":"2.0","id":"moviepilot","method":"JSONRPC.Ping","params":{}}),
         ))
@@ -1285,28 +1282,28 @@ async fn kodi_json_rpc_sync_maps_movies_shows_and_episodes() {
         .await;
     Mock::given(method("POST"))
         .and(path("/jsonrpc"))
-        .and(header("Authorization", auth))
+        .and(header("Authorization", auth.as_str()))
         .and(body_json(json!({"jsonrpc":"2.0","id":"moviepilot","method":"VideoLibrary.GetSources","params":{"media":"video"}})))
         .respond_with(ResponseTemplate::new(200).set_body_json(json!({"jsonrpc":"2.0","id":"moviepilot","result":{"sources":[{"file":"/media"}]}})))
         .mount(&server)
         .await;
     Mock::given(method("POST"))
         .and(path("/jsonrpc"))
-        .and(header("Authorization", auth))
+        .and(header("Authorization", auth.as_str()))
         .and(body_json(json!({"jsonrpc":"2.0","id":"moviepilot","method":"VideoLibrary.GetMovies","params":{"limits":{"start":0,"end":200},"properties":["title","year","premiered","plot","file","uniqueid","streamdetails","tvshowid","tvshowtitle","season","episode"],"sort":{"method":"title","order":"ascending"}}})))
         .respond_with(ResponseTemplate::new(200).set_body_json(json!({"jsonrpc":"2.0","id":"moviepilot","result":{"limits":{"start":0,"end":1,"total":1},"movies":[{"movieid":1,"title":"Kodi Film","year":2026,"plot":"A film","file":"/media/Kodi.Film.1080p.mkv","uniqueid":{"tmdb":"42"},"streamdetails":{"video":[{"width":1920,"height":1080}]}}]}})))
         .mount(&server)
         .await;
     Mock::given(method("POST"))
         .and(path("/jsonrpc"))
-        .and(header("Authorization", auth))
+        .and(header("Authorization", auth.as_str()))
         .and(body_json(json!({"jsonrpc":"2.0","id":"moviepilot","method":"VideoLibrary.GetTVShows","params":{"limits":{"start":0,"end":200},"properties":["title","year","premiered","plot","file","uniqueid","streamdetails","tvshowid","tvshowtitle","season","episode"],"sort":{"method":"title","order":"ascending"}}})))
         .respond_with(ResponseTemplate::new(200).set_body_json(json!({"jsonrpc":"2.0","id":"moviepilot","result":{"limits":{"start":0,"end":1,"total":1},"tvshows":[{"tvshowid":2,"title":"Kodi Show","plot":"A show","file":"/media/Kodi.Show","uniqueid":{"tmdb":"43","imdb":"tt0000043"}}]}})))
         .mount(&server)
         .await;
     Mock::given(method("POST"))
         .and(path("/jsonrpc"))
-        .and(header("Authorization", auth))
+        .and(header("Authorization", auth.as_str()))
         .and(body_json(json!({"jsonrpc":"2.0","id":"moviepilot","method":"VideoLibrary.GetEpisodes","params":{"limits":{"start":0,"end":200},"properties":["title","year","premiered","plot","file","uniqueid","streamdetails","tvshowid","tvshowtitle","season","episode"],"sort":{"method":"title","order":"ascending"}}})))
         .respond_with(ResponseTemplate::new(200).set_body_json(json!({"jsonrpc":"2.0","id":"moviepilot","result":{"limits":{"start":0,"end":1,"total":1},"episodes":[{"episodeid":3,"tvshowid":2,"tvshowtitle":"Kodi Show","title":"Episode 1","season":1,"episode":1,"file":"/media/Kodi.Show.S01E01.1080p.mkv","streamdetails":{"video":[{"width":1920,"height":1080}]}}]}})))
         .mount(&server)
@@ -1343,6 +1340,8 @@ async fn navidrome_subsonic_sync_maps_music_folders_albums_and_tracks() {
     let root = tempdir().unwrap();
     let server = MockServer::start().await;
     let engine = Engine::with_vault(root.path(), Arc::new(TestVault::default())).unwrap();
+    let password = uuid::Uuid::new_v4().simple().to_string();
+    let credentials = format!("music-user:{password}");
     let connection = engine
         .save_media_server_connection(
             MediaServerConfig {
@@ -1357,7 +1356,7 @@ async fn navidrome_subsonic_sync_maps_music_folders_albums_and_tracks() {
                 sync_libraries: vec![],
                 scan_paths: None,
             },
-            Some("music-user:music-password".into()),
+            Some(credentials),
         )
         .unwrap();
     let common = |route: &str| {

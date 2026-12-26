@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { type ChildProcess, execFile, spawn } from 'node:child_process'
+import { randomBytes } from 'node:crypto'
 import { existsSync } from 'node:fs'
 import { access, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { createServer } from 'node:net'
@@ -200,7 +201,7 @@ try {
       await remote.check()
       await chooser.getByRole('textbox', { name: /^(Server URL|服务器 URL)$/ }).fill('http://127.0.0.1:1')
       await chooser.getByRole('textbox', { name: /^(Username|用户名)$/ }).fill('fixture-owner')
-      await chooser.locator('input[type=password]').fill('native fixture test passphrase')
+      await chooser.locator('input[type=password]').fill(randomBytes(32).toString('base64url'))
       await chooser.getByRole('button', { name: /^(Connect to server|连接到服务器)$/ }).click()
       await chooser.getByRole('alert').waitFor()
       assert(await remote.isChecked())

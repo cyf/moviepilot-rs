@@ -28,9 +28,9 @@ async fn remote_authenticates_accounts_and_enforces_transport_role_and_scope() {
     let profile = tempfile::tempdir().unwrap();
     let engine = Engine::with_vault(profile.path(), Arc::new(FixtureVault)).unwrap();
     let accounts = Accounts::new(&engine.db);
-    let password = "remote test fixture password";
-    let owner = accounts.initialize("owner", password).unwrap();
-    let viewer = accounts.create("viewer", password, Role::Viewer).unwrap();
+    let password = uuid::Uuid::new_v4().simple().to_string();
+    let owner = accounts.initialize("owner", &password).unwrap();
+    let viewer = accounts.create("viewer", &password, Role::Viewer).unwrap();
     let port = std::net::TcpListener::bind("127.0.0.1:0")
         .unwrap()
         .local_addr()
@@ -73,7 +73,7 @@ async fn remote_authenticates_accounts_and_enforces_transport_role_and_scope() {
             .status(),
         StatusCode::FORBIDDEN
     );
-    let owner_client = moviepilot_core::remote::RemoteClient::login(&base, "owner", password)
+    let owner_client = moviepilot_core::remote::RemoteClient::login(&base, "owner", &password)
         .await
         .unwrap();
     assert_eq!(owner_client.account().await.unwrap(), owner);
@@ -292,13 +292,20 @@ fn passwords_roles_and_independent_tokens_are_persisted() {
     let path = root.path().join("moviepilot.db");
     let database = Database::open(&path).unwrap();
     let accounts = Accounts::new(&database);
-    let password = "test fixture passphrase";
+    let password = uuid::Uuid::new_v4().simple().to_string();
+    let wrong_password = uuid::Uuid::new_v4().simple().to_string();
     assert!(!accounts.initialized().unwrap());
-    let owner = accounts.initialize("Owner", password).unwrap();
-    assert_eq!(accounts.authenticate("owner", password).unwrap(), owner);
+    let owner = accounts.initialize("Owner", &password).unwrap();
+    assert_eq!(accounts.authenticate("owner", &password).unwrap(), owner);
     assert_eq!(
-        accounts.authenticate("owner", "wrong").unwrap_err().code,
-        accounts.authenticate("missing", "wrong").unwrap_err().code
+        accounts
+            .authenticate("owner", &wrong_password)
+            .unwrap_err()
+            .code,
+        accounts
+            .authenticate("missing", &wrong_password)
+            .unwrap_err()
+            .code
     );
     assert_eq!(
         accounts
@@ -308,7 +315,7 @@ fn passwords_roles_and_independent_tokens_are_persisted() {
         "last_super_admin"
     );
     let operator = accounts
-        .create("Operator", password, Role::Operator)
+        .create("Operator", &password, Role::Operator)
         .unwrap();
     let rest = accounts
         .issue_token(
@@ -358,5 +365,5 @@ fn passwords_roles_and_independent_tokens_are_persisted() {
         .set_access(operator.id, Role::Viewer, false)
         .unwrap();
     assert!(accounts.authorize_token(&mcp.token).is_err());
-    assert!(accounts.authenticate("operator", password).is_err());
+    assert!(accounts.authenticate("operator", &password).is_err());
 }

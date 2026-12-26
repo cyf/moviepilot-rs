@@ -40,9 +40,12 @@ async fn setup(root: &Path, server: &MockServer, vault: Arc<MemoryVault>) -> Arc
     settings.qbittorrent_username = "test".into();
     settings.memory_cache = false;
     engine.save_settings(settings).unwrap();
-    for key in ["tmdb_token", "prowlarr_key", "qbittorrent_password"] {
-        engine.set_secret(key, "fixture-secret").unwrap();
-    }
+    engine.set_secret("tmdb_token", "fixture-secret").unwrap();
+    engine.set_secret("prowlarr_key", "fixture-secret").unwrap();
+    let password = uuid::Uuid::new_v4().simple().to_string();
+    engine
+        .set_secret("qbittorrent_password", &password)
+        .unwrap();
     Mock::given(method("POST"))
         .and(path("/api/v2/auth/login"))
         .respond_with(

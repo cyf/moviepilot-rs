@@ -852,9 +852,8 @@ async fn outbound_client_interoperates_with_the_actual_authenticated_rust_mcp_se
     let host = Engine::with_vault(root.path(), Arc::new(MemoryVault::default())).unwrap();
     let accounts = crate::accounts::Accounts::new(&host.db);
     use crate::accounts::Access;
-    let owner = accounts
-        .initialize("fixture-owner", "fixture-only long passphrase")
-        .unwrap();
+    let password = uuid::Uuid::new_v4().simple().to_string();
+    let owner = accounts.initialize("fixture-owner", &password).unwrap();
     let token = accounts
         .issue_token(
             owner.id,

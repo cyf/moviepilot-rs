@@ -84,9 +84,8 @@ async fn seerr_applies_tv_approvals_atomically_and_preserves_existing_seasons() 
     let config = fixture.engine.mcp_state().unwrap().config;
     let accounts = moviepilot_core::accounts::Accounts::new(&fixture.engine.db);
     use moviepilot_core::accounts::Access;
-    let owner = accounts
-        .initialize("fixture-owner", "fixture-only long passphrase")
-        .unwrap();
+    let password = uuid::Uuid::new_v4().simple().to_string();
+    let owner = accounts.initialize("fixture-owner", &password).unwrap();
     let remote = accounts
         .issue_token(
             owner.id,

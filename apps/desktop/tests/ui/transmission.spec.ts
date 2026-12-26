@@ -1,11 +1,13 @@
 import { expect, test } from '@playwright/test'
 import type { CommandPayload, FixtureCommand } from './fixtures'
+import { fixturePassword } from './fixtures'
 import { navigate, resolvedToken } from './navigate'
 
 test('configure Transmission independently, test saved settings and submit in both languages and themes', async ({
   page,
 }) => {
   const errors: string[] = []
+  const passwordValue = fixturePassword()
   page.on('pageerror', (error) => errors.push(error.message))
   await page.addInitScript(initializeTransmissionFixture)
   await page.goto('/')
@@ -16,7 +18,7 @@ test('configure Transmission independently, test saved settings and submit in bo
     .getByRole('textbox', { name: 'Transmission RPC URL', exact: true })
     .fill('http://localhost:9091/proxy/transmission/rpc')
   await group.getByRole('textbox', { name: 'Username', exact: true }).fill('transmission-user')
-  await group.getByLabel('Password', { exact: true }).fill('private-transmission-password')
+  await group.getByLabel('Password', { exact: true }).fill(passwordValue)
   await expect(group.getByRole('button', { name: 'Test connection', exact: true })).toBeDisabled()
   await page.getByRole('button', { name: 'Save changes', exact: true }).click()
   await expect(page.getByRole('status').filter({ hasText: 'Settings saved.' })).toBeVisible()
@@ -29,7 +31,7 @@ test('configure Transmission independently, test saved settings and submit in bo
   })
   expect(await page.evaluate(() => window.transmissionFixture.calls.find((r) => r.type === 'set_secret'))).toEqual({
     type: 'set_secret',
-    args: { key: 'transmission_password', value: 'private-transmission-password' },
+    args: { key: 'transmission_password', value: passwordValue },
   })
   await expect(group.getByLabel('Password', { exact: true })).toHaveValue('')
   await group.getByRole('button', { name: 'Test connection', exact: true }).click()

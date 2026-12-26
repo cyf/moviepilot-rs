@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 import type { CommandPayload, FixtureCommand, FixtureSettings } from './fixtures'
+import { fixturePassword } from './fixtures'
 import { navigate } from './navigate'
 
 for (const language of ['en', 'zh-Hans'])
@@ -48,6 +49,7 @@ for (const language of ['en', 'zh-Hans'])
 for (const language of ['en', 'zh-Hans'])
   test(`TrimeMedia connection asks for a complete sign-in (${language})`, async ({ page }) => {
     const english = language === 'en'
+    const credentialPassword = fixturePassword()
     await page.addInitScript(initializeServerConnectionsFixture, language)
     await page.goto('/')
     await navigate(page, english ? 'Connections' : '连接配置')
@@ -67,7 +69,7 @@ for (const language of ['en', 'zh-Hans'])
     await form.getByLabel(english ? 'Username' : '用户名', { exact: true }).fill('fixture')
     const save = form.getByRole('button', { name: english ? 'Save changes' : '保存设置', exact: true })
     await expect(save).toBeDisabled()
-    await form.getByLabel(english ? 'Password' : '密码', { exact: true }).fill('fixture-password')
+    await form.getByLabel(english ? 'Password' : '密码', { exact: true }).fill(credentialPassword)
     await form
       .getByLabel(english ? 'Device access code (optional)' : '设备访问码（可选）', { exact: true })
       .fill('123456')
@@ -80,7 +82,7 @@ for (const language of ['en', 'zh-Hans'])
     expect(saved.config.kind).toBe('trimemedia')
     expect(JSON.parse(saved.token)).toEqual({
       username: 'fixture',
-      password: 'fixture-password',
+      password: credentialPassword,
       access_code: '123456',
     })
     await panel.getByRole('button', { name: english ? 'Add media server' : '添加媒体服务器', exact: true }).click()
@@ -101,7 +103,7 @@ for (const language of ['en', 'zh-Hans'])
       .fill('https://nas.invalid')
     await form.getByLabel(english ? 'Username' : '用户名', { exact: true }).fill('fixture')
     await expect(save).toBeDisabled()
-    await form.getByLabel(english ? 'Password' : '密码', { exact: true }).fill('fixture-password')
+    await form.getByLabel(english ? 'Password' : '密码', { exact: true }).fill(credentialPassword)
     await expect(
       form.getByLabel(english ? 'Device access code (optional)' : '设备访问码（可选）', { exact: true }),
     ).toHaveCount(0)
@@ -114,7 +116,7 @@ for (const language of ['en', 'zh-Hans'])
           ?.args,
     )
     expect(ugreen?.config.kind).toBe('ugreen')
-    expect(JSON.parse(ugreen?.token ?? '')).toEqual({ username: 'fixture', password: 'fixture-password' })
+    expect(JSON.parse(ugreen?.token ?? '')).toEqual({ username: 'fixture', password: credentialPassword })
   })
 
 for (const language of ['en', 'zh-Hans'])

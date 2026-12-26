@@ -316,6 +316,7 @@ async fn directory_selection_prefers_containment_then_priority_then_depth_and_re
 async fn source_policy_validation_revision_and_per_connection_storage() {
     let f = fixture().await;
     let old = f.engine.source_directories(Some("legacy")).unwrap();
+    let password = uuid::Uuid::new_v4().simple().to_string();
     let named = f
         .engine
         .save_downloader_connection(
@@ -330,7 +331,7 @@ async fn source_policy_validation_revision_and_per_connection_storage() {
                 download_directory: None,
                 path_mappings: vec![],
             },
-            Some("isolated".into()),
+            Some(password),
         )
         .unwrap()
         .config;

@@ -83,8 +83,9 @@ async fn setup(root: &Path, server: &MockServer, vault: Arc<MemoryVault>) -> Arc
     engine
         .set_secret("prowlarr_key", "private-indexer")
         .unwrap();
+    let password = uuid::Uuid::new_v4().simple().to_string();
     engine
-        .set_secret("qbittorrent_password", "private-password")
+        .set_secret("qbittorrent_password", &password)
         .unwrap();
     for id in [RECORDING, OTHER, LIVE] {
         Mock::given(method("GET"))
@@ -899,6 +900,7 @@ async fn observed_completion_mapping_and_scan_keep_recordings_out_of_video_and_a
     let audio = local.join("track.flac");
     let original = include_bytes!("fixtures/audio/flac-16-44100.flac");
     std::fs::write(&audio, original).unwrap();
+    let recording_password = uuid::Uuid::new_v4().simple().to_string();
     let downloader = engine
         .save_downloader_connection(
             DownloaderConfig {
@@ -915,7 +917,7 @@ async fn observed_completion_mapping_and_scan_keep_recordings_out_of_video_and_a
                     local: local.to_string_lossy().into_owned(),
                 }],
             },
-            Some("private-recording-password".into()),
+            Some(recording_password),
         )
         .unwrap();
     let target = target(&engine).await;
@@ -1008,8 +1010,9 @@ async fn observed_completion_mapping_and_scan_keep_recordings_out_of_video_and_a
     );
     let mut config = saved.config;
     config.url = format!("{}/replacement", server.uri());
+    let replacement_password = uuid::Uuid::new_v4().simple().to_string();
     engine
-        .save_downloader_connection(config, Some("private-new-account".into()))
+        .save_downloader_connection(config, Some(replacement_password))
         .unwrap();
     assert_eq!(
         engine.music_download_source(&job.id).unwrap_err().code,

@@ -1,11 +1,13 @@
 import { expect, test } from '@playwright/test'
 import type { CommandPayload, FixtureCommand } from './fixtures'
+import { fixturePassword } from './fixtures'
 import { navigate, resolvedToken } from './navigate'
 
 test('rTorrent keeps independent HTTP and SCGI settings, vault credentials, and bilingual download actions', async ({
   page,
 }) => {
   const errors: string[] = []
+  const passwordValue = fixturePassword()
   page.on('pageerror', (error) => errors.push(error.message))
   await page.addInitScript(initializeRtorrentFixture)
   await page.goto('/')
@@ -14,7 +16,7 @@ test('rTorrent keeps independent HTTP and SCGI settings, vault credentials, and 
   await group.getByRole('combobox', { name: 'Downloader', exact: true }).selectOption('rtorrent')
   await group.getByRole('textbox', { name: 'rTorrent RPC endpoint', exact: true }).fill('https://host/proxy/RPC2')
   await group.getByRole('textbox', { name: 'Username', exact: true }).fill('rt-user')
-  await group.getByLabel('Password', { exact: true }).fill('private-rtorrent-password')
+  await group.getByLabel('Password', { exact: true }).fill(passwordValue)
   await expect(group.getByRole('button', { name: 'Test connection', exact: true })).toBeDisabled()
   await page.getByRole('button', { name: 'Save changes', exact: true }).click()
   await expect(page.getByRole('status').filter({ hasText: 'Settings saved.' })).toBeVisible()
@@ -28,7 +30,7 @@ test('rTorrent keeps independent HTTP and SCGI settings, vault credentials, and 
   expect(await page.evaluate(() => window.rtorrentFixture.settings)).not.toHaveProperty('rtorrent_password')
   expect(await page.evaluate(() => window.rtorrentFixture.calls.find((r) => r.type === 'set_secret'))).toEqual({
     type: 'set_secret',
-    args: { key: 'rtorrent_password', value: 'private-rtorrent-password' },
+    args: { key: 'rtorrent_password', value: passwordValue },
   })
   await expect(group.getByLabel('Password', { exact: true })).toHaveValue('')
   await group.getByRole('button', { name: 'Test connection', exact: true }).click()

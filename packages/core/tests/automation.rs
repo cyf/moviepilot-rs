@@ -525,8 +525,9 @@ async fn setup(
     settings.qbittorrent_username = "admin".into();
     engine.save_settings(settings).unwrap();
     engine.set_secret("prowlarr_key", "indexer-key").unwrap();
+    let password = uuid::Uuid::new_v4().simple().to_string();
     engine
-        .set_secret("qbittorrent_password", "downloader-password")
+        .set_secret("qbittorrent_password", &password)
         .unwrap();
     Mock::given(method("POST"))
         .and(path("/api/v2/auth/login"))
@@ -1258,7 +1259,7 @@ async fn episode_tracking_survives_restart_and_accepts_an_upgrade_without_resubm
     engine.run_subscriptions(true).await.unwrap();
     assert_eq!(engine.acquisitions().unwrap().len(), 2);
     drop(engine);
-    let engine = Engine::with_vault(dir.path(), vault).unwrap();
+    let engine = Engine::with_vault(dir.path(), vault.clone()).unwrap();
     engine.run_subscriptions(true).await.unwrap();
     assert_eq!(engine.acquisitions().unwrap().len(), 2);
     data.lock()
@@ -1271,8 +1272,15 @@ async fn episode_tracking_survives_restart_and_accepts_an_upgrade_without_resubm
     assert!(acquired
         .iter()
         .all(|a| a.state == AcquisitionState::Submitted));
+    let password = vault
+        .0
+        .lock()
+        .unwrap()
+        .get("qbittorrent_password")
+        .unwrap()
+        .clone();
     assert!(!db_tree_contains(dir.path(), "private-"));
-    assert!(!db_tree_contains(dir.path(), "downloader-password"));
+    assert!(!db_tree_contains(dir.path(), &password));
 }
 #[test]
 fn rss_parser_handles_namespaces_cdata_entities_and_rejects_unbounded_or_unsafe_xml() {

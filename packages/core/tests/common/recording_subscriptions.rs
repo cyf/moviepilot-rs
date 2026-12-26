@@ -54,6 +54,10 @@ pub struct Fixture {
     pub target: MusicRecordingAcquisitionTarget,
 }
 impl Fixture {
+    pub fn credential(&self, key: &str) -> String {
+        self.vault.get(key).unwrap()
+    }
+
     pub async fn new() -> Self {
         let root = tempdir().unwrap();
         let server = MockServer::start().await;
@@ -68,8 +72,9 @@ impl Fixture {
         engine
             .set_secret("prowlarr_key", "private-indexer")
             .unwrap();
+        let password = uuid::Uuid::new_v4().simple().to_string();
         engine
-            .set_secret("qbittorrent_password", "private-password")
+            .set_secret("qbittorrent_password", &password)
             .unwrap();
         for id in [RECORDING, OTHER] {
             Mock::given(method("GET")).and(path(format!("/ws/2/recording/{id}"))).respond_with(ResponseTemplate::new(200).set_body_json(json!({"id":id,"title":"One More Time 夜曲","length":1500,"video":false,"artist-credit":[{"name":"Daft Punk","artist":{"id":"056e4f3e-d505-4dad-8ec1-d04f521cbb56","name":"Daft Punk"}}]}))).mount(&server).await;

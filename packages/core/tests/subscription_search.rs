@@ -481,9 +481,10 @@ async fn manual_search_submits_once_and_reuses_durable_acquisition_coverage() {
     let mut settings = fixture.engine.settings().unwrap();
     settings.qbittorrent_url = fixture.server.uri();
     fixture.engine.save_settings(settings).unwrap();
+    let password = uuid::Uuid::new_v4().simple().to_string();
     fixture
         .engine
-        .set_secret("qbittorrent_password", "isolated-downloader-key")
+        .set_secret("qbittorrent_password", &password)
         .unwrap();
     let mut sub = subscription(42);
     sub.media.title = "A Film".into();

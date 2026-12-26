@@ -663,8 +663,9 @@ async fn tracker_subtitle_after_restart(
     settings.postprocessing.site_subtitles = (kind == "movie").then_some(true);
     settings.postprocessing.site_tv_subtitles = (kind == "tv").then_some(true);
     engine.save_settings(settings).unwrap();
+    let password = uuid::Uuid::new_v4().simple().to_string();
     engine
-        .set_secret("qbittorrent_password", "fixture")
+        .set_secret("qbittorrent_password", &password)
         .unwrap();
     Mock::given(path("/download.php"))
         .respond_with(ResponseTemplate::new(200).set_body_bytes(torrent))
@@ -1645,8 +1646,9 @@ async fn duplicate_metainfo_across_distinct_sites_is_rejected_before_a_second_do
     let mut settings = engine.settings().unwrap();
     settings.qbittorrent_url = server.uri();
     engine.save_settings(settings).unwrap();
+    let password = uuid::Uuid::new_v4().simple().to_string();
     engine
-        .set_secret("qbittorrent_password", "password")
+        .set_secret("qbittorrent_password", &password)
         .unwrap();
     listing(&server, 1).await;
     Mock::given(method("GET"))
@@ -2132,8 +2134,9 @@ async fn subscription_site_pipeline(kind: SiteKind) {
         local: source.to_string_lossy().into(),
     }];
     engine.save_settings(settings).unwrap();
+    let password = uuid::Uuid::new_v4().simple().to_string();
     engine
-        .set_secret("qbittorrent_password", "QBIT_PASSWORD")
+        .set_secret("qbittorrent_password", &password)
         .unwrap();
     let download_path = if kind == SiteKind::TorrentLeech {
         let mut release = leech_row(1);

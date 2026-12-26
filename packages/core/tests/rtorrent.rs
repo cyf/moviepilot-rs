@@ -1,3 +1,4 @@
+use base64::Engine as _;
 use moviepilot_core::{
     models::*,
     providers::rtorrent::{rpc_endpoint, Rtorrent},
@@ -438,23 +439,28 @@ async fn endpoints_authentication_required_methods_and_read_timeouts_are_validat
     }
     let server = MockServer::start().await;
     let state = rpc(&server, "/proxy/RPC2").await;
-    state.lock().unwrap().expected_auth = Some("Basic dXNlcjpzZWNyZXQ=".into());
+    let password = uuid::Uuid::new_v4().simple().to_string();
+    let wrong_password = uuid::Uuid::new_v4().simple().to_string();
+    state.lock().unwrap().expected_auth = Some(format!(
+        "Basic {}",
+        base64::engine::general_purpose::STANDARD.encode(format!("user:{password}"))
+    ));
     let endpoint = format!("{}/proxy/RPC2", server.uri());
     assert_eq!(
-        Rtorrent::connect(client().unwrap(), &endpoint, "user", Some("wrong".into()))
+        Rtorrent::connect(client().unwrap(), &endpoint, "user", Some(wrong_password))
             .await
             .err()
             .unwrap()
             .code,
         "authentication"
     );
-    let provider = Rtorrent::connect(client().unwrap(), &endpoint, "user", Some("secret".into()))
+    let provider = Rtorrent::connect(client().unwrap(), &endpoint, "user", Some(password.clone()))
         .await
         .unwrap();
     provider.downloads().await.unwrap();
     state.lock().unwrap().methods = json!(["load.start", "d.multicall2"]);
     assert_eq!(
-        Rtorrent::connect(client().unwrap(), &endpoint, "user", Some("secret".into()))
+        Rtorrent::connect(client().unwrap(), &endpoint, "user", Some(password))
             .await
             .err()
             .unwrap()
@@ -946,7 +952,11 @@ async fn independent_credentials_remain_in_the_vault_and_scgi_needs_no_password(
     let state = rpc(&server, "/RPC2").await;
     let vault = Arc::new(MemoryVault::default());
     let app = engine(dir.path(), &server, vault.clone());
-    state.lock().unwrap().expected_auth = Some("Basic dXNlcjpzZWNyZXQ=".into());
+    let password = uuid::Uuid::new_v4().simple().to_string();
+    state.lock().unwrap().expected_auth = Some(format!(
+        "Basic {}",
+        base64::engine::general_purpose::STANDARD.encode(format!("user:{password}"))
+    ));
     let mut settings = app.settings().unwrap();
     settings.rtorrent_username = "user".into();
     app.save_settings(settings).unwrap();
@@ -954,7 +964,7 @@ async fn independent_credentials_remain_in_the_vault_and_scgi_needs_no_password(
         app.test_connection("downloader").await.unwrap_err().code,
         "credentials"
     );
-    app.set_secret("rtorrent_password", "secret").unwrap();
+    app.set_secret("rtorrent_password", &password).unwrap();
     let mut settings = app.settings().unwrap();
     settings.rtorrent_url = settings.rtorrent_url.replacen("http://", "HTTP://", 1);
     app.save_settings(settings).unwrap();
@@ -962,10 +972,10 @@ async fn independent_credentials_remain_in_the_vault_and_scgi_needs_no_password(
     assert!(app.secret_status()["rtorrent_password"]);
     assert!(!serde_json::to_string(&app.settings().unwrap())
         .unwrap()
-        .contains("secret"));
+        .contains(&password));
     assert!(!db_tree_contains(
         dir.path(),
-        "\"rtorrent_password\":\"secret\""
+        &format!("\"rtorrent_password\":\"{password}\"")
     ));
     let (endpoint, _, socket) = scgi(0).await;
     let mut settings = app.settings().unwrap();

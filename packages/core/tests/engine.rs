@@ -456,8 +456,9 @@ async fn setup(server: &MockServer, root: &std::path::Path) -> Arc<Engine> {
     engine
         .set_secret("prowlarr_key", "prowlarr-secret")
         .unwrap();
+    let password = uuid::Uuid::new_v4().simple().to_string();
     engine
-        .set_secret("qbittorrent_password", "qb-secret")
+        .set_secret("qbittorrent_password", &password)
         .unwrap();
     Mock::given(method("POST"))
         .and(path("/api/v2/auth/login"))

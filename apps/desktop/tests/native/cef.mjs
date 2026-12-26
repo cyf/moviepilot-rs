@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto'
 import { setTimeout as delay } from 'node:timers/promises'
 import { chromium } from '@playwright/test'
 
@@ -36,11 +37,12 @@ export async function selectLocalServer(page) {
   const alert = chooser.getByRole('alert')
   await setup.or(app).or(alert).first().waitFor()
   if (await setup.isVisible()) {
+    const password = randomBytes(32).toString('base64url')
     await chooser
       .getByRole('textbox', { name: /^(Super administrator username|超级管理员用户名)$/ })
       .fill('fixture-owner')
-    await chooser.getByLabel(/^(Password|密码)/).fill('native fixture test passphrase')
-    await chooser.getByLabel(/^(Confirm password|确认密码)/).fill('native fixture test passphrase')
+    await chooser.getByLabel(/^(Password|密码)/).fill(password)
+    await chooser.getByLabel(/^(Confirm password|确认密码)/).fill(password)
     await setup.click()
   }
 }

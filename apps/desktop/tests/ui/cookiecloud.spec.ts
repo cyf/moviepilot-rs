@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test'
 import type { CookieCloudPreview } from '../../src/shared/api/generated'
 import { en, zhHans } from '../../src/shared/i18n'
 import type { CommandPayload, FixtureCommand, FixtureJob, FixtureSettings } from './fixtures'
+import { fixturePassword } from './fixtures'
 import { navigate } from './navigate'
 
 for (const language of ['en', 'zh-Hans'] as const) {
@@ -22,6 +23,7 @@ for (const language of ['en', 'zh-Hans'] as const) {
     const start = panel.getByRole('button', { name: c.cookiecloudPreview, exact: true })
     const key = panel.getByLabel(c.cookiecloudKey, { exact: true }),
       password = panel.getByLabel(c.cookiecloudPassword, { exact: true })
+    const passwordValue = fixturePassword()
     await expect(automatic).not.toBeChecked()
     await expect(save).toBeDisabled()
     await expect(start).toBeDisabled()
@@ -31,7 +33,7 @@ for (const language of ['en', 'zh-Hans'] as const) {
     await panel.getByRole('textbox', { name: c.cookiecloudUrl, exact: true }).fill('https://cloud.example.com/prefix')
     await key.fill('fixture-key')
     await expect(save).toBeDisabled()
-    await password.fill('PRIVATE_CLOUD_PASSWORD')
+    await password.fill(passwordValue)
     await panel.getByRole('checkbox', { name: 'Tracker A', exact: true }).check()
     await panel.getByRole('checkbox', { name: 'Tracker B', exact: true }).check()
     await panel
@@ -43,12 +45,12 @@ for (const language of ['en', 'zh-Hans'] as const) {
     await expect(key).toHaveValue('')
     await expect(password).toHaveValue('')
     const write = await page.evaluate(() => window.cookiecloudFixture.calls.find((r) => r.type === 'save_cookiecloud'))
-    expect(write.args.credentials).toEqual({ key: 'fixture-key', password: 'PRIVATE_CLOUD_PASSWORD' })
+    expect(write.args.credentials).toEqual({ key: 'fixture-key', password: passwordValue })
     expect(write.args.config.site_ids).toEqual(['site-0', 'site-1'])
     expect(write.args.config.enabled).toBe(true)
     expect(write.args.config.excluded_domains).toEqual(['excluded.example.com', 'other.example.com'])
-    expect(await page.evaluate(() => sessionStorage.getItem('cloud.state'))).not.toContain('PRIVATE_CLOUD_PASSWORD')
-    expect(await page.locator('body').textContent()).not.toContain('PRIVATE_CLOUD_PASSWORD')
+    expect(await page.evaluate(() => sessionStorage.getItem('cloud.state'))).not.toContain(passwordValue)
+    expect(await page.locator('body').textContent()).not.toContain(passwordValue)
     await page.reload()
     await openSites()
     await expect(key).toHaveValue('')

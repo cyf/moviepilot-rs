@@ -147,10 +147,11 @@ impl Fixture {
         settings.download_directory = Some("/downloads/Fixture".into());
         settings.library_path = root.path().join("Library").to_string_lossy().into_owned();
         engine.save_settings(settings).unwrap();
+        let password = uuid::Uuid::new_v4().simple().to_string();
         for (key, value) in [
             ("tmdb_token", "PRIVATE_METADATA_TOKEN"),
             ("prowlarr_key", "PRIVATE_INDEXER_KEY"),
-            ("qbittorrent_password", "PRIVATE_DOWNLOADER_PASSWORD"),
+            ("qbittorrent_password", password.as_str()),
         ] {
             engine.set_secret(key, value).unwrap();
         }

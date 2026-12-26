@@ -1,3 +1,4 @@
+use base64::Engine as _;
 use moviepilot_core::{models::*, vault::Vault, workflows, Engine, Result};
 use serde_json::{json, Value};
 use std::{sync::Arc, time::Duration};
@@ -1006,8 +1007,15 @@ async fn workflow_rss_download(match_media: bool, time_out: bool, use_proxy: boo
     settings.http_proxy_url = use_proxy.then(|| server.uri());
     settings.http_proxy_username = use_proxy.then(|| "fixture".into());
     engine.save_settings(settings).unwrap();
+    let proxy_password = uuid::Uuid::new_v4().simple().to_string();
+    let proxy_auth = format!(
+        "Basic {}",
+        base64::engine::general_purpose::STANDARD.encode(format!("fixture:{proxy_password}"))
+    );
     if use_proxy {
-        engine.set_secret("http_proxy_password", "secret").unwrap();
+        engine
+            .set_secret("http_proxy_password", &proxy_password)
+            .unwrap();
         assert!(engine.secret_status()["http_proxy_password"]);
     }
     catalog(&engine, &server).await;
@@ -1054,7 +1062,7 @@ async fn workflow_rss_download(match_media: bool, time_out: bool, use_proxy: boo
     engine.db.put("rss_feeds", &feed.id, &feed).unwrap();
     let mut feed_match = Mock::given(path("/feed")).and(query_param("key", "private-url"));
     if use_proxy {
-        feed_match = feed_match.and(header("proxy-authorization", "Basic Zml4dHVyZTpzZWNyZXQ="));
+        feed_match = feed_match.and(header("proxy-authorization", proxy_auth.as_str()));
     }
     feed_match
         .and(header("cookie", "feed=private-cookie"))
